@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { Text } from "@/components/app-text";
+import { useColors } from "@/hooks/use-colors";
 import { FONT_SIZE } from "@/constants/typography";
 import type { PdfDocumentPreviewProps } from "./pdf-document-preview";
 
 type NativePdfView = typeof import("@kishannareshpal/expo-pdf").PdfView;
 
 export function PdfDocumentPreview({ uri, style, onError, unavailableLabel, isArabic = false }: PdfDocumentPreviewProps) {
+  const colors = useColors();
   const [PdfView, setPdfView] = useState<NativePdfView | null>(null);
   const [pageCount, setPageCount] = useState(0);
   const [pageIndex, setPageIndex] = useState(0);
@@ -25,7 +27,7 @@ export function PdfDocumentPreview({ uri, style, onError, unavailableLabel, isAr
   if (!PdfView) {
     return (
       <View style={[{ flex: 1, alignItems: "center", justifyContent: "center" }, style]}>
-        <Text style={{ color: "#64748B", textAlign: "center", fontSize: FONT_SIZE.label }}>
+        <Text style={{ color: colors.muted, textAlign: "center", fontSize: FONT_SIZE.label }}>
           {unavailableLabel || "PDF viewer unavailable. Use the external open option."}
         </Text>
       </View>
@@ -52,8 +54,8 @@ export function PdfDocumentPreview({ uri, style, onError, unavailableLabel, isAr
         onError={() => onError?.()}
       />
       {pageCount > 1 ? (
-        <View style={{ alignItems: "center", paddingVertical: 4, backgroundColor: "#F1F5F9" }}>
-          <Text accessibilityRole="text" style={{ color: "#475569", fontSize: FONT_SIZE.secondary, fontWeight: "700" }}>
+        <View style={{ alignItems: "center", paddingVertical: 4, backgroundColor: colors.surfaceRaised }}>
+          <Text accessibilityRole="text" style={{ color: colors.muted, fontSize: FONT_SIZE.secondary, fontWeight: "700" }}>
             {isArabic ? `صفحة ${pageIndex + 1} من ${pageCount}` : `Page ${pageIndex + 1} of ${pageCount}`}
           </Text>
         </View>
