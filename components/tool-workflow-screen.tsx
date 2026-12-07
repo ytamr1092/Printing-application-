@@ -20,6 +20,7 @@ import { useDragReorder } from "@/components/use-drag-reorder";
 import { useColors } from "@/hooks/use-colors";
 import { eachPageRanges, FULL_CROP_RECT, parsePageRanges, type CropRect } from "@/shared/pdf-cut";
 import { fileBaseName } from "@/shared/file-name";
+import { NUMBER_FORMAT_PRESETS } from "@/shared/numbering";
 import { paperOptions } from "@/shared/print-options";
 import type { PreviewKind } from "@/shared/preview";
 import {
@@ -536,6 +537,7 @@ export function ToolWorkflowScreen({
 
   const numberingFields = () => (
     <>
+          {pills("numberFormat", NUMBER_FORMAT_PRESETS.map((preset) => ({ value: preset.value, label: isArabic ? preset.ar : preset.en })))}
           {field("numberFormat", tr(isArabic, "صيغة الرقم ({n} الرقم، {t} الإجمالي)", "Number format ({n} number, {t} total)"))}
           <View style={[styles.fieldsRow, { flexDirection: direction }]}>
             {field("numberFrom", tr(isArabic, "من صفحة", "From page"), "1", "number-pad")}
@@ -558,6 +560,7 @@ export function ToolWorkflowScreen({
             { value: "middle", label: tr(isArabic, "المنتصف", "Middle") },
             { value: "bottom", label: tr(isArabic, "أسفل", "Bottom") },
           ])}
+          {field("numberExclude", tr(isArabic, "استثناء صفحات (اختياري)", "Skip pages (optional)"), "1, 5-6")}
           {pills("numberWhich", [
             { value: "all", label: tr(isArabic, "كل الصفحات", "All pages") },
             { value: "odd", label: tr(isArabic, "الفردية", "Odd") },

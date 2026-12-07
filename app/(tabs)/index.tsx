@@ -22,7 +22,8 @@ import { paperOptions, paperPresetById } from "@/shared/print-options";
 import { printProfiles, printProfileById } from "@/shared/print-profiles";
 import { hasBothIdFaces, isValidIpv4 } from "@/shared/device-operations";
 import { moveWorkflowItem, normalizeRotation, rotateSelectedFiles, rotateWorkflowFile, toggleSelected } from "@/shared/workflow-files";
-import { formatNumberValue, getNumberingPages } from "@/shared/numbering";
+import { formatNumberValue, getNumberingPages, parsePageList } from "@/shared/numbering";
+import { layoutLabel } from "@/shared/pdf-label";
 import { canApplyPageOrder, createPageEdits, deleteSelectedPages, keepSelectedPages, movePage, rotatePage, rotateSelectedPages, synchronizePageOrder, togglePageOrientation, type PdfPageEdit } from "@/shared/pdf-pages";
 import { ESCL_MIME } from "@/shared/escl";
 import { buildDiagnosticReport, clearEvents, getEvents, hydrateEvents, logEvent } from "@/shared/diagnostic-log";
@@ -184,6 +185,7 @@ export default function HomeScreen() {
     null,
   );
   const [numberMirror, setNumberMirror] = useState(false);
+  const [numberExclude, setNumberExclude] = useState("");
   const [imageFit, setImageFit] = useState<"contain" | "fill">("contain");
   const [extractFormat, setExtractFormat] = useState<"jpg" | "png">("jpg");
   const [extractFile, setExtractFile] = useState<PickedAsset | null>(null);
@@ -2290,7 +2292,7 @@ export default function HomeScreen() {
     const firstNumber = Math.max(0, Number(numberStart) || 0);
     const margin = Math.max(0, Number(numberMargin) || 0) * 2.83465;
     const size = Math.max(4, Math.min(72, Number(numberSize) || 9));
-    const selected = getNumberingPages(pages.length, from, to, numberWhich);
+    const selected = getNumberingPages(pages.length, from, to, numberWhich, parsePageList(numberExclude, pages.length));
     const total = selected.length;
     let sequence = 0;
     const hex = numberColor.replace("#", "");
@@ -2308,7 +2310,10 @@ export default function HomeScreen() {
           "{t}",
           formatNumberValue(firstNumber + total - 1, numberNumerals),
         );
-      const labelWidth = font.widthOfTextAtSize(label, size);
+      // Arabic letters and Indic digits cannot be drawn with the built-in PDF fonts, so the label is
+      // laid out here and drawn from outlines where needed.
+      const layout = layoutLabel(label, size, font);
+      const labelWidth = layout.width;
       const { width, height } = page.getSize();
       const mirroredPosition =
         numberMirror && pageNo % 2 === 0
@@ -2330,13 +2335,7 @@ export default function HomeScreen() {
           : numberVertical === "middle"
             ? (height - size) / 2
             : margin;
-      page.drawText(label, {
-        x,
-        y,
-        size,
-        font,
-        color: rgb(red, green, blue),
-      });
+      layout.draw(page, { x, y, font, color: rgb(red, green, blue) });
     });
     return selected.length;
   };
@@ -2555,6 +2554,7 @@ export default function HomeScreen() {
     numberFont,
     numberBold,
     numberMirror,
+    numberExclude,
     selectedPaper,
     selectedWeight,
     orientation,
@@ -2594,6 +2594,7 @@ export default function HomeScreen() {
       case "numberFont": setNumberFont(value as NumberFont); break;
       case "numberBold": setNumberBold(Boolean(value)); break;
       case "numberMirror": setNumberMirror(Boolean(value)); break;
+      case "numberExclude": setNumberExclude(String(value)); break;
       case "selectedPaper": setSelectedPaper(String(value)); break;
       case "selectedWeight": setSelectedWeight(String(value)); break;
       case "orientation": setOrientation(value as typeof orientation); break;
