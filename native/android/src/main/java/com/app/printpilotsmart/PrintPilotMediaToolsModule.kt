@@ -62,22 +62,23 @@ class PrintPilotMediaToolsModule(private val context: ReactApplicationContext) :
     return flat
   }
 
-  private fun orientationMatrix(uri: String): Matrix? = try {
-    val orientation = openInput(uri).use {
-      ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+  private fun orientationMatrix(uri: String): Matrix? {
+    return try {
+      val orientation = openInput(uri).use {
+        ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+      }
+      val matrix = Matrix()
+      when (orientation) {
+        ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+        ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+        ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+        ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+        ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+        else -> null
+      }?.let { matrix }
+    } catch (_: Throwable) {
+      null
     }
-    val matrix = Matrix()
-    when (orientation) {
-      ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
-      ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
-      ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
-      ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
-      ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
-      else -> return null
-    }
-    matrix
-  } catch (_: Throwable) {
-    null
   }
 
   /** format: "jpeg" or "png"; quality 1..100 (JPEG only); maxSide 0 keeps the original size. */
