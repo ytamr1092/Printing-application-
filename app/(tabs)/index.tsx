@@ -915,6 +915,10 @@ export default function HomeScreen() {
   const selectPrintDevice = (device: NetworkPrinterDevice) => {
     if (device.supportsPrint !== true) return;
     setSelectedPrintDevice(device);
+    // Keep the visible field synchronized with the selected device. Editing
+    // the field afterwards clears the explicit selection below, so the next
+    // print uses exactly the address shown to the person.
+    setPrinterIp(device.address);
   };
 
   const selectScanDevice = (device: NetworkPrinterDevice) => {
@@ -2704,7 +2708,12 @@ export default function HomeScreen() {
       case "printBooklet": setPrintBooklet(Boolean(value)); break;
       case "printParity": setPrintParity(value as PrintParity); break;
       case "printReverse": setPrintReverse(Boolean(value)); break;
-      case "printerIp": setPrinterIp(String(value)); break;
+      case "printerIp":
+        // A manually edited address must not silently lose to a previously
+        // selected discovery result.
+        setSelectedPrintDevice(null);
+        setPrinterIp(String(value));
+        break;
       case "idSize": setIdSize(value as typeof idSize); break;
       case "idMargin": setIdMargin(String(value)); break;
       case "idQuality": setIdQuality(value as typeof idQuality); break;
@@ -6364,4 +6373,3 @@ export default function HomeScreen() {
     </ScreenContainer>
   );
 }
-
