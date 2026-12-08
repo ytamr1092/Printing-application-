@@ -754,6 +754,28 @@ export function ToolWorkflowScreen({
             {field("printPages", tr(isArabic, "نطاق الصفحات", "Page range"), "1-3,5")}
             {field("printMargins", tr(isArabic, "الهوامش (مم)", "Margins (mm)"), "5", "decimal-pad")}
           </View>
+          {printIsPdf ? (
+            <>
+              {sectionTitle(tr(isArabic, "تخطيط الصفحات", "Page layout"), "view-module")}
+              <Text style={[styles.helper, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>
+                {tr(isArabic, "اطبع أكثر من صفحة في الورقة الواحدة لتوفير الورق، أو اعمل كتيّبًا يُطبع على الوجهين ويُطوى من المنتصف.", "Print several pages per sheet to save paper, or make a booklet: print double-sided and fold in half.")}
+              </Text>
+              {!settings.printBooklet ? pills("printPerSheet", [
+                { value: "1", label: tr(isArabic, "صفحة واحدة", "1 per sheet") },
+                { value: "2", label: tr(isArabic, "2 في الورقة", "2 per sheet") },
+                { value: "4", label: tr(isArabic, "4 في الورقة", "4 per sheet") },
+                { value: "6", label: tr(isArabic, "6 في الورقة", "6 per sheet") },
+                { value: "9", label: tr(isArabic, "9 في الورقة", "9 per sheet") },
+              ]) : null}
+              {toggle("printBooklet", tr(isArabic, "كتيّب (طيّ من المنتصف)", "Booklet (fold in half)"))}
+              {pills("printParity", [
+                { value: "all", label: tr(isArabic, "كل الصفحات", "All pages") },
+                { value: "odd", label: tr(isArabic, "الفردية فقط", "Odd only") },
+                { value: "even", label: tr(isArabic, "الزوجية فقط", "Even only") },
+              ])}
+              {toggle("printReverse", tr(isArabic, "عكس الترتيب", "Reverse order"))}
+            </>
+          ) : null}
           {toggle("duplex", tr(isArabic, "طباعة على الوجهين", "Print both sides"))}
           {toggle("printCollate", tr(isArabic, "تجميع النسخ", "Collate copies"))}
           {settings.duplex ? pills("duplexEdge", [
