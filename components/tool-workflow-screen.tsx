@@ -596,11 +596,27 @@ export function ToolWorkflowScreen({
     if (kind === "extract") {
       return (
         <>
-          {sectionTitle(tr(isArabic, "صيغة الصور الناتجة", "Output image format"), "photo-filter")}
-          {pills("extractFormat", [
-            { value: "jpg", label: "JPG" },
-            { value: "png", label: "PNG" },
+          {sectionTitle(tr(isArabic, "ماذا تريد أن تستخرج؟", "What to extract"), "photo-filter")}
+          {pills("extractMode", [
+            { value: "embedded", label: tr(isArabic, "الصور الموجودة داخل الملف", "Images inside the file") },
+            { value: "pages", label: tr(isArabic, "تحويل كل صفحة إلى صورة", "Convert pages to images") },
           ])}
+          {value("extractMode", "embedded") === "pages" ? (
+            <>
+              <Text style={[styles.helper, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>
+                {tr(isArabic, `تُحفظ كل صفحة كصورة عالية الدقة. اترك النطاق فارغًا لكل الصفحات${pageCount ? ` (${pageCount})` : ""}.`, `Each page is saved as a high-resolution image. Leave the range empty for all pages${pageCount ? ` (${pageCount})` : ""}.`)}
+              </Text>
+              {field("extractPages", tr(isArabic, "نطاق الصفحات (اختياري)", "Page range (optional)"), "1-3, 5")}
+            </>
+          ) : (
+            <>
+              {sectionTitle(tr(isArabic, "صيغة الصور الناتجة", "Output image format"), "photo-filter")}
+              {pills("extractFormat", [
+                { value: "jpg", label: "JPG" },
+                { value: "png", label: "PNG" },
+              ])}
+            </>
+          )}
         </>
       );
     }

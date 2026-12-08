@@ -980,6 +980,22 @@ describe("page grid window", () => {
     expect(appSource).toContain("setPrintNumbering(false);");
   });
 
+  it("extract tool can convert whole pages to images with an optional range", () => {
+    const pdf = { uri: "file:///doc.pdf", name: "doc.pdf", mimeType: "application/pdf" };
+    const render = (settings: Record<string, string | boolean>) => {
+      let renderer!: ReactTestRenderer;
+      act(() => {
+        renderer = create(React.createElement(ToolWorkflowScreen, { ...workflowProps(true), kind: "extract" as const, files: [pdf], previewFile: pdf, settings }));
+      });
+      return JSON.stringify(renderer.toJSON());
+    };
+    expect(render({})).toContain("تحويل كل صفحة إلى صورة");
+    expect(render({})).toContain("JPG");
+    expect(render({})).not.toContain("نطاق الصفحات (اختياري)");
+    expect(render({ extractMode: "pages" })).toContain("نطاق الصفحات (اختياري)");
+    expect(render({ extractMode: "pages" })).not.toContain("JPG");
+  });
+
   it("print tool offers page layout options for PDFs only", () => {
     const pdf = { uri: "file:///doc.pdf", name: "doc.pdf", mimeType: "application/pdf" };
     const image = { uri: "file:///a.jpg", name: "a.jpg", mimeType: "image/jpeg" };
