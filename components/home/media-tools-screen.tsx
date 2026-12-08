@@ -119,6 +119,7 @@ export function MediaToolsScreen({ tool, isArabic, onClose, onSave, onShare }: P
       } else {
         const source = picked[0];
         const before = (await sizeOf(source.uri, source.size)) ?? 0;
+        // @ts-ignore pdf-lib does not publish declarations for this bundled entry.
         const pdfLib: any = await import("pdf-lib/dist/pdf-lib.esm.js");
         const name = source.name.replace(/\.pdf$/i, "") + "-compressed.pdf";
         const result = await compressPdf({
