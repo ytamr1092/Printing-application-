@@ -54,6 +54,7 @@ import { base64ToBytes, bytesToBase64, getNumberFont, type NumberFont } from "@/
 import { type Language, type NumberPosition, type NumberVertical, type NumberWhich, type NumberNumerals, type Workspace, type PickedAsset, type DeviceTaskStatus, type OperationProgress, type CutFile, INITIAL_CROP_RECT } from "@/components/home/home-types";
 import { Icon, ActionCard, FileRow, OperationProgressBanner, SettingPills, NetworkDeviceSelector, SectionTitle, SettingLabel, WorkspaceTile, PrivacyRow } from "@/components/home/home-parts";
 import { styles } from "@/components/home/home-styles";
+import { MediaToolsScreen, type MediaTool } from "@/components/home/media-tools-screen";
 
 // Load the PDF engine only when a PDF action is requested.
 // @ts-ignore pdf-lib does not publish declarations for this bundled entry.
@@ -203,6 +204,7 @@ export default function HomeScreen() {
   const [extractMode, setExtractMode] = useState<"embedded" | "pages">("embedded");
   const [extractPages, setExtractPages] = useState("");
   const [extractFile, setExtractFile] = useState<PickedAsset | null>(null);
+  const [mediaTool, setMediaTool] = useState<MediaTool | null>(null);
   const [tasks, setTasks] = useState<string[]>([]);
   const [historyReady, setHistoryReady] = useState(false);
   const [workspace, setWorkspace] = useState<Workspace>("home");
@@ -290,6 +292,10 @@ export default function HomeScreen() {
           setPreviewWindowOpen(false);
           return true;
         }
+        if (mediaTool) {
+          setMediaTool(null);
+          return true;
+        }
         if (previewKind) {
           closeTool();
           return true;
@@ -307,7 +313,7 @@ export default function HomeScreen() {
       },
     );
     return () => subscription.remove();
-  }, [keyboardShown, previewKind, workspace, pageGridOpen, previewWindowOpen, scanReviewOpen, scanPreviewOpen, t]);
+  }, [keyboardShown, previewKind, mediaTool, workspace, pageGridOpen, previewWindowOpen, scanReviewOpen, scanPreviewOpen, t]);
   const updateProgress = (label: string, stage: 1 | 2 | 3) =>
     setOperationProgress({ label, stage });
   const updateDeviceTask = (label: string, deviceState: DeviceTaskStatus, hint: string) =>
@@ -2908,6 +2914,14 @@ export default function HomeScreen() {
             onClose={() => setScanPreviewOpen(false)}
           />
         </>
+      ) : mediaTool ? (
+        <MediaToolsScreen
+          tool={mediaTool}
+          isArabic={isArabic}
+          onClose={() => setMediaTool(null)}
+          onSave={(result) => void saveResultFile(result)}
+          onShare={(result) => shareResultFile(result)}
+        />
       ) : previewKind && pageGridOpen && previewKind !== "id" ? (
         <PageGridEditor
           title={previewTitleFor(previewKind)}
@@ -5247,6 +5261,22 @@ export default function HomeScreen() {
                   hint={t.pageEditorHint}
                   color={colors.primary}
                   onPress={() => startTool("pages")}
+                  colors={colors}
+                />
+                <WorkspaceTile
+                  icon="compress"
+                  title={isArabic ? "ضغط PDF" : "Compress PDF"}
+                  hint={isArabic ? "تصغير حجم الملف" : "Make the file smaller"}
+                  color={colors.warning}
+                  onPress={() => setMediaTool("compress")}
+                  colors={colors}
+                />
+                <WorkspaceTile
+                  icon="transform"
+                  title={isArabic ? "تحويل الصور" : "Convert images"}
+                  hint={isArabic ? "PNG و JPG وتصغير الأبعاد" : "PNG, JPG and resizing"}
+                  color={colors.accent}
+                  onPress={() => setMediaTool("convert")}
                   colors={colors}
                 />
               </View>
