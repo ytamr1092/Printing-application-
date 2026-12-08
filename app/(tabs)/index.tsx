@@ -200,6 +200,8 @@ export default function HomeScreen() {
   const [numberExclude, setNumberExclude] = useState("");
   const [imageFit, setImageFit] = useState<"contain" | "fill">("contain");
   const [extractFormat, setExtractFormat] = useState<"jpg" | "png">("jpg");
+  const [extractMode, setExtractMode] = useState<"embedded" | "pages">("embedded");
+  const [extractPages, setExtractPages] = useState("");
   const [extractFile, setExtractFile] = useState<PickedAsset | null>(null);
   const [tasks, setTasks] = useState<string[]>([]);
   const [historyReady, setHistoryReady] = useState(false);
@@ -2468,6 +2470,51 @@ export default function HomeScreen() {
       });
       updateProgress(t.progressProcessing, 2);
       const sourceBytes = base64ToBytes(sourceBase64);
+      if (extractMode === "pages") {
+        const { PDFDocument } = await loadPdfLib();
+        const total = (await PDFDocument.load(sourceBytes, { ignoreEncryption: true })).getPageCount();
+        const wanted = selectPrintPages(total, extractPages);
+        if (!wanted || !wanted.length) {
+          setOperationProgress(null);
+          showError(
+            isArabic ? "نطاق الصفحات غير صالح" : "Invalid page range",
+            isArabic ? `اكتب نطاقًا داخل ${total} صفحة، مثل 1-3, 5.` : `Enter a range within ${total} pages, such as 1-3, 5.`,
+          );
+          return;
+        }
+        const stamp = Date.now();
+        const pageUris: string[] = [];
+        let pageMime = "image/png";
+        for (const [order, pageIndex] of wanted.entries()) {
+          updateProgress(t.progressSaving, 3);
+          const rendered = await generatePdfPageThumbnail(extractFile.uri, pageIndex, {
+            quality: 100,
+            maxWidth: 2000,
+            maxHeight: 2800,
+          });
+          if (!rendered) throw new Error("PDF page rendering is unavailable");
+          const extension = /\.jpe?g$/i.test(rendered.uri) ? "jpg" : "png";
+          pageMime = extension === "jpg" ? "image/jpeg" : "image/png";
+          const outputUri = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory}PrintPilot-Page-${stamp}-${String(wanted[order] + 1).padStart(3, "0")}.${extension}`;
+          await FileSystem.copyAsync({ from: rendered.uri, to: outputUri });
+          pageUris.push(outputUri);
+        }
+        setSelectedFiles([extractFile.name]);
+        setTasks((current) => [`${t.extractSuccess}: ${pageUris.length}`, ...current].slice(0, 4));
+        setErrorMessage(null);
+        setToolResults((current) => ({
+          ...current,
+          extract: {
+            title: isArabic ? "تم تحويل الصفحات إلى صور" : "Pages converted to images",
+            detail: `${pageUris.length} ${pageMime === "image/jpeg" ? "JPG" : "PNG"}`,
+            uri: pageUris[0],
+            uris: pageUris,
+            mimeType: pageMime,
+          },
+        }));
+        completeProgress();
+        return;
+      }
       const isPng = extractFormat === "png";
       const ranges = isPng
         ? findPngByteRanges(sourceBytes)
@@ -2575,6 +2622,8 @@ export default function HomeScreen() {
   const workflowSettings: Record<string, string | boolean> = {
     imageFit,
     extractFormat,
+    extractMode,
+    extractPages,
     pageOrder,
     cutMode,
     cutRanges,
@@ -2619,6 +2668,8 @@ export default function HomeScreen() {
     switch (key) {
       case "imageFit": setImageFit(value as typeof imageFit); break;
       case "extractFormat": setExtractFormat(value as typeof extractFormat); break;
+      case "extractMode": setExtractMode(value as typeof extractMode); break;
+      case "extractPages": setExtractPages(String(value)); break;
       case "pageOrder": setPageOrder(String(value)); break;
       case "cutMode": setCutMode(value as typeof cutMode); break;
       case "cutRanges": setCutRanges(String(value)); break;
