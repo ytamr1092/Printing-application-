@@ -980,6 +980,23 @@ describe("page grid window", () => {
     expect(appSource).toContain("setPrintNumbering(false);");
   });
 
+  it("print tool offers page layout options for PDFs only", () => {
+    const pdf = { uri: "file:///doc.pdf", name: "doc.pdf", mimeType: "application/pdf" };
+    const image = { uri: "file:///a.jpg", name: "a.jpg", mimeType: "image/jpeg" };
+    const render = (settings: Record<string, string | boolean>, file = pdf) => {
+      let renderer!: ReactTestRenderer;
+      act(() => {
+        renderer = create(React.createElement(ToolWorkflowScreen, { ...workflowProps(true), kind: "print" as const, files: [file], previewFile: file, settings }));
+      });
+      return JSON.stringify(renderer.toJSON());
+    };
+    expect(render({})).toContain("تخطيط الصفحات");
+    expect(render({})).toContain("4 في الورقة");
+    expect(render({})).toContain("الفردية فقط");
+    expect(render({ printBooklet: true })).not.toContain("4 في الورقة");
+    expect(render({}, image)).not.toContain("تخطيط الصفحات");
+  });
+
   it("is wired into the app: the phone back button closes the window before the tool", () => {
     const appSource = readHomeSource();
     expect(appSource).toContain("<PageGridEditor");

@@ -24,6 +24,14 @@ import { hasBothIdFaces, isValidIpv4 } from "@/shared/device-operations";
 import { moveWorkflowItem, normalizeRotation, rotateSelectedFiles, rotateWorkflowFile, toggleSelected } from "@/shared/workflow-files";
 import { formatNumberValue, getNumberingPages, parsePageList } from "@/shared/numbering";
 import { layoutLabel } from "@/shared/pdf-label";
+import {
+  imposePdf,
+  needsImposition,
+  PER_SHEET_OPTIONS,
+  selectPrintPages,
+  type PerSheet,
+  type PrintParity,
+} from "@/shared/pdf-impose";
 import { canApplyPageOrder, createPageEdits, deleteSelectedPages, keepSelectedPages, movePage, rotatePage, rotateSelectedPages, synchronizePageOrder, togglePageOrientation, type PdfPageEdit } from "@/shared/pdf-pages";
 import { ESCL_MIME } from "@/shared/escl";
 import { buildDiagnosticReport, clearEvents, getEvents, hydrateEvents, logEvent } from "@/shared/diagnostic-log";
@@ -69,6 +77,10 @@ export default function HomeScreen() {
   const [printMargins, setPrintMargins] = useState("5");
   const [printCollate, setPrintCollate] = useState(true);
   const [printNumbering, setPrintNumbering] = useState(false);
+  const [printPerSheet, setPrintPerSheet] = useState("1");
+  const [printBooklet, setPrintBooklet] = useState(false);
+  const [printParity, setPrintParity] = useState<PrintParity>("all");
+  const [printReverse, setPrintReverse] = useState(false);
   const [discovering, setDiscovering] = useState(false);
   const [wsdDiscovering, setWsdDiscovering] = useState(false);
   const [wsdHasSearched, setWsdHasSearched] = useState(false);
@@ -1680,13 +1692,39 @@ export default function HomeScreen() {
     try {
       let uri = printUri;
       const isPdf = Boolean(printAsset?.mimeType?.includes("pdf")) || Boolean(printAsset?.name.toLowerCase().endsWith(".pdf"));
-      if (printNumbering && isPdf) {
-        const { PDFDocument, StandardFonts, rgb } = await loadPdfLib();
+      const perSheet = (PER_SHEET_OPTIONS.find((n) => String(n) === printPerSheet) ?? 1) as PerSheet;
+      const layoutOptions = { perSheet, booklet: printBooklet };
+      const needsPageSelection =
+        printPages.trim() !== "" || printParity !== "all" || printReverse || needsImposition(layoutOptions);
+      if (isPdf && (printNumbering || needsPageSelection)) {
+        const lib = await loadPdfLib();
+        const { PDFDocument, StandardFonts, rgb } = lib;
         const base64 = await FileSystem.readAsStringAsync(printUri, {
           encoding: FileSystem.EncodingType.Base64,
         });
-        const document = await PDFDocument.load(base64ToBytes(base64));
-        await applyNumbering(document, StandardFonts, rgb);
+        let document = await PDFDocument.load(base64ToBytes(base64));
+        if (printNumbering) await applyNumbering(document, StandardFonts, rgb);
+        if (needsPageSelection) {
+          const selected = selectPrintPages(document.getPageCount(), printPages, printParity, printReverse);
+          if (!selected || !selected.length) {
+            setOperationProgress(null);
+            showError(
+              isArabic ? "نطاق الصفحات غير صالح" : "Invalid page range",
+              isArabic
+                ? "اكتب نطاقًا داخل عدد صفحات الملف، مثل 1-3, 5، وتأكد أن الفردية/الزوجية تحتوي صفحات."
+                : "Enter a range within the file's page count, such as 1-3, 5, and make sure odd/even leaves some pages.",
+            );
+            return;
+          }
+          if (needsImposition(layoutOptions)) {
+            document = await imposePdf(lib, document, { pages: selected, ...layoutOptions });
+          } else {
+            const trimmed = await PDFDocument.create();
+            const copied = await trimmed.copyPages(document, selected);
+            copied.forEach((page: any) => trimmed.addPage(page));
+            document = trimmed;
+          }
+        }
         uri = `${FileSystem.cacheDirectory}PrintPilot-Print-${Date.now()}.pdf`;
         await FileSystem.writeAsStringAsync(uri, bytesToBase64(await document.save()), {
           encoding: FileSystem.EncodingType.Base64,
@@ -2567,6 +2605,10 @@ export default function HomeScreen() {
     printMargins,
     printCollate,
     printNumbering,
+    printPerSheet,
+    printBooklet,
+    printParity,
+    printReverse,
     printerIp,
     idSize,
     idMargin,
@@ -2607,6 +2649,10 @@ export default function HomeScreen() {
       case "printMargins": setPrintMargins(String(value)); break;
       case "printCollate": setPrintCollate(Boolean(value)); break;
       case "printNumbering": setPrintNumbering(Boolean(value)); break;
+      case "printPerSheet": setPrintPerSheet(String(value)); break;
+      case "printBooklet": setPrintBooklet(Boolean(value)); break;
+      case "printParity": setPrintParity(value as PrintParity); break;
+      case "printReverse": setPrintReverse(Boolean(value)); break;
       case "printerIp": setPrinterIp(String(value)); break;
       case "idSize": setIdSize(value as typeof idSize); break;
       case "idMargin": setIdMargin(String(value)); break;
