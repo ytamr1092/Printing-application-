@@ -43,6 +43,8 @@ vi.mock("@/hooks/use-colors", () => ({
   useColors: () => ({
     primary: "#2563EB",
     primaryFill: "#2563EB",
+    accent: "#0F6B63",
+    surfaceRaised: "#FBF5EA",
     background: "#FFFFFF",
     surface: "#F8FAFC",
     foreground: "#111111",

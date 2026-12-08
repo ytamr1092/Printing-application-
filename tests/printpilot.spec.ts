@@ -71,10 +71,12 @@ describe("PrintPilot paper presets", () => {
 
 describe("PrintPilot theme", () => {
   it("provides readable light and dark palettes", () => {
-    expect(themeColors.primary.light).toBe("#2563EB");
-    expect(themeColors.primary.dark).toBe("#60A5FA");
-    expect(themeColors.foreground.light).toBe("#102033");
-    expect(themeColors.muted.light).toBe("#52657A");
+    expect(themeColors.primary.light).toBe("#14406E");
+    expect(themeColors.primary.dark).toBe("#9DBBDD");
+    expect(themeColors.background.light).toBe("#F7F3EA");
+    expect(themeColors.background.dark).toBe("#14130F");
+    expect(themeColors.foreground.light).toBe("#15181B");
+    expect(themeColors.muted.light).toBe("#6A6156");
   });
 
   it("keeps text colours at WCAG AA contrast (4.5:1) on their backgrounds", () => {
@@ -90,7 +92,7 @@ describe("PrintPilot theme", () => {
     };
     for (const mode of ["light", "dark"] as const) {
       for (const background of ["background", "surface"] as const) {
-        for (const text of ["foreground", "muted", "primary", "success", "warning", "error"] as const) {
+        for (const text of ["foreground", "muted", "primary", "accent", "accentBright", "success", "warning", "error"] as const) {
           const ratio = contrast(themeColors[text][mode], themeColors[background][mode]);
           expect(ratio, `${text} on ${background} (${mode})`).toBeGreaterThanOrEqual(4.5);
         }

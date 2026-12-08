@@ -47,7 +47,7 @@ const config: ExpoConfig = {
   scheme: env.scheme,
   splash: {
     resizeMode: "contain",
-    backgroundColor: "#000000",
+    backgroundColor: "#14130F",
   },
   userInterfaceStyle: "automatic",
   newArchEnabled: true,
@@ -126,9 +126,9 @@ const config: ExpoConfig = {
     [
       "expo-splash-screen",
       {
-        backgroundColor: "#F2F2F2",
+        backgroundColor: "#F7F3EA",
         dark: {
-          backgroundColor: "#000000",
+          backgroundColor: "#14130F",
         },
       },
     ],

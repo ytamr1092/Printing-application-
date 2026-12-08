@@ -143,7 +143,7 @@ export default function HomeScreen() {
   const [numberFormat, setNumberFormat] = useState("{n} / {t}");
   const [numberNumerals, setNumberNumerals] = useState<NumberNumerals>("latin");
   const [numberSize, setNumberSize] = useState("9");
-  const [numberColor, setNumberColor] = useState("#526270");
+  const [numberColor, setNumberColor] = useState("#6A6156");
   const [numberFont, setNumberFont] = useState<NumberFont>("helvetica");
   const [numberBold, setNumberBold] = useState(false);
   const [previewKind, setPreviewKind] = useState<PreviewKind | null>(null);
@@ -309,8 +309,8 @@ export default function HomeScreen() {
   };
   const completeProgress = () =>
     setOperationProgress({ label: t.progressDone, stage: 3, complete: true });
-  const readableText = colorScheme === "dark" ? "#FFFFFF" : "#111111";
-  const readableMuted = colorScheme === "dark" ? "#A0A0A0" : "#5F5F5F";
+  const readableText = colors.foreground;
+  const readableMuted = colors.muted;
   const paper = useMemo(() => paperPresetById(selectedPaper), [selectedPaper]);
   const advancedSettings = useMemo<AdvancedSettings>(
     () => ({
@@ -3674,7 +3674,7 @@ export default function HomeScreen() {
               value={numberColor}
               onChangeText={setNumberColor}
               autoCapitalize="none"
-              placeholder="#526270"
+              placeholder="#6A6156"
               placeholderTextColor={colors.muted}
               style={[
                 styles.colorInput,
@@ -4359,7 +4359,7 @@ export default function HomeScreen() {
                       {
                         color:
                           selectedProfile === profile.id
-                            ? "#DDF6FA"
+                            ? "#FFFFFFD9"
                             : colors.muted,
                       },
                     ]}
@@ -4379,7 +4379,7 @@ export default function HomeScreen() {
             style={[
               styles.smartCard,
               {
-                backgroundColor: colorScheme === "dark" ? "#1C1C1C" : "#EEEEEE",
+                backgroundColor: colors.surfaceRaised,
                 borderColor: colors.primary + "38",
               },
             ]}
@@ -5115,7 +5115,7 @@ export default function HomeScreen() {
                   icon="merge-type"
                   title={t.merge}
                   hint={t.mergeHint}
-                  color="#2563EB"
+                  color={colors.primary}
                   onPress={() => startTool("merge")}
                   colors={colors}
                 />
@@ -5123,7 +5123,7 @@ export default function HomeScreen() {
                   icon="photo-library"
                   title={t.images}
                   hint={t.imagesHint}
-                  color="#8B5CF6"
+                  color={colors.accent}
                   onPress={() => startTool("images")}
                   colors={colors}
                 />
@@ -5131,7 +5131,7 @@ export default function HomeScreen() {
                   icon="photo-filter"
                   title={t.extract}
                   hint={t.extractHint}
-                  color="#F59E0B"
+                  color={colors.warning}
                   onPress={() => startTool("extract")}
                   colors={colors}
                 />
@@ -5139,7 +5139,7 @@ export default function HomeScreen() {
                   icon="format-list-numbered"
                   title={t.numbering}
                   hint={t.numberingHint}
-                  color="#EF4444"
+                  color={colors.accentBright}
                   onPress={() => startTool("numbering")}
                   colors={colors}
                 />
@@ -5147,7 +5147,7 @@ export default function HomeScreen() {
                   icon="view-list"
                   title={t.pageEditor}
                   hint={t.pageEditorHint}
-                  color="#2563EB"
+                  color={colors.primary}
                   onPress={() => startTool("pages")}
                   colors={colors}
                 />
