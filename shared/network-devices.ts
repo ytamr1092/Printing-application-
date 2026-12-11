@@ -211,8 +211,8 @@ export async function discoverDevices(
   localIp: string,
   onProgress?: (done: number, total: number) => void,
 ): Promise<FoundDevice[]> {
+  if (!isPrivateIpv4Literal(localIp)) return [];
   const parts = localIp.split(".");
-  if (parts.length !== 4) return [];
   const prefix = parts.slice(0, 3).join(".");
   const hosts = Array.from({ length: 254 }, (_, i) => `${prefix}.${i + 1}`).filter((host) => host !== localIp);
   const found: FoundDevice[] = [];
