@@ -54,6 +54,7 @@ import { type Language, type NumberPosition, type NumberVertical, type NumberWhi
 import { Icon, ActionCard, FileRow, OperationProgressBanner, SettingPills, NetworkDeviceSelector, SectionTitle, SettingLabel, WorkspaceTile, PrivacyRow } from "@/components/home/home-parts";
 import { styles } from "@/components/home/home-styles";
 import { MediaToolsScreen, type MediaTool } from "@/components/home/media-tools-screen";
+import { WorkspaceHeader } from "@/components/home/workspace-header";
 
 // Load the PDF engine only when a PDF action is requested.
 // @ts-ignore pdf-lib does not publish declarations for this bundled entry.
@@ -5199,58 +5200,37 @@ export default function HomeScreen() {
 
         {workspace !== "home" && (
           <View style={styles.workspaceShell}>
-            <View
-              style={[
-                styles.workspaceHeader,
-                { flexDirection: isArabic ? "row-reverse" : "row" },
-              ]}
-            >
-              <Pressable
-                onPress={() => setWorkspace("home")}
-                style={[styles.backButton, { borderColor: colors.border }]}
-              >
-                <Icon
-                  name={isArabic ? "arrow-forward" : "arrow-back"}
-                  color={colors.foreground}
-                  size={19}
-                />
-                <Text
-                  style={[styles.backButtonText, { color: colors.foreground }]}
-                >
-                  {t.backHome}
-                </Text>
-              </Pressable>
-              <View style={styles.workspaceHeading}>
-                <Text
-                  style={[styles.workspaceTitle, { color: colors.foreground }]}
-                >
-                  {workspace === "pdf"
-                    ? t.workspacePdf
-                    : workspace === "print"
-                      ? t.workspacePrint
-                      : workspace === "scan"
-                        ? t.workspaceScan
-                        : workspace === "id"
-                          ? t.workspaceId
-                          : workspace === "results"
-                            ? t.workspaceResults
-                            : t.workspaceAi}
-                </Text>
-                <Text style={[styles.workspaceHint, { color: colors.muted }]}>
-                  {workspace === "pdf"
-                    ? t.workspacePdfHint
-                    : workspace === "print"
-                      ? t.workspacePrintHint
-                      : workspace === "scan"
-                        ? t.workspaceScanHint
-                        : workspace === "id"
-                          ? t.workspaceIdHint
-                          : workspace === "results"
-                            ? t.workspaceResultsHint
-                            : t.workspaceAiHint}
-                </Text>
-              </View>
-            </View>
+            <WorkspaceHeader
+              title={
+                workspace === "pdf"
+                  ? t.workspacePdf
+                  : workspace === "print"
+                    ? t.workspacePrint
+                    : workspace === "scan"
+                      ? t.workspaceScan
+                      : workspace === "id"
+                        ? t.workspaceId
+                        : workspace === "results"
+                          ? t.workspaceResults
+                          : t.workspaceAi
+              }
+              hint={
+                workspace === "pdf"
+                  ? t.workspacePdfHint
+                  : workspace === "print"
+                    ? t.workspacePrintHint
+                    : workspace === "scan"
+                      ? t.workspaceScanHint
+                      : workspace === "id"
+                        ? t.workspaceIdHint
+                        : workspace === "results"
+                          ? t.workspaceResultsHint
+                          : t.workspaceAiHint
+              }
+              backLabel={t.backHome}
+              isArabic={isArabic}
+              onBack={() => setWorkspace("home")}
+            />
 
             <Text
               style={[
