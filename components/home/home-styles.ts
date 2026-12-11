@@ -197,7 +197,7 @@ export const styles = StyleSheet.create({
   },
   heroCopy: { flex: 1, gap: 5 },
   heroKicker: {
-    color: "#9AD9CC",
+    color: "#CFE3FB",
     fontWeight: "700",
     fontSize: FONT_SIZE.secondary,
     letterSpacing: 0.7,
@@ -209,7 +209,7 @@ export const styles = StyleSheet.create({
     lineHeight: LINE_HEIGHT.heading,
     textAlign: "right",
   },
-  heroDescription: { color: "#F4F0E6", fontSize: FONT_SIZE.label, marginTop: 3 },
+  heroDescription: { color: "#F8F8F8", fontSize: FONT_SIZE.label, marginTop: 3 },
   heroArt: {
     width: 102,
     height: 112,
@@ -314,8 +314,8 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: 10,
   },
-  actionTitle: { color: "#15181B", fontSize: FONT_SIZE.body, fontWeight: "800" },
-  actionHint: { color: "#6A6156", fontSize: FONT_SIZE.secondary, marginTop: 4 },
+  actionTitle: { color: "#2C2C2C", fontSize: FONT_SIZE.body, fontWeight: "800" },
+  actionHint: { color: "#6B6B6B", fontSize: FONT_SIZE.secondary, marginTop: 4 },
   pressed: { transform: [{ scale: 0.97 }], opacity: 0.88 },
   rowPressed: { opacity: 0.65 },
   filesCard: {
