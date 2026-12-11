@@ -6,6 +6,7 @@ import {
   formatBytes,
   savedPercent,
   transferTargets,
+  workflowTransferTargets,
   worthKeeping,
   type MediaToolsBridge,
 } from "../shared/media-tools";
@@ -49,6 +50,23 @@ describe("transferTargets", () => {
   it("offers images-to-PDF for converted images, and print only for one image", () => {
     expect(transferTargets("convert", 1)).toEqual(["images", "print"]);
     expect(transferTargets("convert", 3)).toEqual(["images"]);
+  });
+});
+
+describe("workflowTransferTargets", () => {
+  it("offers the other PDF tools for a single PDF result, but not the producing tool", () => {
+    const pdf = { uri: "file:///a.pdf", mimeType: "application/pdf" };
+    expect(workflowTransferTargets("merge", pdf)).toEqual(["print", "numbering"]);
+    expect(workflowTransferTargets("numbering", pdf)).toEqual(["print", "merge"]);
+    expect(workflowTransferTargets("cut", { uri: "file:///a.pdf" })).toEqual(["print", "numbering", "merge"]);
+  });
+  it("offers images-to-PDF for extracted images", () => {
+    expect(workflowTransferTargets("extract", { uri: "file:///1.png", uris: ["file:///1.png", "file:///2.png"], mimeType: "image/png" })).toEqual(["images"]);
+    expect(workflowTransferTargets("images", { uri: "file:///1.png", mimeType: "image/png" })).toEqual(["print"]);
+  });
+  it("offers nothing without a file, or for several PDFs", () => {
+    expect(workflowTransferTargets("merge", null)).toEqual([]);
+    expect(workflowTransferTargets("cut", { uri: "a.pdf", uris: ["a.pdf", "b.pdf"], mimeType: "application/pdf" })).toEqual([]);
   });
 });
 

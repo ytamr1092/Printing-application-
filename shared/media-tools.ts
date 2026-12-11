@@ -113,3 +113,26 @@ export function transferTargets(tool: "convert" | "compress", fileCount: number)
   if (tool === "compress") return ["print", "numbering", "merge"];
   return fileCount === 1 ? ["images", "print"] : ["images"];
 }
+
+export const TRANSFER_LABELS: Record<TransferTarget, [string, string]> = {
+  print: ["طباعة", "Print"],
+  numbering: ["ترقيم الصفحات", "Page numbers"],
+  merge: ["دمج مع ملفات", "Merge with files"],
+  images: ["صور إلى PDF", "Images to PDF"],
+};
+
+/** Tools that can take a finished workflow result as input (never the tool that produced it). */
+export function workflowTransferTargets(
+  kind: string,
+  result: { uri?: string; uris?: string[]; mimeType?: string } | null | undefined,
+): TransferTarget[] {
+  if (!result?.uri) return [];
+  const uris = result.uris?.length ? result.uris : [result.uri];
+  const mime = result.mimeType ?? "";
+  const isPdf = mime.includes("pdf") || uris[0].toLowerCase().endsWith(".pdf");
+  const isImage = mime.startsWith("image/") || /\.(jpe?g|png)$/i.test(uris[0]);
+  let targets: TransferTarget[] = [];
+  if (isPdf && uris.length === 1) targets = ["print", "numbering", "merge"];
+  else if (isImage) targets = uris.length === 1 ? ["images", "print"] : ["images"];
+  return targets.filter((target) => target !== kind);
+}

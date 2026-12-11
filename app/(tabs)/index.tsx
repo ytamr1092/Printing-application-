@@ -3073,6 +3073,18 @@ export default function HomeScreen() {
           onPreviewOpenChange={setPreviewWindowOpen}
           onSaveResult={(name) => { void saveWorkflowResult(name); }}
           onShareResult={shareWorkflowResult}
+          onUseResultIn={(target) => {
+            const current = toolResults[previewKind];
+            const uris = current?.uris?.length ? current.uris : current?.uri ? [current.uri] : [];
+            void openResultInTool(
+              target,
+              uris.map((uri: string, index: number) => ({
+                uri,
+                name: decodeURIComponent(uri.split("/").pop() || `file-${index + 1}`),
+                mimeType: current?.mimeType,
+              })),
+            );
+          }}
           onDismissError={() => setErrorMessage(null)}
         />
       ) : (
