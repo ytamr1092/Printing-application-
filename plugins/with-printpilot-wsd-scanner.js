@@ -6,6 +6,7 @@ const PACKAGE_NAME = "com.app.printpilotsmart";
 const SOURCE_FILES = [
   "PrintPilotWsdScannerModule.kt",
   "PrintPilotWsdScannerPackage.kt",
+  "PrintPilotMediaToolsModule.kt",
 ];
 
 module.exports = function withPrintPilotWsdScanner(config) {
