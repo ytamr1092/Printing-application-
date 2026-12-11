@@ -45,7 +45,7 @@ import { previewKinds, type PreviewKind } from "@/shared/preview";
 import { displayRectToPdfBox, displayedAspect, isValidCropRect, pagesToRanges, parsePageRanges, rangePageIndexes, type CropRect } from "@/shared/pdf-cut";
 import { generatePdfPageThumbnail } from "@/shared/pdf-thumbnail";
 import { PageGridEditor, type GridItem } from "@/components/page-grid-editor";
-import { ScanPagePreview } from "@/components/scan-page-preview";
+import { ScanReviewScreen } from "@/components/home/scan-review-screen";
 import { createIdCardLayout, normalizeIdCopies } from "@/shared/id-card";
 import { advancedSettingsStorageKey, normalizeAdvancedSettings, type AdvancedSettings } from "@/shared/advanced-settings";
 import { copy } from "@/shared/copy";
@@ -2893,80 +2893,53 @@ export default function HomeScreen() {
         />
       ) : null}
       {scanReviewOpen ? (
-        <>
-          <PageGridEditor
-            title={t.scanReviewTitle}
-            items={scanItems}
-            selected={scanSelected}
-            isArabic={isArabic}
-            onToggle={(key) => setScanSelected((current) => toggleSelected(current, key))}
-            onSelectAll={() => setScanSelected(scanItems.map((item) => item.key))}
-            onClear={() => setScanSelected([])}
-            onMove={(from, to) =>
-              setScanPages((current) => (from < 0 || to < 0 || from >= current.length || to >= current.length ? current : moveWorkflowItem(current, from, to)))
-            }
-            onRotateSelected={
-              scannerFormat === "png"
-                ? undefined
-                : () =>
-                    setScanPages((current) =>
-                      current.map((page) =>
-                        scanSelected.includes(page.id) ? { ...page, rotation: (normalizeRotation(page.rotation) + 90) % 360 } : page,
-                      ),
-                    )
-            }
-            onDeleteSelected={() => {
-              setScanPages((current) => current.filter((page) => !scanSelected.includes(page.id)));
-              setScanSelected([]);
-            }}
-            onPreviewSelected={() => setScanPreviewOpen(true)}
-            previewLabel={t.scanPreview}
-            onConfirm={() => { void finishScanReview(); }}
-            confirmLabel={t.scanReviewContinue}
-            onClose={() => setScanReviewOpen(false)}
-            header={
-              <View style={{ paddingHorizontal: 12, paddingVertical: 6, gap: 6 }}>
-                {scannerFormat !== "png" ? (
-                  <>
-                    <Pressable
-                      accessibilityRole="switch"
-                      accessibilityState={{ checked: scannerBlankPages }}
-                      onPress={() => setScannerBlankPages((value) => !value)}
-                      style={{ flexDirection: isArabic ? "row-reverse" : "row", alignItems: "center", gap: 8 }}
-                    >
-                      <Icon name={scannerBlankPages ? "check-circle" : "radio-button-unchecked"} color={scannerBlankPages ? colors.primary : colors.muted} size={20} />
-                      <Text style={{ flex: 1, color: colors.foreground, fontWeight: "800", fontSize: FONT_SIZE.body, textAlign: isArabic ? "right" : "left" }}>
-                        {t.scanDropBlank} ({blankCount})
-                      </Text>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="switch"
-                      accessibilityState={{ checked: scannerDeskew }}
-                      onPress={() => setScannerDeskew((value) => !value)}
-                      style={{ flexDirection: isArabic ? "row-reverse" : "row", alignItems: "center", gap: 8 }}
-                    >
-                      <Icon name={scannerDeskew ? "check-circle" : "radio-button-unchecked"} color={scannerDeskew ? colors.primary : colors.muted} size={20} />
-                      <Text style={{ flex: 1, color: colors.foreground, fontWeight: "800", fontSize: FONT_SIZE.body, textAlign: isArabic ? "right" : "left" }}>
-                        {t.scanFixSkew} ({skewCount})
-                      </Text>
-                    </Pressable>
-                    {scannerDeskew && scannerFormat !== "pdf" ? (
-                      <Text style={{ color: colors.warning, fontSize: FONT_SIZE.label, textAlign: isArabic ? "right" : "left" }}>{t.scanSkewPdfOnly}</Text>
-                    ) : null}
-                  </>
-                ) : (
-                  <Text style={{ color: colors.muted, fontSize: FONT_SIZE.label, textAlign: isArabic ? "right" : "left" }}>{t.scanRotateJpgNote}</Text>
-                )}
-              </View>
-            }
-          />
-          <ScanPagePreview
-            visible={scanPreviewOpen}
-            pages={scanPages.filter((page) => scanSelected.includes(page.id))}
-            isArabic={isArabic}
-            onClose={() => setScanPreviewOpen(false)}
-          />
-        </>
+        <ScanReviewScreen
+          title={t.scanReviewTitle}
+          items={scanItems}
+          selected={scanSelected}
+          pages={scanPages}
+          isArabic={isArabic}
+          format={scannerFormat}
+          blankCount={blankCount}
+          skewCount={skewCount}
+          removeBlankPages={scannerBlankPages}
+          deskew={scannerDeskew}
+          labels={{
+            dropBlank: t.scanDropBlank,
+            fixSkew: t.scanFixSkew,
+            skewPdfOnly: t.scanSkewPdfOnly,
+            rotateJpgNote: t.scanRotateJpgNote,
+            preview: t.scanPreview,
+            continue: t.scanReviewContinue,
+          }}
+          previewVisible={scanPreviewOpen}
+          onToggle={ (key) => setScanSelected((current) => toggleSelected(current, key)) }
+          onSelectAll={() => setScanSelected(scanItems.map((item) => item.key))}
+          onClear={() => setScanSelected([])}
+          onMove={(from, to) =>
+            setScanPages((current) => (from < 0 || to < 0 || from >= current.length || to >= current.length ? current : moveWorkflowItem(current, from, to)))
+          }
+          onRotateSelected={
+            scannerFormat === "png"
+              ? undefined
+              : () =>
+                  setScanPages((current) =>
+                    current.map((page) =>
+                      scanSelected.includes(page.id) ? { ...page, rotation: (normalizeRotation(page.rotation) + 90) % 360 } : page,
+                    ),
+                  )
+          }
+          onDeleteSelected={() => {
+            setScanPages((current) => current.filter((page) => !scanSelected.includes(page.id)));
+            setScanSelected([]);
+          }}
+          onToggleRemoveBlank={() => setScannerBlankPages((value) => !value)}
+          onToggleDeskew={() => setScannerDeskew((value) => !value)}
+          onPreviewSelected={() => setScanPreviewOpen(true)}
+          onConfirm={() => { void finishScanReview(); }}
+          onClose={() => setScanReviewOpen(false)}
+          onClosePreview={() => setScanPreviewOpen(false)}
+        />
       ) : mediaTool ? (
         <MediaToolsScreen
           tool={mediaTool}
