@@ -1,7 +1,6 @@
 import { View } from "react-native";
 import { Text } from "@/components/app-text";
-import { Icon } from "@/components/home/home-parts";
-import { ActionCard, SectionTitle } from "@/components/home/home-parts";
+import { Icon, ActionCard, SectionTitle } from "@/components/home/home-parts";
 import { useColors } from "@/hooks/use-colors";
 import { styles } from "@/components/home/home-styles";
 
@@ -71,9 +70,9 @@ export function HomeQuickActions({
         >
           <Text style={styles.heroKicker}>{labels.ready}</Text>
           {isArabic ? (
-            <Text style={styles.heroPhrase}>{"أنجز مستندك\\nبثقة"}</Text>
+            <Text style={styles.heroPhrase}>{"أنجز مستندك\nبثقة"}</Text>
           ) : (
-            <Text style={styles.heroTitle}>{"Finish your document\\nwith confidence"}</Text>
+            <Text style={styles.heroTitle}>{"Finish your document\nwith confidence"}</Text>
           )}
           <Text style={styles.heroDescription}>
             {isArabic
