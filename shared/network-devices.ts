@@ -24,6 +24,23 @@ export async function fetchWithTimeout(url: string, init: RequestInit = {}, ms =
   }
 }
 
+/** Keeps the timeout active until the response body has been fully consumed. */
+async function fetchBytesWithTimeout(
+  url: string,
+  init: RequestInit = {},
+  ms = 4000,
+): Promise<{ response: Response; body: Uint8Array }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    const response = await fetch(url, { ...init, signal: controller.signal });
+    const body = new Uint8Array(await response.arrayBuffer());
+    return { response, body };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function ippCall(
   ip: string,
   path: string,
@@ -33,7 +50,7 @@ async function ippCall(
   ms: number,
 ): Promise<{ ok: boolean; statusCode: number; timedOut?: boolean; attributes?: Record<string, string[]> } | null> {
   try {
-    const response = await fetchWithTimeout(
+    const { body } = await fetchBytesWithTimeout(
       ippHttpUrl(ip, 631, path),
       {
         method: "POST",
@@ -46,7 +63,6 @@ async function ippCall(
       },
       ms,
     );
-    const body = new Uint8Array(await response.arrayBuffer());
     const parsed = parseIppResponse(body);
     const detailed = parsed ? parseIppPrinterAttributes(body) : null;
     return parsed ? { ok: parsed.ok, statusCode: parsed.statusCode, attributes: detailed?.attributes } : null;
@@ -306,7 +322,7 @@ export async function readIppPrinterDevice(ip: string, ms = 900): Promise<IppPri
   if (!isPrivateIpv4Literal(ip)) return null;
   for (const path of IPP_PATHS) {
     try {
-      const response = await fetchWithTimeout(
+      const { response, body } = await fetchBytesWithTimeout(
         ippHttpUrl(ip, 631, path),
         {
           method: "POST",
@@ -315,7 +331,7 @@ export async function readIppPrinterDevice(ip: string, ms = 900): Promise<IppPri
         },
         ms,
       );
-      const parsed = parseIppPrinterAttributes(new Uint8Array(await response.arrayBuffer()));
+      const parsed = parseIppPrinterAttributes(body);
       if (!response.ok || !parsed?.ok) continue;
       const formats = parsed.attributes["document-format-supported"]?.map((value) => value.trim().toLowerCase()).filter(Boolean) ?? null;
       const operations = parsed.attributes["operations-supported"]?.map(Number).filter(Number.isInteger) ?? null;

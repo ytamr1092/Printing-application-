@@ -164,6 +164,29 @@ describe("network devices", () => {
     }, Uint8Array.from([1]), { mimeType: "application/pdf" })).toEqual({ status: "failed" });
   });
 
+  it("times out IPP requests when response bodies stop loading", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => ({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      arrayBuffer: () => new Promise<ArrayBuffer>((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () => {
+          reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+        }, { once: true });
+      }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const pending = readIppPrinterDevice("192.168.1.90", 10);
+      await vi.advanceTimersByTimeAsync(40);
+      await expect(pending).resolves.toBeNull();
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("shares one in-flight discovery and clears the single-flight gate after completion", async () => {
     let finish!: () => void;
     const operation = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
