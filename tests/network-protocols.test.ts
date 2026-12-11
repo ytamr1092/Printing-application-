@@ -48,6 +48,7 @@ import {
 const appSource = ["../app/(tabs)/index.tsx", "../components/home/home-parts.tsx", "../components/home/home-styles.ts", "../components/home/home-types.ts"]
   .map((file) => readFileSync(fileURLToPath(new NodeURL(file, import.meta.url)), "utf8"))
   .join("\n");
+const homeQuickActionsSource = readFileSync(fileURLToPath(new NodeURL("../components/home/home-quick-actions.tsx", import.meta.url)), "utf8");
 const rawPrintSource = readFileSync(fileURLToPath(new NodeURL("../shared/raw-print.ts", import.meta.url)), "utf8");
 const toolWorkflowSource = readFileSync(fileURLToPath(new NodeURL("../components/tool-workflow-screen.tsx", import.meta.url)), "utf8");
 
@@ -438,7 +439,8 @@ describe("network devices", () => {
     const workspaceEntry = appSource.match(/const enterWorkspace = \(next: Workspace\) => \{([\s\S]*?)\n  \};/)?.[1] ?? "";
     expect(printEntry).toContain('if (kind === "print") void searchNetworkDevices();');
     expect(workspaceEntry).toContain('if (next === "print" || next === "scan") void searchNetworkDevices();');
-    expect(appSource).toContain('onPress={() => enterWorkspace("scan")}');
+    expect(appSource).toContain('onOpenScan={() => enterWorkspace("scan")}');
+    expect(homeQuickActionsSource).toContain("onPress={onOpenScan}");
     expect(appSource).toContain("const searchNetworkDevices = () => runSingleFlight(networkDiscoveryPromise");
     expect(appSource).toContain("setSelectedPrintDevice((selected) => retainExplicitSelection(");
     expect(appSource).toContain('networkDevicePicker={previewKind === "print"');

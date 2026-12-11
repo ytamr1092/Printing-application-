@@ -51,10 +51,11 @@ import { advancedSettingsStorageKey, normalizeAdvancedSettings, type AdvancedSet
 import { copy } from "@/shared/copy";
 import { base64ToBytes, bytesToBase64, getNumberFont, type NumberFont } from "@/shared/pdf-encoding";
 import { type Language, type NumberPosition, type NumberVertical, type NumberWhich, type NumberNumerals, type Workspace, type PickedAsset, type DeviceTaskStatus, type OperationProgress, type CutFile, INITIAL_CROP_RECT } from "@/components/home/home-types";
-import { Icon, ActionCard, FileRow, OperationProgressBanner, SettingPills, NetworkDeviceSelector, SectionTitle, SettingLabel, WorkspaceTile, PrivacyRow } from "@/components/home/home-parts";
+import { Icon, FileRow, OperationProgressBanner, SettingPills, NetworkDeviceSelector, SectionTitle, SettingLabel, WorkspaceTile, PrivacyRow } from "@/components/home/home-parts";
 import { styles } from "@/components/home/home-styles";
 import { MediaToolsScreen, type MediaTool } from "@/components/home/media-tools-screen";
 import { WorkspaceHeader } from "@/components/home/workspace-header";
+import { HomeQuickActions } from "@/components/home/home-quick-actions";
 
 // Load the PDF engine only when a PDF action is requested.
 // @ts-ignore pdf-lib does not publish declarations for this bundled entry.
@@ -3210,100 +3211,35 @@ export default function HomeScreen() {
           </View>
         )}
 
-        <View style={workspace === "home" ? undefined : { display: "none" }}>
-          <View
-            style={[
-              styles.hero,
-              {
-                backgroundColor: colors.primaryFill,
-                flexDirection: isArabic ? "row-reverse" : "row",
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.heroCopy,
-                { alignItems: isArabic ? "flex-end" : "flex-start" },
-              ]}
-            >
-              <Text style={styles.heroKicker}>{t.ready}</Text>
-              {isArabic ? (
-                <Text style={styles.heroPhrase}>{"أنجز مستندك\nبثقة"}</Text>
-              ) : (
-                <Text style={styles.heroTitle}>{"Finish your document\nwith confidence"}</Text>
-              )}
-              <Text style={styles.heroDescription}>
-                {isArabic
-                  ? "طباعة، مسح، تنظيم — في مكان واحد."
-                  : "Print, scan, organize — all in one place."}
-              </Text>
-            </View>
-            <View style={styles.heroArt}>
-              <Icon name="description" color="#fff" size={66} />
-              <View style={styles.heroArtBadge}>
-                <Icon name="check" color={colors.primary} size={17} />
-              </View>
-            </View>
-          </View>
-
-          <SectionTitle title={t.quick} colors={colors} />
-          <View style={styles.actionsGrid}>
-            <ActionCard
-              icon="picture-as-pdf"
-              title={t.workspacePdf}
-              hint={t.workspacePdfHint}
-              color={colors.primary}
-              textColor={readableText}
-              mutedColor={readableMuted}
-              onPress={() => setWorkspace("pdf")}
-            />
-            <ActionCard
-              icon="print"
-              title={t.workspacePrint}
-              hint={t.workspacePrintHint}
-              color={colors.accent}
-              textColor={readableText}
-              mutedColor={readableMuted}
-              onPress={() => startTool("print")}
-            />
-            <ActionCard
-              icon="document-scanner"
-              title={t.workspaceScan}
-              hint={t.workspaceScanHint}
-              color={colors.accentBright}
-              textColor={readableText}
-              mutedColor={readableMuted}
-              onPress={() => enterWorkspace("scan")}
-            />
-            <ActionCard
-              icon="badge"
-              title={t.workspaceId}
-              hint={t.workspaceIdHint}
-              color={colors.success}
-              textColor={readableText}
-              mutedColor={readableMuted}
-              onPress={() => startTool("id")}
-            />
-            <ActionCard
-              icon="folder-special"
-              title={t.workspaceResults}
-              hint={t.workspaceResultsHint}
-              color={colors.primary}
-              textColor={readableText}
-              mutedColor={readableMuted}
-              onPress={() => setWorkspace("results")}
-            />
-            <ActionCard
-              icon="auto-awesome"
-              title={t.workspaceAi}
-              hint={t.workspaceAiHint}
-              color={colors.accentBright}
-              textColor={readableText}
-              mutedColor={readableMuted}
-              onPress={() => setWorkspace("ai")}
-            />
-          </View>
-        </View>
+        <HomeQuickActions
+          visible={workspace === "home"}
+          isArabic={isArabic}
+          colors={colors}
+          readableText={readableText}
+          readableMuted={readableMuted}
+          labels={{
+            ready: t.ready,
+            quick: t.quick,
+            pdf: t.workspacePdf,
+            pdfHint: t.workspacePdfHint,
+            print: t.workspacePrint,
+            printHint: t.workspacePrintHint,
+            scan: t.workspaceScan,
+            scanHint: t.workspaceScanHint,
+            id: t.workspaceId,
+            idHint: t.workspaceIdHint,
+            results: t.workspaceResults,
+            resultsHint: t.workspaceResultsHint,
+            ai: t.workspaceAi,
+            aiHint: t.workspaceAiHint,
+          }}
+          onOpenPdf={() => setWorkspace("pdf")}
+          onOpenPrint={() => startTool("print")}
+          onOpenScan={() => enterWorkspace("scan")}
+          onOpenId={() => startTool("id")}
+          onOpenResults={() => setWorkspace("results")}
+          onOpenAi={() => setWorkspace("ai")}
+        />
         <View style={{ display: "none" }}>
           <View
             style={[
