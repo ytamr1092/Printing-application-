@@ -209,6 +209,13 @@ export const styles = StyleSheet.create({
     lineHeight: LINE_HEIGHT.heading,
     textAlign: "right",
   },
+  heroPhrase: {
+    color: "#fff",
+    fontFamily: DISPLAY_FONT_FAMILY,
+    fontSize: 34,
+    lineHeight: 50,
+    textAlign: "right",
+  },
   heroDescription: { color: "#F8F8F8", fontSize: FONT_SIZE.label, marginTop: 3 },
   heroArt: {
     width: 102,

@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigation } from "expo-router";
 import { Alert, BackHandler, Image, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Switch, ToastAndroid, View } from "react-native";
 import { Text, TextInput } from "@/components/app-text";
-import { HeroPhrase } from "@/components/hero-phrase";
 import { FONT_SIZE } from "@/constants/typography";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -3255,7 +3254,7 @@ export default function HomeScreen() {
             >
               <Text style={styles.heroKicker}>{t.ready}</Text>
               {isArabic ? (
-                <HeroPhrase width={220} color="#fff" />
+                <Text style={styles.heroPhrase}>{"أنجز مستندك\nبثقة"}</Text>
               ) : (
                 <Text style={styles.heroTitle}>{"Finish your document\nwith confidence"}</Text>
               )}

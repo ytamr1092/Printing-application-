@@ -9,11 +9,12 @@
   for it. The Elgharib Yarab RK Gratitude file was tested and is a trial build: every Arabic
   letter renders as the author's credit line, so it cannot be used.
 
-- `dg-tebian-regular.ttf`, `dg-tebian-bold.ttf`, `dg-tebian-black.ttf` — **DG Tebian** by
-  Hossam El Deen Ahmed (Design Group), copyright 2021, "All rights reserved". The files carry no
-  free-use licence text, so keep the author's permission. Used for all Arabic and English text.
+- `dg-gareeb-regular.ttf` — **DG Gareeb** (Design Group, Hossam Abulbara). The file carries no
+  licence text, so keep the author's permission. Used for all Arabic and English text (regular
+  weight only; the bold file was not bundled).
 
-- `monaco-kufi.otf` is now used only for large headings (the brand name and section titles).
+- `monaco-kufi.otf` is used for large headings: the brand name, section titles and the home
+  hero phrase "أنجز مستندك بثقة".
 
 The splash greeting "أهلا د.يوسف" is drawn from pre-generated outlines
 (`shared/welcome-greeting-data.ts`, built by `scripts/build-welcome-greeting.py`);
