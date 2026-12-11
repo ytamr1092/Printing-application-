@@ -110,8 +110,12 @@ export function MediaToolsScreen({ tool, isArabic, onClose, onSave, onShare, onU
           const converted = await bridge.convertImage(file.uri, format, Number(quality), Number(sizeLimit));
           const name = convertedFileName(file.name, format);
           const target = `${directory}PrintPilot-${Date.now()}-${index + 1}-${name}`;
-          await FileSystem.copyAsync({ from: converted.uri, to: target });
-          files.push({ uri: target, name, before: file.size, after: converted.bytes });
+          try {
+            await FileSystem.copyAsync({ from: converted.uri, to: target });
+            files.push({ uri: target, name, before: file.size, after: converted.bytes });
+          } finally {
+            await FileSystem.deleteAsync(converted.uri, { idempotent: true }).catch(() => undefined);
+          }
         }
         setOutcome({
           files,
@@ -138,8 +142,15 @@ export function MediaToolsScreen({ tool, isArabic, onClose, onSave, onShare, onU
           onProgress: (done, total) =>
             setStatus(tr(isArabic, `الصفحة ${Math.min(done + 1, total)} من ${total}`, `Page ${Math.min(done + 1, total)} of ${total}`)),
           io: {
-            readBytes: async (uri) =>
-              base64ToBytes(await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 })),
+            readBytes: async (uri) => {
+              try {
+                return base64ToBytes(
+                  await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 }),
+                );
+              } finally {
+                await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
+              }
+            },
             writeBytes: async (fileName, bytes) => {
               const target = `${directory}PrintPilot-${Date.now()}-${fileName}`;
               await FileSystem.writeAsStringAsync(target, bytesToBase64(bytes), {
