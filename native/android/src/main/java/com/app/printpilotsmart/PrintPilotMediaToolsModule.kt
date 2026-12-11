@@ -97,26 +97,35 @@ class PrintPilotMediaToolsModule(private val context: ReactApplicationContext) :
         var bitmap = openInput(uri).use { BitmapFactory.decodeStream(it, null, options) }
           ?: throw IOException("This file is not a readable image")
         orientationMatrix(uri)?.let { matrix ->
-          bitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+          val oriented = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+          if (oriented !== bitmap) bitmap.recycle()
+          bitmap = oriented
         }
         if (maxSide > 0 && max(bitmap.width, bitmap.height) > maxSide) {
           val ratio = maxSide.toFloat() / max(bitmap.width, bitmap.height)
-          bitmap = Bitmap.createScaledBitmap(
+          val scaled = Bitmap.createScaledBitmap(
             bitmap,
             max(1, (bitmap.width * ratio).toInt()),
             max(1, (bitmap.height * ratio).toInt()),
             true,
           )
+          if (scaled !== bitmap) bitmap.recycle()
+          bitmap = scaled
         }
         val jpeg = format.equals("jpeg", true) || format.equals("jpg", true)
         val target = if (jpeg) flattenOnWhite(bitmap) else bitmap
         val out = File(context.cacheDir, "converted-${UUID.randomUUID()}.${if (jpeg) "jpg" else "png"}")
-        out.outputStream().use {
-          target.compress(
-            if (jpeg) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG,
-            quality.coerceIn(1, 100),
-            it,
-          )
+        try {
+          out.outputStream().use {
+            target.compress(
+              if (jpeg) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG,
+              quality.coerceIn(1, 100),
+              it,
+            )
+          }
+        } finally {
+          if (target !== bitmap) target.recycle()
+          bitmap.recycle()
         }
         val result = Arguments.createMap()
         result.putString("uri", "file://${out.absolutePath}")

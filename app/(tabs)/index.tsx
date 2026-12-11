@@ -51,7 +51,7 @@ import { advancedSettingsStorageKey, normalizeAdvancedSettings, type AdvancedSet
 import { copy } from "@/shared/copy";
 import { base64ToBytes, bytesToBase64, getNumberFont, type NumberFont } from "@/shared/pdf-encoding";
 import { type Language, type NumberPosition, type NumberVertical, type NumberWhich, type NumberNumerals, type Workspace, type PickedAsset, type DeviceTaskStatus, type OperationProgress, type CutFile, INITIAL_CROP_RECT } from "@/components/home/home-types";
-import { Icon, FileRow, OperationProgressBanner, SettingPills, NetworkDeviceSelector, SectionTitle, SettingLabel, WorkspaceTile, PrivacyRow } from "@/components/home/home-parts";
+import { Icon, FileRow, OperationProgressBanner, SettingPills, NetworkDeviceSelector, SettingLabel, WorkspaceTile, PrivacyRow } from "@/components/home/home-parts";
 import { styles } from "@/components/home/home-styles";
 import { MediaToolsScreen, type MediaTool } from "@/components/home/media-tools-screen";
 import { WorkspaceHeader } from "@/components/home/workspace-header";

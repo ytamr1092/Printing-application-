@@ -161,6 +161,9 @@ export function MediaToolsScreen({ tool, isArabic, onClose, onSave, onShare, onU
           },
         });
         if (!worthKeeping(before, result.bytes)) {
+          // The result is written before its size can be compared; avoid leaving
+          // an unused PDF in the app's document directory.
+          await FileSystem.deleteAsync(result.uri, { idempotent: true }).catch(() => undefined);
           setOutcome({
             files: [],
             mimeType: "application/pdf",
