@@ -1,5 +1,5 @@
 import { StyleSheet } from "react-native";
-import { DISPLAY_FONT_FAMILY } from "@/components/app-text";
+import { APP_FONT_BOLD_FAMILY, DISPLAY_FONT_FAMILY } from "@/components/app-text";
 import { LINE_HEIGHT, FONT_SIZE } from "@/constants/typography";
 
 export const styles = StyleSheet.create({
@@ -56,7 +56,7 @@ export const styles = StyleSheet.create({
     marginBottom: 14,
   },
   errorCopy: { flex: 1 },
-  errorTitle: { fontSize: FONT_SIZE.label, fontWeight: "800" },
+  errorTitle: { fontFamily: APP_FONT_BOLD_FAMILY, fontSize: FONT_SIZE.label, fontWeight: "800" },
   errorHint: { fontSize: FONT_SIZE.secondary, marginTop: 3, lineHeight: LINE_HEIGHT.secondary },
   workspaceShell: { paddingTop: 8, paddingBottom: 28, gap: 16 },
   workspaceHeader: { alignItems: "center", gap: 12, marginBottom: 6 },
@@ -94,7 +94,7 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  workspaceTileTitle: { fontSize: FONT_SIZE.body, fontWeight: "900", textAlign: "right" },
+  workspaceTileTitle: { fontFamily: APP_FONT_BOLD_FAMILY, fontSize: FONT_SIZE.body, fontWeight: "900", textAlign: "right" },
   workspaceTileHint: {
     flex: 1,
     fontSize: FONT_SIZE.secondary,
@@ -103,7 +103,7 @@ export const styles = StyleSheet.create({
   },
   workspacePanel: { gap: 14 },
   advancedCard: { borderRadius: 14, borderWidth: 1, padding: 14, gap: 10 },
-  advancedTitle: { fontSize: FONT_SIZE.body, fontWeight: "900", textAlign: "right" },
+  advancedTitle: { fontFamily: APP_FONT_BOLD_FAMILY, fontSize: FONT_SIZE.body, fontWeight: "900", textAlign: "right" },
   settingLabel: { fontSize: FONT_SIZE.secondary, fontWeight: "800", textAlign: "right", gap: 3 },
   settingPills: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   settingPill: {
@@ -166,7 +166,7 @@ export const styles = StyleSheet.create({
     padding: 16,
     gap: 11,
   },
-  workspacePreviewTitle: {
+  workspacePreviewTitle: { fontFamily: APP_FONT_BOLD_FAMILY,
     fontSize: FONT_SIZE.subtitle,
     fontWeight: "900",
     textAlign: "right",
@@ -202,7 +202,7 @@ export const styles = StyleSheet.create({
     fontSize: FONT_SIZE.secondary,
     letterSpacing: 0.7,
   },
-  heroTitle: {
+  heroTitle: { fontFamily: APP_FONT_BOLD_FAMILY,
     color: "#fff",
     fontWeight: "800",
     fontSize: FONT_SIZE.heading,
@@ -321,7 +321,7 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: 10,
   },
-  actionTitle: { color: "#2C2C2C", fontSize: FONT_SIZE.body, fontWeight: "800" },
+  actionTitle: { fontFamily: APP_FONT_BOLD_FAMILY, color: "#2C2C2C", fontSize: FONT_SIZE.body, fontWeight: "800" },
   actionHint: { color: "#6B6B6B", fontSize: FONT_SIZE.secondary, marginTop: 4 },
   pressed: { transform: [{ scale: 0.97 }], opacity: 0.88 },
   rowPressed: { opacity: 0.65 },
@@ -683,7 +683,7 @@ export const styles = StyleSheet.create({
   deviceName: { fontSize: FONT_SIZE.label, fontWeight: "800" },
   deviceState: { fontSize: FONT_SIZE.secondary, marginTop: 3, lineHeight: LINE_HEIGHT.secondary },
   stateDot: { width: 9, height: 9, borderRadius: 5 },
-  scannerSectionTitle: {
+  scannerSectionTitle: { fontFamily: APP_FONT_BOLD_FAMILY,
     fontSize: FONT_SIZE.label,
     fontWeight: "800",
     marginTop: 10,
@@ -740,7 +740,7 @@ export const styles = StyleSheet.create({
     paddingTop: 11,
     marginTop: 12,
   },
-  taskTitle: { fontSize: FONT_SIZE.label, fontWeight: "800" },
+  taskTitle: { fontFamily: APP_FONT_BOLD_FAMILY, fontSize: FONT_SIZE.label, fontWeight: "800" },
   taskCount: { fontSize: FONT_SIZE.secondary, fontWeight: "700" },
   taskEmpty: { fontSize: FONT_SIZE.secondary, paddingTop: 8 },
   taskItem: { fontSize: FONT_SIZE.secondary, paddingTop: 8 },
