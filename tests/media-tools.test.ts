@@ -64,6 +64,10 @@ describe("workflowTransferTargets", () => {
     expect(workflowTransferTargets("extract", { uri: "file:///1.png", uris: ["file:///1.png", "file:///2.png"], mimeType: "image/png" })).toEqual(["images"]);
     expect(workflowTransferTargets("images", { uri: "file:///1.png", mimeType: "image/png" })).toEqual(["print"]);
   });
+  it("supports results that provide only a URI array", () => {
+    expect(workflowTransferTargets("extract", { uris: ["file:///1.png", "file:///2.png"], mimeType: "image/png" })).toEqual(["images"]);
+    expect(workflowTransferTargets("merge", { uris: ["file:///result.pdf"], mimeType: "application/pdf" })).toEqual(["print", "numbering"]);
+  });
   it("offers nothing without a file, or for several PDFs", () => {
     expect(workflowTransferTargets("merge", null)).toEqual([]);
     expect(workflowTransferTargets("cut", { uri: "a.pdf", uris: ["a.pdf", "b.pdf"], mimeType: "application/pdf" })).toEqual([]);
