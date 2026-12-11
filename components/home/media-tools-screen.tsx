@@ -14,6 +14,7 @@ import {
   formatBytes,
   getMediaToolsBridge,
   savedPercent,
+  TRANSFER_LABELS,
   transferTargets,
   type TransferTarget,
   worthKeeping,
@@ -44,12 +45,6 @@ type Props = {
   onUseIn: (target: TransferTarget, files: Picked[]) => void;
 };
 
-const TARGET_LABELS: Record<TransferTarget, [string, string]> = {
-  print: ["طباعة", "Print"],
-  numbering: ["ترقيم الصفحات", "Page numbers"],
-  merge: ["دمج مع ملفات", "Merge with files"],
-  images: ["صور إلى PDF", "Images to PDF"],
-};
 
 const tr = (isArabic: boolean, ar: string, en: string) => (isArabic ? ar : en);
 
@@ -383,7 +378,7 @@ export function MediaToolsScreen({ tool, isArabic, onClose, onSave, onShare, onU
                     style={[styles.backButton, { borderColor: colors.primary }]}
                   >
                     <Text style={{ color: colors.primary, fontSize: FONT_SIZE.secondary, fontWeight: "800" }}>
-                      {TARGET_LABELS[target][isArabic ? 0 : 1]}
+                      {TRANSFER_LABELS[target][isArabic ? 0 : 1]}
                     </Text>
                   </Pressable>
                 ))}

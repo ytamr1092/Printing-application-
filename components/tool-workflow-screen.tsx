@@ -1,3 +1,4 @@
+import { TRANSFER_LABELS, workflowTransferTargets, type TransferTarget } from "@/shared/media-tools";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -102,6 +103,8 @@ type Props = {
   /** `name` is the file name the person typed (no extension; may be empty). */
   onSaveResult?: (name: string) => void;
   onShareResult: (name: string) => void;
+  /** Opens another tool with this result already loaded. */
+  onUseResultIn?: (target: TransferTarget) => void;
   onDismissError: () => void;
 };
 
@@ -403,6 +406,7 @@ export function ToolWorkflowScreen({
   onPreviewOpenChange,
   onSaveResult,
   onShareResult,
+  onUseResultIn,
   onDismissError,
 }: Props) {
   const colors = useColors();
@@ -1331,6 +1335,20 @@ export function ToolWorkflowScreen({
                   <MaterialIcons name="share" color={colors.muted} size={17} />
                   <Text style={[styles.secondaryButtonText, { color: colors.muted }]}>{tr(isArabic, "مشاركة", "Share")}</Text>
                 </Pressable>}
+              </View>
+            ) : null}
+            {onUseResultIn && workflowTransferTargets(kind, activeResult).length ? (
+              <View style={{ gap: 6 }}>
+                <Text style={[styles.fileMeta, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>
+                  {tr(isArabic, "استخدام النتيجة في أداة أخرى", "Use the result in another tool")}
+                </Text>
+                <View style={[styles.resultActions, { flexDirection: direction, flexWrap: "wrap" }]}>
+                  {workflowTransferTargets(kind, activeResult).map((target) => (
+                    <Pressable key={target} accessibilityRole="button" onPress={() => onUseResultIn(target)} style={[styles.secondaryButton, styles.resultAction, { borderColor: colors.primary, flexDirection: direction }]}>
+                      <Text style={[styles.secondaryButtonText, { color: colors.primary }]}>{TRANSFER_LABELS[target][isArabic ? 0 : 1]}</Text>
+                    </Pressable>
+                  ))}
+                </View>
               </View>
             ) : null}
             {(activeResult.uris?.length ?? 0) > 1 ? (
