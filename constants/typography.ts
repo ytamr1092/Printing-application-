@@ -2,20 +2,20 @@
  * The app's type scale, in logical pixels. Use these instead of number literals so
  * every screen stays on the same scale.
  *
- * The app font has a single weight, so size is what separates a title from a hint.
+ * Keep small interface text comfortably readable on phones, especially in Arabic.
  * Arabic needs room: line height is 1.5 times the size.
  */
 export const FONT_SIZE = {
   /** Badges, drag handles, step labels. */
-  caption: 12,
+  caption: 13,
   /** Hints, file details, secondary information. */
-  secondary: 13,
+  secondary: 14,
   /** Buttons, chips, form values, notices and errors. */
-  label: 14,
+  label: 15,
   /** Main interface text, menus, file names, section labels. */
-  body: 15,
+  body: 16,
   /** Sub-headings, window titles. */
-  subtitle: 18,
+  subtitle: 19,
   /** Section headings. */
   title: 22,
   /** Hero and main screen titles. */
