@@ -2599,6 +2599,51 @@ export default function HomeScreen() {
     }
   };
 
+  /** Opens another tool with finished files already loaded (no save and re-pick). */
+  const openResultInTool = async (
+    target: "print" | "numbering" | "merge" | "images",
+    files: { uri: string; name: string; size?: number; mimeType?: string }[],
+  ) => {
+    if (!files.length) return;
+    const first = files[0];
+    try {
+      let numberingPages = 0;
+      if (target === "numbering") {
+        updateProgress(t.progressReading, 1);
+        const { PDFDocument } = await loadPdfLib();
+        const source = await FileSystem.readAsStringAsync(first.uri, { encoding: FileSystem.EncodingType.Base64 });
+        numberingPages = (await PDFDocument.load(base64ToBytes(source))).getPageCount();
+      }
+      setMediaTool(null);
+      closeTool();
+      if (target === "print") {
+        setSelectedFiles([first.name]);
+        setPrintUri(first.uri);
+        setPrintAsset(first);
+        setPreviewAsset(first);
+        setToolResults((current) => ({ ...current, print: undefined }));
+        setPreviewKind("print");
+      } else if (target === "numbering") {
+        setNumberingFile({ uri: first.uri, name: first.name, pages: numberingPages });
+        setPreviewAsset(first);
+        setToolResults((current) => ({ ...current, numbering: undefined }));
+        setPreviewKind("numbering");
+      } else {
+        const assets = files.map((file) => ({ ...file, ...(target === "images" ? { rotation: 0 } : {}) }));
+        setPendingAssets(assets);
+        setSelectedFiles(assets.map((asset) => asset.name));
+        setPreviewAsset(target === "images" ? assets[0] : null);
+        setToolResults((current) => ({ ...current, [target]: undefined }));
+        setPreviewKind(target);
+      }
+      setErrorMessage(null);
+      setOperationProgress(null);
+    } catch {
+      setOperationProgress(null);
+      showError(t.errorTitle, t.errorTitle);
+    }
+  };
+
   const actionComing = () => showError(t.errorTitle, t.coming);
   const startTool = (kind: PreviewKind) => {
     setErrorMessage(null);
@@ -2930,6 +2975,7 @@ export default function HomeScreen() {
           onClose={() => setMediaTool(null)}
           onSave={(result) => void saveResultFile(result)}
           onShare={(result) => shareResultFile(result)}
+          onUseIn={(target, files) => void openResultInTool(target, files)}
         />
       ) : previewKind && pageGridOpen && previewKind !== "id" ? (
         <PageGridEditor
