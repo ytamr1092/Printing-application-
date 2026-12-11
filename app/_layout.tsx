@@ -26,6 +26,7 @@ import {
 import { AnimatedSplash } from "@/components/animated-splash";
 import {
   APP_FONT_FAMILY,
+  APP_FONT_BOLD_FAMILY,
   DISPLAY_FONT_FAMILY,
 } from "@/components/app-text";
 
@@ -44,6 +45,7 @@ export const unstable_settings = {
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     [APP_FONT_FAMILY]: require("../assets/fonts/dg-gareeb-regular.ttf"),
+    [APP_FONT_BOLD_FAMILY]: require("../assets/fonts/dg-gareeb-bold.ttf"),
     [DISPLAY_FONT_FAMILY]: require("../assets/fonts/monaco-kufi.otf"),
   });
   const initialInsets = initialWindowMetrics?.insets ?? DEFAULT_WEB_INSETS;

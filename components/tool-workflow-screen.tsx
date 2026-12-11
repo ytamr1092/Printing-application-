@@ -11,7 +11,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { Text, TextInput } from "@/components/app-text";
+import { APP_FONT_BOLD_FAMILY, Text, TextInput } from "@/components/app-text";
 import { LINE_HEIGHT, FONT_SIZE } from "@/constants/typography";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 
@@ -1375,13 +1375,13 @@ const styles = StyleSheet.create({
   backButton: { minHeight: 40, borderWidth: 1, borderRadius: 11, alignItems: "center", justifyContent: "center", gap: 4, paddingHorizontal: 9 },
   backText: { fontSize: FONT_SIZE.label, fontWeight: "800" },
   headerCopy: { flex: 1, minWidth: 0 },
-  headerTitle: { fontSize: FONT_SIZE.subtitle, fontWeight: "900" },
+  headerTitle: { fontFamily: APP_FONT_BOLD_FAMILY, fontSize: FONT_SIZE.subtitle, fontWeight: "900" },
   headerHint: { fontSize: FONT_SIZE.caption, marginTop: 2 },
   headerIcon: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   steps: { flexDirection: "row", gap: 4, paddingHorizontal: 12, paddingVertical: 9, borderBottomWidth: 1 },
   errorCard: { marginHorizontal: 14, marginTop: 10, padding: 10, borderWidth: 1, borderRadius: 11, alignItems: "center", gap: 8 },
   errorCopy: { flex: 1, gap: 2 },
-  errorTitle: { fontSize: FONT_SIZE.secondary, fontWeight: "900" },
+  errorTitle: { fontFamily: APP_FONT_BOLD_FAMILY, fontSize: FONT_SIZE.secondary, fontWeight: "900" },
   errorHint: { fontSize: FONT_SIZE.secondary, lineHeight: LINE_HEIGHT.secondary },
   step: { flex: 1, alignItems: "center", justifyContent: "center", gap: 4 },
   stepNumber: { width: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center" },
@@ -1398,7 +1398,7 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 16, padding: 12, gap: 10 },
   previewCard: { flex: 1, minWidth: 0 },
   sectionTitleRow: { alignItems: "center", gap: 7 },
-  sectionTitle: { flex: 1, fontSize: FONT_SIZE.body, fontWeight: "900" },
+  sectionTitle: { fontFamily: APP_FONT_BOLD_FAMILY, flex: 1, fontSize: FONT_SIZE.body, fontWeight: "900" },
   helper: { fontSize: FONT_SIZE.secondary, lineHeight: LINE_HEIGHT.secondary },
   pickButton: { minHeight: 43, alignItems: "center", justifyContent: "center", gap: 7, paddingHorizontal: 13, borderRadius: 12 },
   pickerOptionsRow: { gap: 7 },
@@ -1434,7 +1434,7 @@ const styles = StyleSheet.create({
   zoomSpacer: { flex: 1 },
   openGridButton: { minHeight: 56, borderWidth: 1.5, borderRadius: 12, alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 8 },
   openGridCopy: { flex: 1, minWidth: 0, gap: 2 },
-  openGridTitle: { fontSize: FONT_SIZE.label, fontWeight: "900" },
+  openGridTitle: { fontFamily: APP_FONT_BOLD_FAMILY, fontSize: FONT_SIZE.label, fontWeight: "900" },
   cropPager: { alignItems: "center", justifyContent: "center", gap: 12 },
   zoomButton: { width: 38, height: 36, alignItems: "center", justifyContent: "center" },
   zoomValue: { minWidth: 52, height: 36, alignItems: "center", justifyContent: "center" },
@@ -1453,7 +1453,7 @@ const styles = StyleSheet.create({
   pageEditRows: { gap: 6 },
   pageEditRow: { height: 52, borderWidth: 1, borderRadius: 10, paddingHorizontal: 5, paddingVertical: 4, alignItems: "center", gap: 4 },
   pageEditCopy: { flex: 1, minWidth: 0, gap: 2 },
-  pageEditTitle: { fontSize: FONT_SIZE.caption, fontWeight: "800" },
+  pageEditTitle: { fontFamily: APP_FONT_BOLD_FAMILY, fontSize: FONT_SIZE.caption, fontWeight: "800" },
   pageEditMeta: { fontSize: FONT_SIZE.caption },
   pageEditActions: { flexDirection: "row", alignItems: "center", gap: 1 },
   pageDragHandle: { height: 32, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 1, borderRadius: 7, paddingHorizontal: 4 },
@@ -1472,14 +1472,14 @@ const styles = StyleSheet.create({
   toggleText: { flex: 1, fontSize: FONT_SIZE.secondary, fontWeight: "800" },
   facesRow: { gap: 9 },
   faceCard: { flex: 1, borderWidth: 1, borderRadius: 12, padding: 8, alignItems: "stretch", gap: 6 },
-  faceTitle: { fontSize: FONT_SIZE.secondary, fontWeight: "800", textAlign: "center" },
+  faceTitle: { fontFamily: APP_FONT_BOLD_FAMILY, fontSize: FONT_SIZE.secondary, fontWeight: "800", textAlign: "center" },
   secondaryButton: { minHeight: 36, borderWidth: 1, borderRadius: 10, alignItems: "center", justifyContent: "center", gap: 5, paddingHorizontal: 8 },
   secondaryButtonText: { fontSize: FONT_SIZE.secondary, fontWeight: "800" },
   resultCard: { borderWidth: 1, borderRadius: 14, padding: 12, gap: 8 },
   resultActions: { gap: 8 },
   resultAction: { flex: 1 },
   resultHeader: { alignItems: "center", gap: 7 },
-  resultTitle: { flex: 1, fontSize: FONT_SIZE.label, fontWeight: "900" },
+  resultTitle: { fontFamily: APP_FONT_BOLD_FAMILY, flex: 1, fontSize: FONT_SIZE.label, fontWeight: "900" },
   footer: { borderTopWidth: 1, paddingHorizontal: 14, paddingTop: 9, paddingBottom: 10 },
   runButton: { minHeight: 46, borderRadius: 13, alignItems: "center", justifyContent: "center", gap: 7 },
 });

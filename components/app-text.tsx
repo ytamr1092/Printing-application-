@@ -12,6 +12,8 @@ import {
  * app/_layout.tsx.
  */
 export const APP_FONT_FAMILY = "DGGareeb";
+/** Bold file, used only for headings that name it explicitly; weights elsewhere stay regular. */
+export const APP_FONT_BOLD_FAMILY = "DGGareebBold";
 
 /** Monaco Kufi, used for large headings only. */
 export const DISPLAY_FONT_FAMILY = "MonacoKufi";
