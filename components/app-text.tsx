@@ -8,12 +8,10 @@ import {
 
 
 /**
- * App-wide font: DG Tebian for both Arabic and English (regular, bold and black files,
- * registered once in app/_layout.tsx).
+ * App-wide font: DG Gareeb (regular) for both Arabic and English, registered once in
+ * app/_layout.tsx.
  */
-export const APP_FONT_FAMILY = "DGTebian";
-export const APP_FONT_BOLD_FAMILY = "DGTebianBold";
-export const APP_FONT_BLACK_FAMILY = "DGTebianBlack";
+export const APP_FONT_FAMILY = "DGGareeb";
 
 /** Monaco Kufi, used for large headings only. */
 export const DISPLAY_FONT_FAMILY = "MonacoKufi";
