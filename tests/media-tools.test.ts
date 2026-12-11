@@ -5,6 +5,7 @@ import {
   convertedFileName,
   formatBytes,
   savedPercent,
+  transferTargets,
   worthKeeping,
   type MediaToolsBridge,
 } from "../shared/media-tools";
@@ -37,6 +38,17 @@ describe("media tool helpers", () => {
   it("gets stronger from light to strong", () => {
     expect(COMPRESS_PRESETS.light.quality).toBeGreaterThan(COMPRESS_PRESETS.strong.quality);
     expect(COMPRESS_PRESETS.light.maxSide).toBeGreaterThan(COMPRESS_PRESETS.strong.maxSide);
+  });
+});
+
+describe("transferTargets", () => {
+  it("offers PDF tools for a compressed PDF", () => {
+    expect(transferTargets("compress", 1)).toEqual(["print", "numbering", "merge"]);
+    expect(transferTargets("compress", 0)).toEqual([]);
+  });
+  it("offers images-to-PDF for converted images, and print only for one image", () => {
+    expect(transferTargets("convert", 1)).toEqual(["images", "print"]);
+    expect(transferTargets("convert", 3)).toEqual(["images"]);
   });
 });
 

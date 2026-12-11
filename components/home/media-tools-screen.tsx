@@ -14,6 +14,8 @@ import {
   formatBytes,
   getMediaToolsBridge,
   savedPercent,
+  transferTargets,
+  type TransferTarget,
   worthKeeping,
   type CompressLevel,
   type ImageOutputFormat,
@@ -25,7 +27,7 @@ import { styles } from "./home-styles";
 
 export type MediaTool = "convert" | "compress";
 
-type Picked = { uri: string; name: string; size?: number };
+type Picked = { uri: string; name: string; size?: number; mimeType?: string };
 type Outcome = {
   files: { uri: string; name: string; before?: number; after: number }[];
   message: string;
@@ -38,11 +40,20 @@ type Props = {
   onClose: () => void;
   onSave: (result: WorkflowResult) => void;
   onShare: (result: WorkflowResult) => void;
+  /** Opens another tool with these finished files already loaded. */
+  onUseIn: (target: TransferTarget, files: Picked[]) => void;
+};
+
+const TARGET_LABELS: Record<TransferTarget, [string, string]> = {
+  print: ["طباعة", "Print"],
+  numbering: ["ترقيم الصفحات", "Page numbers"],
+  merge: ["دمج مع ملفات", "Merge with files"],
+  images: ["صور إلى PDF", "Images to PDF"],
 };
 
 const tr = (isArabic: boolean, ar: string, en: string) => (isArabic ? ar : en);
 
-export function MediaToolsScreen({ tool, isArabic, onClose, onSave, onShare }: Props) {
+export function MediaToolsScreen({ tool, isArabic, onClose, onSave, onShare, onUseIn }: Props) {
   const colors = useColors();
   const [picked, setPicked] = useState<Picked[]>([]);
   const [format, setFormat] = useState<ImageOutputFormat>("jpeg");
@@ -351,6 +362,34 @@ export function MediaToolsScreen({ tool, isArabic, onClose, onSave, onShare }: P
               </View>
             </View>
           ))}
+          {transferTargets(tool, outcome.files.length).length ? (
+            <View style={{ gap: 6 }}>
+              {label(tr(isArabic, "استخدام النتيجة في أداة أخرى", "Use the result in another tool"))}
+              <View style={{ flexDirection: isArabic ? "row-reverse" : "row", flexWrap: "wrap", gap: 8 }}>
+                {transferTargets(tool, outcome.files.length).map((target) => (
+                  <Pressable
+                    key={target}
+                    onPress={() =>
+                      onUseIn(
+                        target,
+                        outcome.files.map((file) => ({
+                          uri: file.uri,
+                          name: file.name,
+                          size: file.after,
+                          mimeType: outcome.mimeType,
+                        })),
+                      )
+                    }
+                    style={[styles.backButton, { borderColor: colors.primary }]}
+                  >
+                    <Text style={{ color: colors.primary, fontSize: FONT_SIZE.secondary, fontWeight: "800" }}>
+                      {TARGET_LABELS[target][isArabic ? 0 : 1]}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          ) : null}
           {outcome.files.length > 1 ? (
             <Pressable
               onPress={() =>

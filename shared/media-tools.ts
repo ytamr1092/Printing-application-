@@ -104,3 +104,12 @@ export async function getMediaToolsBridge(): Promise<MediaToolsBridge | null> {
   if (Platform.OS !== "android") return null;
   return (NativeModules.PrintPilotMediaTools as MediaToolsBridge | undefined) ?? null;
 }
+
+export type TransferTarget = "print" | "numbering" | "merge" | "images";
+
+/** Which in-app tools can take a finished result as their input. */
+export function transferTargets(tool: "convert" | "compress", fileCount: number): TransferTarget[] {
+  if (fileCount < 1) return [];
+  if (tool === "compress") return ["print", "numbering", "merge"];
+  return fileCount === 1 ? ["images", "print"] : ["images"];
+}
