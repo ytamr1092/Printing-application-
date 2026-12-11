@@ -126,8 +126,10 @@ export function workflowTransferTargets(
   kind: string,
   result: { uri?: string; uris?: string[]; mimeType?: string } | null | undefined,
 ): TransferTarget[] {
-  if (!result?.uri) return [];
-  const uris = result.uris?.length ? result.uris : [result.uri];
+  if (!result) return [];
+  const uris = result.uris?.filter(Boolean) ?? [];
+  if (uris.length === 0 && result.uri) uris.push(result.uri);
+  if (uris.length === 0) return [];
   const mime = result.mimeType ?? "";
   const isPdf = mime.includes("pdf") || uris[0].toLowerCase().endsWith(".pdf");
   const isImage = mime.startsWith("image/") || /\.(jpe?g|png)$/i.test(uris[0]);
