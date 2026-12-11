@@ -438,7 +438,8 @@ describe("network devices", () => {
     const workspaceEntry = appSource.match(/const enterWorkspace = \(next: Workspace\) => \{([\s\S]*?)\n  \};/)?.[1] ?? "";
     expect(printEntry).toContain('if (kind === "print") void searchNetworkDevices();');
     expect(workspaceEntry).toContain('if (next === "print" || next === "scan") void searchNetworkDevices();');
-    expect(appSource).toContain('onPress={() => enterWorkspace("scan")}');
+    expect(appSource).toContain('onOpenScan={() => enterWorkspace("scan")}');
+    expect(homeQuickActionsSource).toContain("onPress={onOpenScan}");
     expect(appSource).toContain("const searchNetworkDevices = () => runSingleFlight(networkDiscoveryPromise");
     expect(appSource).toContain("setSelectedPrintDevice((selected) => retainExplicitSelection(");
     expect(appSource).toContain('networkDevicePicker={previewKind === "print"');
