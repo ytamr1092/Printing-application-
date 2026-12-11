@@ -157,7 +157,7 @@ export default function HomeScreen() {
   const [numberFormat, setNumberFormat] = useState("{n} / {t}");
   const [numberNumerals, setNumberNumerals] = useState<NumberNumerals>("latin");
   const [numberSize, setNumberSize] = useState("9");
-  const [numberColor, setNumberColor] = useState("#6A6156");
+  const [numberColor, setNumberColor] = useState("#6B6B6B");
   const [numberFont, setNumberFont] = useState<NumberFont>("helvetica");
   const [numberBold, setNumberBold] = useState(false);
   const [previewKind, setPreviewKind] = useState<PreviewKind | null>(null);
@@ -3795,7 +3795,7 @@ export default function HomeScreen() {
               value={numberColor}
               onChangeText={setNumberColor}
               autoCapitalize="none"
-              placeholder="#6A6156"
+              placeholder="#6B6B6B"
               placeholderTextColor={colors.muted}
               style={[
                 styles.colorInput,

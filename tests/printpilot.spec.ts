@@ -71,12 +71,12 @@ describe("PrintPilot paper presets", () => {
 
 describe("PrintPilot theme", () => {
   it("provides readable light and dark palettes", () => {
-    expect(themeColors.primary.light).toBe("#14406E");
-    expect(themeColors.primary.dark).toBe("#9DBBDD");
-    expect(themeColors.background.light).toBe("#F7F3EA");
-    expect(themeColors.background.dark).toBe("#14130F");
-    expect(themeColors.foreground.light).toBe("#15181B");
-    expect(themeColors.muted.light).toBe("#6A6156");
+    expect(themeColors.primary.light).toBe("#0F62C9");
+    expect(themeColors.primary.dark).toBe("#5AA9FA");
+    expect(themeColors.background.light).toBe("#F8F8F8");
+    expect(themeColors.background.dark).toBe("#1D1D1D");
+    expect(themeColors.foreground.light).toBe("#2C2C2C");
+    expect(themeColors.muted.light).toBe("#6B6B6B");
   });
 
   it("keeps text colours at WCAG AA contrast (4.5:1) on their backgrounds", () => {
