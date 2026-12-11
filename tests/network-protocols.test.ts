@@ -209,14 +209,18 @@ describe("network devices", () => {
   });
 
   it("finds printers and scanners on the local /24 network", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    const fetchMock = vi.fn(async (url: string) => {
       if (url.startsWith("http://192.168.1.50/eSCL")) return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(0), headers: new Headers() };
       if (url.startsWith("http://192.168.1.50:631/ipp/print")) return okIpp();
       throw new Error("no route");
-    }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
     const found = await discoverDevices("192.168.1.20");
     expect(found).toEqual([{ ip: "192.168.1.50", ipp: "/ipp/print", escl: true }]);
+    fetchMock.mockClear();
     expect(await discoverDevices("bad")).toEqual([]);
+    expect(await discoverDevices("8.8.8.8")).toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("merges scanner-only, print-only, dual-capability, and unsupported-format devices from local WSD and IPP", async () => {
