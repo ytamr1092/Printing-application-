@@ -8,11 +8,11 @@ import {
 
 
 /**
- * App-wide font: DG Gareeb (regular) for both Arabic and English, registered once in
- * app/_layout.tsx.
+ * App-wide body font: DG Tebian (regular) for Arabic and English, registered once in
+ * app/_layout.tsx. Headings use DG Gareeb Bold; the largest headings use Monaco Kufi.
  */
-export const APP_FONT_FAMILY = "DGGareeb";
-/** Bold file: the default for all app text (the regular file is too thin to read comfortably). */
+export const APP_FONT_FAMILY = "DGTebian";
+/** DG Gareeb Bold: headings only (styles that name it explicitly). Body text uses DG Tebian. */
 export const APP_FONT_BOLD_FAMILY = "DGGareebBold";
 
 /** Monaco Kufi, used for large headings only. */
@@ -37,12 +37,11 @@ function flattenStyle(style: unknown): Record<string, unknown> {
  */
 export function withAppFont(style: unknown) {
   const flat = flattenStyle(style);
-  // DG Gareeb Regular is very thin on a phone screen, so ALL text defaults to the Bold file
-  // (hierarchy comes from size and the Monaco display font). fontWeight is reset so Android
-  // adds no second, synthetic bold.
+  // Body text uses DG Tebian Regular; heading styles name DG Gareeb Bold explicitly.
+  // fontWeight is reset so Android adds no second, synthetic bold.
   return {
     ...flat,
-    fontFamily: flat.fontFamily ?? APP_FONT_BOLD_FAMILY,
+    fontFamily: flat.fontFamily ?? APP_FONT_FAMILY,
     fontWeight: "normal",
     letterSpacing: 0,
   };
