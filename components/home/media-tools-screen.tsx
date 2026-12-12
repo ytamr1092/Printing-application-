@@ -10,6 +10,8 @@ import {
   COMPRESS_PRESETS,
   IMAGE_SIZE_LIMITS,
   compressPdf,
+  OFFICE_MIME,
+  pdfToOffice,
   convertedFileName,
   formatBytes,
   getMediaToolsBridge,
@@ -26,7 +28,7 @@ import { base64ToBytes, bytesToBase64 } from "@/shared/pdf-encoding";
 import { Icon, SettingPills } from "./home-parts";
 import { styles } from "./home-styles";
 
-export type MediaTool = "convert" | "compress";
+export type MediaTool = "convert" | "compress" | "toword" | "topptx";
 
 type Picked = { uri: string; name: string; size?: number; mimeType?: string };
 type Outcome = {
@@ -55,6 +57,7 @@ export function MediaToolsScreen({ tool, isArabic, onClose, onSave, onShare, onU
   const [quality, setQuality] = useState("80");
   const [sizeLimit, setSizeLimit] = useState<string>("0");
   const [level, setLevel] = useState<CompressLevel>("medium");
+  const [officeQuality, setOfficeQuality] = useState<"normal" | "high">("normal");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -64,7 +67,12 @@ export function MediaToolsScreen({ tool, isArabic, onClose, onSave, onShare, onU
   const title =
     tool === "convert"
       ? tr(isArabic, "تحويل الصور", "Convert images")
-      : tr(isArabic, "ضغط PDF", "Compress PDF");
+      : tool === "compress"
+        ? tr(isArabic, "ضغط PDF", "Compress PDF")
+        : tool === "toword"
+          ? tr(isArabic, "PDF إلى Word", "PDF to Word")
+          : tr(isArabic, "PDF إلى PowerPoint", "PDF to PowerPoint");
+  const isOffice = tool === "toword" || tool === "topptx";
 
   const pick = async () => {
     setError("");
@@ -124,6 +132,47 @@ export function MediaToolsScreen({ tool, isArabic, onClose, onSave, onShare, onU
             isArabic,
             `تم تحويل ${files.length} صورة إلى ${format === "jpeg" ? "JPG" : "PNG"}.`,
             `Converted ${files.length} image(s) to ${format === "jpeg" ? "JPG" : "PNG"}.`,
+          ),
+        });
+      } else if (isOffice) {
+        const source = picked[0];
+        const kind = tool === "toword" ? "docx" : "pptx";
+        const name = source.name.replace(/\.pdf$/i, "") + `.${kind}`;
+        const result = await pdfToOffice({
+          bridge,
+          uri: source.uri,
+          kind,
+          quality: officeQuality,
+          outputName: name,
+          isCancelled: () => cancelled.current,
+          onProgress: (done, total) =>
+            setStatus(tr(isArabic, `الصفحة ${Math.min(done + 1, total)} من ${total}`, `Page ${Math.min(done + 1, total)} of ${total}`)),
+          io: {
+            readBytes: async (uri) => {
+              try {
+                return base64ToBytes(
+                  await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 }),
+                );
+              } finally {
+                await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
+              }
+            },
+            writeBytes: async (fileName, bytes) => {
+              const target = `${directory}PrintPilot-${Date.now()}-${fileName}`;
+              await FileSystem.writeAsStringAsync(target, bytesToBase64(bytes), {
+                encoding: FileSystem.EncodingType.Base64,
+              });
+              return target;
+            },
+          },
+        });
+        setOutcome({
+          files: [{ uri: result.uri, name, before: source.size, after: result.bytes }],
+          mimeType: OFFICE_MIME[kind],
+          message: tr(
+            isArabic,
+            `تم التحويل: ${result.pages} صفحة. كل صفحة وُضعت كصورة كاملة، فتظهر كما هي تمامًا لكن النص غير قابل للتعديل.`,
+            `Done: ${result.pages} page(s). Each page is a full-page picture, so it looks identical but the text is not editable.`,
           ),
         });
       } else {
@@ -286,6 +335,26 @@ export function MediaToolsScreen({ tool, isArabic, onClose, onSave, onShare, onU
             </Text>
           ) : null}
         </View>
+      ) : isOffice ? (
+        <View style={[styles.advancedCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          {label(tr(isArabic, "جودة الصفحات", "Page quality"))}
+          <SettingPills
+            values={[
+              { value: "normal", label: tr(isArabic, "عادية", "Normal") },
+              { value: "high", label: tr(isArabic, "عالية (ملف أكبر)", "High (larger file)") },
+            ]}
+            selected={officeQuality}
+            colors={colors}
+            onSelect={(value) => setOfficeQuality(value as "normal" | "high")}
+          />
+          <Text style={{ color: colors.muted, fontSize: FONT_SIZE.label, textAlign: align }}>
+            {tr(
+              isArabic,
+              "كل صفحة تظهر في الملف كصورة كاملة، فالشكل يطابق الأصل تمامًا بما فيه العربي، لكن لا يمكن تعديل النص.",
+              "Each page becomes a full-page picture, so the look (including Arabic) matches the original exactly, but the text cannot be edited.",
+            )}
+          </Text>
+        </View>
       ) : (
         <View style={[styles.advancedCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           {label(tr(isArabic, "مستوى الضغط", "Compression level"))}
@@ -332,9 +401,9 @@ export function MediaToolsScreen({ tool, isArabic, onClose, onSave, onShare, onU
         <Text style={{ color: picked.length || busy ? "#fff" : colors.muted, fontSize: FONT_SIZE.body, fontWeight: "800" }}>
           {busy
             ? `${status ? status + " — " : ""}${tr(isArabic, "اضغط للإيقاف", "Tap to stop")}`
-            : tool === "convert"
-              ? tr(isArabic, "حوّل", "Convert")
-              : tr(isArabic, "اضغط الملف", "Compress")}
+            : tool === "compress"
+              ? tr(isArabic, "اضغط الملف", "Compress")
+              : tr(isArabic, "حوّل", "Convert")}
         </Text>
       </Pressable>
 

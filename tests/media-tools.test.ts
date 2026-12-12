@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   COMPRESS_PRESETS,
   compressPdf,
+  pdfToOffice,
   convertedFileName,
   formatBytes,
   savedPercent,
@@ -130,5 +131,55 @@ describe("compressPdf", () => {
         isCancelled: () => true,
       }),
     ).rejects.toThrow("Cancelled");
+  });
+});
+
+describe("pdfToOffice", () => {
+  const bridge = {
+    pdfPageCount: async () => 2,
+    renderPdfPage: async (_uri: string, index: number) => ({
+      uri: `file:///p${index}.jpg`,
+      width: 2,
+      height: 2,
+      pointsWidth: 595,
+      pointsHeight: 842,
+      bytes: 10,
+    }),
+  } as unknown as MediaToolsBridge;
+  const run = async (kind: "docx" | "pptx") => {
+    let written: Uint8Array | null = null;
+    const result = await pdfToOffice({
+      bridge,
+      io: {
+        readBytes: async () => TINY_JPEG,
+        writeBytes: async (_name, bytes) => {
+          written = bytes;
+          return "file:///out";
+        },
+      },
+      uri: "file:///in.pdf",
+      kind,
+      quality: "normal",
+      outputName: `out.${kind}`,
+    });
+    return { result, written: written! as Uint8Array };
+  };
+  const names = (zip: Uint8Array) => {
+    const text = new TextDecoder("latin1").decode(zip);
+    return [...text.matchAll(/(?:word|ppt|_rels|\[Content_Types\])[A-Za-z0-9_\-./\[\]]*/g)].map((m) => m[0]);
+  };
+  it("builds a .docx zip with one picture per page", async () => {
+    const { result, written } = await run("docx");
+    expect(result.pages).toBe(2);
+    expect(written[0]).toBe(0x50); // PK
+    const all = names(written);
+    expect(all).toContain("word/document.xml");
+    expect(all).toContain("word/media/image2.jpeg");
+  });
+  it("builds a .pptx zip with one slide per page", async () => {
+    const { written } = await run("pptx");
+    const all = names(written);
+    expect(all).toContain("ppt/slides/slide2.xml");
+    expect(all).toContain("ppt/theme/theme1.xml");
   });
 });

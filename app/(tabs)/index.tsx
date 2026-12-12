@@ -5234,6 +5234,22 @@ export default function HomeScreen() {
                   onPress={() => setMediaTool("convert")}
                   colors={colors}
                 />
+                <WorkspaceTile
+                  icon="description"
+                  title={isArabic ? "PDF إلى Word" : "PDF to Word"}
+                  hint={isArabic ? "ملف docx بنفس الشكل" : "A .docx that looks the same"}
+                  color={colors.primary}
+                  onPress={() => setMediaTool("toword")}
+                  colors={colors}
+                />
+                <WorkspaceTile
+                  icon="slideshow"
+                  title={isArabic ? "PDF إلى PowerPoint" : "PDF to PowerPoint"}
+                  hint={isArabic ? "شريحة لكل صفحة" : "One slide per page"}
+                  color={colors.accent}
+                  onPress={() => setMediaTool("topptx")}
+                  colors={colors}
+                />
               </View>
             )}
             {workspace === "pdf" && (
