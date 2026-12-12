@@ -44,7 +44,7 @@ export const unstable_settings = {
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    [APP_FONT_FAMILY]: require("../assets/fonts/dg-gareeb-regular.ttf"),
+    [APP_FONT_FAMILY]: require("../assets/fonts/dg-tebian-regular.ttf"),
     [APP_FONT_BOLD_FAMILY]: require("../assets/fonts/dg-gareeb-bold.ttf"),
     [DISPLAY_FONT_FAMILY]: require("../assets/fonts/monaco-kufi.otf"),
   });
