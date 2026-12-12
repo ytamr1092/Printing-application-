@@ -1,4 +1,4 @@
-/** Image conversion and PDF compression. The Android module renders/re-encodes; pdf-lib assembles PDFs. */
+/** Image conversion, PDF compression and PDF to Word/PowerPoint (page images). The Android module renders/re-encodes; pdf-lib assembles PDFs. */
 
 export type MediaToolsBridge = {
   convertImage(
@@ -108,8 +108,9 @@ export async function getMediaToolsBridge(): Promise<MediaToolsBridge | null> {
 export type TransferTarget = "print" | "numbering" | "merge" | "images";
 
 /** Which in-app tools can take a finished result as their input. */
-export function transferTargets(tool: "convert" | "compress", fileCount: number): TransferTarget[] {
+export function transferTargets(tool: string, fileCount: number): TransferTarget[] {
   if (fileCount < 1) return [];
+  if (tool !== "convert" && tool !== "compress") return [];
   if (tool === "compress") return ["print", "numbering", "merge"];
   return fileCount === 1 ? ["images", "print"] : ["images"];
 }
@@ -137,4 +138,51 @@ export function workflowTransferTargets(
   if (isPdf && uris.length === 1) targets = ["print", "numbering", "merge"];
   else if (isImage) targets = uris.length === 1 ? ["images", "print"] : ["images"];
   return targets.filter((target) => target !== kind);
+}
+
+export type OfficeKind = "docx" | "pptx";
+
+export const OFFICE_MIME: Record<OfficeKind, string> = {
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+};
+
+/** Longest page side in pixels for the page images placed in Word/PowerPoint. */
+export const OFFICE_QUALITY: Record<"normal" | "high", { quality: number; maxSide: number }> = {
+  normal: { quality: 80, maxSide: 1600 },
+  high: { quality: 88, maxSide: 2400 },
+};
+
+/** Renders each page natively and places it as a full-page picture in a .docx or .pptx. */
+export async function pdfToOffice(options: {
+  bridge: MediaToolsBridge;
+  io: CompressIo;
+  uri: string;
+  kind: OfficeKind;
+  quality: "normal" | "high";
+  outputName: string;
+  onProgress?: (done: number, total: number) => void;
+  isCancelled?: () => boolean;
+}): Promise<CompressResult> {
+  const { bridge, io, uri, kind, quality, outputName, onProgress, isCancelled } = options;
+  const { buildDocxFromImages, buildPptxFromImages } = await import("./office-files");
+  const preset = OFFICE_QUALITY[quality];
+  const total = await bridge.pdfPageCount(uri);
+  if (!(total > 0)) throw new Error("This PDF has no pages");
+  const pages = [];
+  for (let index = 0; index < total; index++) {
+    if (isCancelled?.()) throw new Error("Cancelled");
+    onProgress?.(index, total);
+    const rendered = await bridge.renderPdfPage(uri, index, preset.maxSide, preset.quality);
+    pages.push({
+      jpeg: await io.readBytes(rendered.uri),
+      pxWidth: rendered.width,
+      pxHeight: rendered.height,
+      ptWidth: rendered.pointsWidth,
+      ptHeight: rendered.pointsHeight,
+    });
+  }
+  onProgress?.(total, total);
+  const bytes = kind === "docx" ? buildDocxFromImages(pages) : buildPptxFromImages(pages);
+  return { uri: await io.writeBytes(outputName, bytes), pages: total, bytes: bytes.length };
 }
