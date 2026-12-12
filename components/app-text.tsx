@@ -12,7 +12,7 @@ import {
  * app/_layout.tsx.
  */
 export const APP_FONT_FAMILY = "DGGareeb";
-/** Bold file, used only for headings that name it explicitly; weights elsewhere stay regular. */
+/** Bold file: the default for all app text (the regular file is too thin to read comfortably). */
 export const APP_FONT_BOLD_FAMILY = "DGGareebBold";
 
 /** Monaco Kufi, used for large headings only. */
@@ -37,11 +37,12 @@ function flattenStyle(style: unknown): Record<string, unknown> {
  */
 export function withAppFont(style: unknown) {
   const flat = flattenStyle(style);
-  // Bold/black files are intentionally not used: every weight renders as the regular file
-  // (the user finds the heavy weights tiring to read). fontWeight is reset so Android adds no fake bold.
+  // DG Gareeb Regular is very thin on a phone screen, so ALL text defaults to the Bold file
+  // (hierarchy comes from size and the Monaco display font). fontWeight is reset so Android
+  // adds no second, synthetic bold.
   return {
     ...flat,
-    fontFamily: flat.fontFamily ?? APP_FONT_FAMILY,
+    fontFamily: flat.fontFamily ?? APP_FONT_BOLD_FAMILY,
     fontWeight: "normal",
     letterSpacing: 0,
   };
