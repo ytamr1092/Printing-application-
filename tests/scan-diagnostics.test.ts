@@ -261,7 +261,7 @@ describe("a real attempt fills the report", () => {
       if (init.method === "POST") return response(503, "<e:Fault><e:FaultReason>Busy</e:FaultReason></e:Fault>");
       throw new Error("should not get here");
     });
-    const error = await runEsclScan({ ip: "192.168.1.102", baseUrl: base, settings, trace, fetchImpl: fetchImpl as unknown as typeof fetch })
+    const error = await runEsclScan({ ip: "192.168.1.102", baseUrl: base, settings, trace, createRetryDelayMs: 0, fetchImpl: fetchImpl as unknown as typeof fetch })
       .catch((thrown: unknown) => thrown);
     expect(scanErrorCode(error)).toBe("escl-job-refused");
     expect(trace.jobDelete).toBe("not-created");

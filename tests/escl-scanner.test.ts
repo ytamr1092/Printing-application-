@@ -258,10 +258,57 @@ describe("eSCL scan job", () => {
     await expect(runEsclScan({
       ip: "192.168.1.102",
       baseUrl: base,
+      createRetryDelayMs: 0,
       settings: { dpi: 300, color: "color", source: "glass", duplex: false, format: "jpg" },
       fetchImpl: fetchImpl as unknown as typeof fetch,
     })).rejects.toThrow(/refused the eSCL job[\s\S]*HTTP 503[\s\S]*Busy[\s\S]*state=Idle/);
     expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+  });
+
+  it("asks again when the scanner is busy and succeeds once it is free", async () => {
+    let posts = 0;
+    const { fetchImpl: inner } = jobFetch();
+    const fetchImpl = vi.fn(async (url: string, init: RequestInit = {}) => {
+      if (url === `${base}/ScanJobs` && (init.method ?? "GET") === "POST" && ++posts < 3) {
+        return response(503, "<e:Fault><e:FaultReason>Busy</e:FaultReason></e:Fault>");
+      }
+      return inner(url, init);
+    });
+    const result = await runEsclScan({
+      ip: "192.168.1.102",
+      baseUrl: base,
+      createRetryDelayMs: 0,
+      settings: { dpi: 300, color: "color", source: "glass", duplex: false, format: "jpg" },
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(posts).toBe(3);
+    expect(result.pages.length).toBeGreaterThan(0);
+  });
+
+  it("does not retry a refusal that is not about being busy", async () => {
+    const { fetchImpl, calls } = jobFetch({ createStatus: 500 });
+    await expect(runEsclScan({
+      ip: "192.168.1.102",
+      baseUrl: base,
+      createRetryDelayMs: 0,
+      settings: { dpi: 300, color: "color", source: "glass", duplex: false, format: "jpg" },
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    })).rejects.toThrow(/HTTP 500/);
+    expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
+  });
+
+  it("stops waiting and names the feeder when no page arrives for an ADF job", async () => {
+    const { fetchImpl: inner, calls } = jobFetch();
+    const fetchImpl = vi.fn(async (url: string, init: RequestInit = {}) =>
+      url.endsWith("/NextDocument") ? response(503, "") : inner(url, init));
+    await expect(runEsclScan({
+      ip: "192.168.1.102",
+      baseUrl: base,
+      firstPageDeadlineMs: 50,
+      settings: { dpi: 300, color: "color", source: "adf", duplex: false, format: "jpg" },
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    })).rejects.toThrow(/feeder may be empty/);
+    expect(calls.filter((call) => call.method === "DELETE")).toHaveLength(1);
   });
 
   it("refuses a job response without a Location header instead of guessing the job URL", async () => {

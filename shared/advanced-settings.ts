@@ -45,7 +45,7 @@ export const defaultAdvancedSettings: AdvancedSettings = {
   printScale: "fit",
   printMargins: "5",
   printCollate: true,
-  scannerSource: "adf",
+  scannerSource: "glass",
   scannerDuplex: false,
   scannerFormat: "pdf",
   scannerDeskew: false,

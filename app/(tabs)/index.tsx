@@ -138,8 +138,8 @@ export default function HomeScreen() {
   const [printerIp, setPrinterIp] = useState("");
   const [scannerDpi, setScannerDpi] = useState("300");
   const [scannerColor, setScannerColor] = useState<"color" | "bw">("color");
-  const [scannerAdf, setScannerAdf] = useState(true);
-  const [scannerSource, setScannerSource] = useState<"glass" | "adf">("adf");
+  const [scannerAdf, setScannerAdf] = useState(false);
+  const [scannerSource, setScannerSource] = useState<"glass" | "adf">("glass");
   const [scannerDuplex, setScannerDuplex] = useState(false);
   const [scannerFormat, setScannerFormat] = useState<"pdf" | "jpg" | "png">(
     "pdf",
@@ -773,8 +773,13 @@ export default function HomeScreen() {
     };
     setIdBusy(true);
     updateScanTask({ state: "connecting" });
+    setScanReport(null);
+    const startedAt = Date.now();
+    const trace = createScanTrace(startedAt);
+    const environment = await scanEnvironmentFor(scanDevice);
+    const discovery = scanDiscoveryInfo(scanDevice);
     try {
-      const result = await scanNetworkDevice(scanDevice, { dpi: 300, color: "color", source: "glass", duplex: false, format: "jpg" }, reportScanStatus);
+      const result = await scanNetworkDevice(scanDevice, { dpi: 300, color: "color", source: "glass", duplex: false, format: "jpg" }, reportScanStatus, { trace });
       const page = result.pages[0];
       if (!page) throw new Error("The scanner returned no page.");
       const uri = `${FileSystem.cacheDirectory}PrintPilot-IDScan-${side}-${Date.now()}.${esclPageExtension(page.mimeType)}`;
@@ -796,6 +801,7 @@ export default function HomeScreen() {
         [`${t.scanIdFace}: ${side === "front" ? t.idFront : t.idBack}`, ...current].slice(0, 4),
       );
       setErrorMessage(null);
+      publishScanReport(scanReportInputFor(startedAt, environment, discovery, trace));
       void rememberDevice(scanDevice);
     } catch (error) {
       const failureState = scanFailureStatus(latestScanState);
@@ -805,6 +811,9 @@ export default function HomeScreen() {
       });
       const reason = error instanceof Error ? error.message : t.scanFailedHint;
       const panelHint = error instanceof ScanFailure && error.protocol === "WSD" ? `\n\n${t.scanWsdPanelHint}` : "";
+      publishScanReport(scanReportInputFor(startedAt, environment, discovery, trace, {
+        error: { name: error instanceof Error ? error.name : "Error", message: reason || "unknown" },
+      }));
       showError(t.scanFailed, `${reason}${panelHint}`);
     } finally {
       setIdBusy(false);
