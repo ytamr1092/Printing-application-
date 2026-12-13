@@ -36,12 +36,19 @@ import { copy } from "../shared/copy";
 import { hasWsdScanService, scanFailureStatus, WSD_SCAN_ELEMENT_NAMESPACE } from "../shared/wsd-scanner";
 import { readIppPrinterDevice, retainExplicitSelection, runSingleFlight, monitorIppPrintJob, printFailureStatus } from "../shared/network-devices";
 import {
+  ScanFailure,
+  deviceRowFromLan,
   discoverDevices,
   discoverNetworkDevices,
   devicesForTask,
   isPrivateIpv4Literal,
+  mergeDeviceRows,
+  parseRememberedDevice,
   requiresDestinationChangeConfirmation,
   runWsdNetworkScan,
+  scanNetworkDevice,
+  scanTargetFromDevice,
+  scanTargetKey,
   sendIppPrintJobToDevice,
 } from "../shared/network-devices";
 
@@ -211,7 +218,7 @@ describe("network devices", () => {
 
   it("finds printers and scanners on the local /24 network", async () => {
     const fetchMock = vi.fn(async (url: string) => {
-      if (url.startsWith("http://192.168.1.50/eSCL")) return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(0), headers: new Headers() };
+      if (url.startsWith("http://192.168.1.50:9095/eSCL")) return { ok: true, status: 200, text: async () => "<scan:ScannerCapabilities><pwg:MakeAndModel>Example</pwg:MakeAndModel></scan:ScannerCapabilities>", headers: new Headers() };
       if (url.startsWith("http://192.168.1.50:631/ipp/print")) return okIpp();
       throw new Error("no route");
     });
@@ -265,7 +272,9 @@ describe("network devices", () => {
     expect(byIp.has("192.168.1.104")).toBe(false);
     expect(byIp.has("192.168.1.70")).toBe(false);
     expect(calls.every((url) => url.startsWith("http://192.168.1."))).toBe(true);
-    expect(calls.some((url) => url.includes("eSCL"))).toBe(false);
+    const esclProbes = calls.filter((url) => url.includes("eSCL"));
+    expect(esclProbes.length).toBeGreaterThan(0);
+    expect(esclProbes.every((url) => url.startsWith("http://192.168.1.") && url.includes(":9095/eSCL/ScannerCapabilities"))).toBe(true);
     expect(isPrivateIpv4Literal("192.168.1.20")).toBe(true);
     expect(isPrivateIpv4Literal("8.8.8.8")).toBe(false);
   });
@@ -474,7 +483,7 @@ describe("network devices", () => {
   it("settles app scan errors that occur before a native status event or after native completion", () => {
     expect(scanFailureStatus("connecting")).toBe("failed");
     expect(scanFailureStatus("completed")).toBe("failed");
-    const startScan = appSource.match(/const startScan = async \([^)]*\) => \{([\s\S]*?)\n  \};/)?.[1] ?? "";
+    const startScan = appSource.match(/const startScan = async \(\) => \{([\s\S]*?)\n  \};/)?.[1] ?? "";
     const scanIdFace = appSource.match(/const scanIdFaceFromKyocera = async \(side: "front" \| "back"\) => \{([\s\S]*?)\n  \};/)?.[1] ?? "";
     for (const handler of [startScan, scanIdFace]) {
       expect(handler).toContain("scanFailureStatus(latestScanState)");
@@ -580,36 +589,173 @@ describe("network devices", () => {
     expect(statuses).toEqual(["connecting", "failed"]);
   });
 
-  it("settles a WSD fault before a native status event and never falls back to eSCL", async () => {
+  it("settles a WSD fault with the printer-panel step and never touches the network itself", async () => {
     nativeWsd.discover.mockResolvedValue([
       { serviceUrl: "http://192.168.1.102/wsd/scan", name: "Kyocera", address: "192.168.1.102" },
     ]);
     nativeWsd.scan.mockRejectedValue(new Error("WSD CreateScanJob HTTP 500: Scanner busy"));
-    const fetchMock = vi.fn(async () => { throw new Error("unexpected eSCL fallback"); });
+    const fetchMock = vi.fn(async () => { throw new Error("unexpected network request from the WSD path"); });
     vi.stubGlobal("fetch", fetchMock);
 
     const statuses: string[] = [];
     await expect(
       runWsdNetworkScan({ serviceUrl: "http://192.168.1.102/wsd/scan", name: "Kyocera", address: "192.168.1.102" }, { dpi: 300, color: "color", source: "glass", duplex: false, format: "jpg" }, (update) => statuses.push(update.state)),
-    ).rejects.toThrow(/WSD CreateScanJob HTTP 500: Scanner busy[\s\S]*Next:[\s\S]*No eSCL fallback was attempted/);
+    ).rejects.toThrow(/WSD CreateScanJob HTTP 500: Scanner busy[\s\S]*Next:[\s\S]*\[Send\] > \[WSD Scan\] > \[From Computer\]/);
+    await expect(
+      runWsdNetworkScan({ serviceUrl: "http://192.168.1.102/wsd/scan", name: "Kyocera", address: "192.168.1.102" }, { dpi: 300, color: "color", source: "glass", duplex: false, format: "jpg" }, (update) => statuses.push(update.state)),
+    ).rejects.toThrow(expect.not.stringContaining("No eSCL fallback"));
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(getEvents().join("\n")).toContain("No eSCL fallback was attempted");
-    expect(statuses).toEqual(["connecting", "awaiting-confirmation"]);
+    expect(statuses).toEqual(["connecting", "awaiting-confirmation", "connecting", "awaiting-confirmation"]);
     expect(statuses.at(-1)).not.toBe("connecting");
   });
 
-  it("returns an empty combined result while keeping discovery limited to local IPP and WSD", async () => {
+  it("returns an empty combined result while keeping discovery on the local network only", async () => {
     nativeWsd.discover.mockResolvedValue([]);
     const calls: string[] = [];
     const fetchMock = vi.fn(async (url: string) => {
       calls.push(url);
-      throw new Error("no local IPP printer");
+      throw new Error("no local IPP printer or eSCL scanner");
     });
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(discoverNetworkDevices("192.168.1.20")).resolves.toEqual({ devices: [] });
     expect(calls.length).toBeGreaterThan(0);
     expect(calls.every((url) => url.startsWith("http://192.168.1."))).toBe(true);
-    expect(calls.some((url) => url.includes("eSCL"))).toBe(false);
+    expect(calls.every((url) => !url.includes("8.8.8.8"))).toBe(true);
+  });
+});
+
+describe("eSCL-first scanning and device memory", () => {
+  const esclBase = "http://192.168.1.102:9095/eSCL";
+  const capabilities = `<scan:ScannerCapabilities xmlns:scan="s" xmlns:pwg="p">
+    <pwg:MakeAndModel>Kyocera TASKalfa 306ci</pwg:MakeAndModel>
+    <scan:Platen><scan:PlatenInputCaps>
+      <scan:ColorModes><scan:ColorMode>RGB24</scan:ColorMode></scan:ColorModes>
+      <scan:DocumentFormats><pwg:DocumentFormat>image/jpeg</pwg:DocumentFormat></scan:DocumentFormats>
+      <scan:SupportedResolutions><scan:DiscreteResolutions>
+        <scan:DiscreteResolution><scan:XResolution>300</scan:XResolution><scan:YResolution>300</scan:YResolution></scan:DiscreteResolution>
+      </scan:DiscreteResolutions></scan:SupportedResolutions>
+    </scan:PlatenInputCaps></scan:Platen>
+  </scan:ScannerCapabilities>`;
+
+  const esclFetch = () => {
+    let served = false;
+    const calls: string[] = [];
+    const fetchMock = vi.fn(async (url: string, init: RequestInit = {}) => {
+      calls.push(`${init.method ?? "GET"} ${url}`);
+      if (url.endsWith("/ScannerCapabilities")) return { ok: true, status: 200, headers: new Headers(), text: async () => capabilities };
+      if (url.endsWith("/ScannerStatus")) return { ok: true, status: 200, headers: new Headers(), text: async () => "<pwg:State>Idle</pwg:State>" };
+      if (url === `${esclBase}/ScanJobs`) return { ok: true, status: 201, headers: new Headers({ Location: `${esclBase}/ScanJobs/7` }), text: async () => "" };
+      if (url.endsWith("/NextDocument")) {
+        if (served) return { ok: false, status: 404, headers: new Headers(), text: async () => "", arrayBuffer: async () => new ArrayBuffer(0) };
+        served = true;
+        return { ok: true, status: 200, headers: new Headers({ "Content-Type": "image/jpeg" }), text: async () => "", arrayBuffer: async () => Uint8Array.from([255, 216, 9]).buffer };
+      }
+      return { ok: true, status: 200, headers: new Headers(), text: async () => "" };
+    });
+    return { fetchMock, calls };
+  };
+
+  it("scans over eSCL when the device answers capabilities and never starts a WSD job", async () => {
+    const { fetchMock, calls } = esclFetch();
+    vi.stubGlobal("fetch", fetchMock);
+    const statuses: string[] = [];
+
+    const result = await scanNetworkDevice(
+      { address: "192.168.1.102", name: "Kyocera TASKalfa 306ci", serviceUrl: "http://192.168.1.102/wsd/scan", esclUrl: esclBase },
+      { dpi: 300, color: "color", source: "glass", duplex: false, format: "jpg" },
+      (update) => statuses.push(update.state),
+    );
+
+    expect(result.protocol).toBe("eSCL");
+    expect(result.pages).toHaveLength(1);
+    expect(result.pages[0].mimeType).toBe("image/jpeg");
+    expect(Array.from(result.pages[0].bytes)).toEqual([255, 216, 9]);
+    expect(nativeWsd.scan).not.toHaveBeenCalled();
+    expect(calls).toContain(`DELETE ${esclBase}/ScanJobs/7`);
+    expect(statuses).toEqual(["connecting", "in-progress", "completed"]);
+  });
+
+  it("falls back to WSD when the device does not answer eSCL", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("no eSCL here"); }));
+    nativeWsd.scan.mockImplementation(async (_url: string, _source: string, _dpi: number, _color: string, _duplex: boolean, _format: string, requestId: string) => {
+      nativeWsd.statusListener?.({ requestId, state: "in-progress" });
+      return { pages: [{ uri: "file:///data/user/0/com.app.printpilotsmart/files/scan-01.jpg", name: "scan-01.jpg", mimeType: "image/jpeg", size: 2 }] };
+    });
+    nativeWsd.readAsStringAsync.mockResolvedValue("CQg=");
+
+    const result = await scanNetworkDevice(
+      { address: "192.168.1.102", serviceUrl: "http://192.168.1.102/wsd/scan" },
+      { dpi: 300, color: "bw", source: "adf", duplex: true, format: "jpg" },
+    );
+
+    expect(result.protocol).toBe("WSD");
+    expect(Array.from(result.pages[0].bytes)).toEqual([9, 8]);
+    expect(nativeWsd.scan).toHaveBeenCalledWith("http://192.168.1.102/wsd/scan", "ADF", 300, "bw", true, "jpg", expect.any(String));
+  });
+
+  it("names the transport that failed so the app can give the matching next step", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("no eSCL here"); }));
+    nativeWsd.scan.mockRejectedValue(new Error("WSD CreateScanJob HTTP 500: Scanner busy"));
+
+    await expect(scanNetworkDevice(
+      { address: "192.168.1.102", serviceUrl: "http://192.168.1.102/wsd/scan" },
+      { dpi: 300, color: "color", source: "glass", duplex: false, format: "jpg" },
+    )).rejects.toMatchObject({ name: "ScanFailure", protocol: "WSD" });
+
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("no eSCL here"); }));
+    await expect(scanNetworkDevice(
+      { address: "192.168.1.103" },
+      { dpi: 300, color: "color", source: "glass", duplex: false, format: "jpg" },
+    )).rejects.toThrow(/No scan service answered at 192.168.1.103/);
+    expect(new ScanFailure("eSCL", "x").protocol).toBe("eSCL");
+  });
+
+  it("keeps one row per physical device and drops link-local IPv6 addresses", () => {
+    const rows = mergeDeviceRows([
+      {
+        address: "192.168.1.102", name: "Kyocera TASKalfa 306ci", model: "TASKalfa 306ci",
+        serviceUrl: "http://192.168.1.102/wsd/scan", supportedOperations: null, supportedFormats: null,
+        supportsScan: true, supportsPrint: null,
+      },
+      {
+        address: "fe80::1%wlan0", name: "Kyocera TASKalfa 306ci", model: "TASKalfa 306ci",
+        serviceUrl: "http://[fe80::1%25wlan0]/wsd/scan", supportedOperations: null, supportedFormats: null,
+        supportsScan: true, supportsPrint: null,
+      },
+      {
+        address: "192.168.1.102", name: "TASKalfa 306ci", model: "Kyocera TASKalfa 306ci", esclUrl: esclBase,
+        supportedOperations: [IPP_OPERATION.printJob], supportedFormats: ["application/pdf"],
+        supportsScan: true, supportsPrint: true,
+      },
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      address: "192.168.1.102",
+      name: "Kyocera TASKalfa 306ci",
+      model: "Kyocera TASKalfa 306ci",
+      serviceUrl: "http://192.168.1.102/wsd/scan",
+      esclUrl: esclBase,
+      supportsScan: true,
+      supportsPrint: true,
+    });
+  });
+
+  it("offers an eSCL-only device for scanning and keys the selection without a WSD URL", () => {
+    const device = deviceRowFromLan({ address: "192.168.1.102", ipp: null, esclUrl: esclBase });
+    expect(devicesForTask([device], "scan")).toEqual([device]);
+    const target = scanTargetFromDevice(device);
+    expect(target).toEqual({ address: "192.168.1.102", esclUrl: esclBase });
+    expect(scanTargetKey(target)).toBe(esclBase);
+    expect(scanTargetFromDevice({ ...device, supportsScan: null })).toBeNull();
+  });
+
+  it("reads a remembered device defensively", () => {
+    expect(parseRememberedDevice(JSON.stringify({ address: "192.168.1.102", name: "Kyocera", esclUrl: esclBase, savedAt: "2026-12-12T17:00:00.000Z" })))
+      .toEqual({ address: "192.168.1.102", name: "Kyocera", esclUrl: esclBase, savedAt: "2026-12-12T17:00:00.000Z" });
+    expect(parseRememberedDevice("not json")).toBeNull();
+    expect(parseRememberedDevice(null)).toBeNull();
+    expect(parseRememberedDevice(JSON.stringify({ address: "fe80::1%wlan0" }))).toBeNull();
+    expect(parseRememberedDevice(JSON.stringify({ address: "  " }))).toBeNull();
   });
 });

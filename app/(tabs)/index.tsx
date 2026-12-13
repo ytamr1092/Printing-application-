@@ -32,15 +32,14 @@ import {
   type PrintParity,
 } from "@/shared/pdf-impose";
 import { canApplyPageOrder, createPageEdits, deleteSelectedPages, keepSelectedPages, movePage, rotatePage, rotateSelectedPages, synchronizePageOrder, togglePageOrientation, type PdfPageEdit } from "@/shared/pdf-pages";
-import { ESCL_MIME } from "@/shared/escl";
-import { runEsclNetworkScan } from "@/shared/escl-scan";
+import { ESCL_MIME, esclPageExtension } from "@/shared/escl";
 import { buildDiagnosticReport, clearEvents, getEvents, hydrateEvents, logEvent } from "@/shared/diagnostic-log";
 import { decodeJpegDc } from "@/shared/jpeg-dc";
 import { withJpegRotation } from "@/shared/jpeg-orientation";
 import { estimateSkew, isBlankPage } from "@/shared/scan-analysis";
 import { pagesForOutput, scanPageGeometry, type ScanPage } from "@/shared/scan-pages";
-import { diagnoseDevice, discoverDevices, runWsdNetworkScan, discoverNetworkDevices, readIppPrinterDevice, sendIppPrintJobToDevice, monitorIppPrintJob, requiresDestinationChangeConfirmation, printFailureStatus, runSingleFlight, retainExplicitSelection, type IppPrintMonitorUpdate, type NetworkPrinterDevice } from "@/shared/network-devices";
-import { scanFailureStatus, type WsdScanTaskUpdate, type WsdScannerDevice } from "@/shared/wsd-scanner";
+import { ScanFailure, diagnoseDevice, deviceFromRemembered, deviceRowFromLan, discoverDevices, discoverNetworkDevices, mergeDeviceRows, readIppPrinterDevice, readLanDevice, recallDevice, rememberDevice, scanNetworkDevice, scanTargetFromDevice, scanTargetKey, sendIppPrintJobToDevice, monitorIppPrintJob, requiresDestinationChangeConfirmation, printFailureStatus, runSingleFlight, retainExplicitSelection, type IppPrintMonitorUpdate, type NetworkPrinterDevice, type ScanDeviceTarget } from "@/shared/network-devices";
+import { scanFailureStatus, type WsdScanTaskUpdate } from "@/shared/wsd-scanner";
 import { fileBaseName, fileExtension, numberedFileName, sanitizeFileName } from "@/shared/file-name";
 import { previewKinds, type PreviewKind } from "@/shared/preview";
 import { displayRectToPdfBox, displayedAspect, isValidCropRect, pagesToRanges, parsePageRanges, rangePageIndexes, type CropRect } from "@/shared/pdf-cut";
@@ -90,7 +89,9 @@ export default function HomeScreen() {
   const [wsdDiscoveryError, setWsdDiscoveryError] = useState<string | null>(null);
   const [networkDevices, setNetworkDevices] = useState<NetworkPrinterDevice[]>([]);
   const networkDiscoveryPromise = useRef<Promise<void> | null>(null);
-  const [selectedWsdScanner, setSelectedWsdScanner] = useState<WsdScannerDevice | null>(null);
+  const [selectedScanTarget, setSelectedScanTarget] = useState<ScanDeviceTarget | null>(null);
+  // Which transport produced the pages shown in review (eSCL or the WSD fallback).
+  const [scanProtocol, setScanProtocol] = useState<"eSCL" | "WSD" | null>(null);
   const [selectedPrintDevice, setSelectedPrintDevice] = useState<NetworkPrinterDevice | null>(null);
   const [diagnosisReportUri, setDiagnosisReportUri] = useState<string | null>(null);
   const [diagnosisReportText, setDiagnosisReportText] = useState("");
@@ -761,8 +762,8 @@ export default function HomeScreen() {
   };
 
   const scanIdFaceFromKyocera = async (side: "front" | "back") => {
-    const scanner = selectedWsdScanner;
-    if (!scanner) {
+    const scanDevice = selectedScanTarget;
+    if (!scanDevice) {
       showError(t.scanNeedsConnection, t.scanChooseDevice);
       return;
     }
@@ -775,18 +776,20 @@ export default function HomeScreen() {
     setIdBusy(true);
     updateScanTask({ state: "connecting" });
     try {
-      const [page] = await runWsdNetworkScan(scanner, { dpi: 300, color: "color", source: "glass", duplex: false, format: "jpg" }, reportScanStatus);
-      const uri = `${FileSystem.cacheDirectory}PrintPilot-IDScan-${side}-${Date.now()}.jpg`;
-      await FileSystem.writeAsStringAsync(uri, bytesToBase64(page), {
+      const result = await scanNetworkDevice(scanDevice, { dpi: 300, color: "color", source: "glass", duplex: false, format: "jpg" }, reportScanStatus);
+      const page = result.pages[0];
+      if (!page) throw new Error("The scanner returned no page.");
+      const uri = `${FileSystem.cacheDirectory}PrintPilot-IDScan-${side}-${Date.now()}.${esclPageExtension(page.mimeType)}`;
+      await FileSystem.writeAsStringAsync(uri, bytesToBase64(page.bytes), {
         encoding: FileSystem.EncodingType.Base64,
       });
       if (side === "front") {
         setIdFrontUri(uri);
-        setIdFrontMimeType("image/jpeg");
+        setIdFrontMimeType(page.mimeType);
         setIdFrontRotation(0);
       } else {
         setIdBackUri(uri);
-        setIdBackMimeType("image/jpeg");
+        setIdBackMimeType(page.mimeType);
         setIdBackRotation(0);
       }
       setToolResults((current) => ({ ...current, id: undefined }));
@@ -795,14 +798,16 @@ export default function HomeScreen() {
         [`${t.scanIdFace}: ${side === "front" ? t.idFront : t.idBack}`, ...current].slice(0, 4),
       );
       setErrorMessage(null);
+      void rememberDevice(scanDevice);
     } catch (error) {
       const failureState = scanFailureStatus(latestScanState);
       if (failureState) updateScanTask({
         state: failureState,
         ...(getLatestScanState() === "completed" ? { failureKind: "result-delivery" } : {}),
       });
-      const reason = error instanceof Error ? error.message : "WSD scan failed.";
-      showError(t.scanFailed, `${reason}\n\n${t.scanFailedHint}`);
+      const reason = error instanceof Error ? error.message : t.scanFailedHint;
+      const panelHint = error instanceof ScanFailure && error.protocol === "WSD" ? `\n\n${t.scanWsdPanelHint}` : "";
+      showError(t.scanFailed, `${reason}${panelHint}`);
     } finally {
       setIdBusy(false);
     }
@@ -873,38 +878,36 @@ export default function HomeScreen() {
     if (Platform.OS === "web") {
       setWsdHasSearched(true);
       setNetworkDevices([]);
-      setSelectedWsdScanner(null);
+      setSelectedScanTarget(null);
       setSelectedPrintDevice(null);
       setWsdDiscoveryError(t.wsdSearchError);
       return;
     }
+    // A failed sweep must not erase a device that already worked.
+    const knownDevices = networkDevices;
     setWsdDiscovering(true);
     setWsdHasSearched(true);
     setWsdDiscoveryError(null);
-    setNetworkDevices([]);
     try {
       const Network = await loadNetwork();
       const localIp = await Network.getIpAddressAsync();
       const result = await discoverNetworkDevices(localIp);
-      setNetworkDevices(result.devices);
-      const printCandidates = result.devices.filter((device) => device.supportsPrint === true);
+      // An empty sweep keeps the devices that already worked instead of erasing them.
+      const devices = result.devices.length ? result.devices : knownDevices;
+      setNetworkDevices(devices);
+      const printCandidates = devices.filter((device) => device.supportsPrint === true);
       setSelectedPrintDevice((selected) => retainExplicitSelection(
         selected,
         printCandidates,
         (candidate, previous) => candidate.address === previous.address,
       ));
-      const scanCandidates: WsdScannerDevice[] = result.devices
-        .filter((device): device is NetworkPrinterDevice & { serviceUrl: string } => device.supportsScan === true && typeof device.serviceUrl === "string")
-        .map((device) => ({
-          serviceUrl: device.serviceUrl,
-          name: device.name ?? "",
-          ...(device.model ? { model: device.model } : {}),
-          address: device.address,
-        }));
-      setSelectedWsdScanner((selected) => retainExplicitSelection(
+      const scanCandidates = devices
+        .map((device) => scanTargetFromDevice(device))
+        .filter((target): target is ScanDeviceTarget => Boolean(target));
+      setSelectedScanTarget((selected) => retainExplicitSelection(
         selected,
         scanCandidates,
-        (candidate, previous) => candidate.serviceUrl === previous.serviceUrl,
+        (candidate, previous) => scanTargetKey(candidate) === scanTargetKey(previous),
       ));
       setDeviceChecked(true);
       setDeviceMessage(result.devices.some((device) => device.supportsScan === true) ? "connected" : "not-found");
@@ -912,7 +915,8 @@ export default function HomeScreen() {
       setErrorMessage(null);
     } catch (error) {
       setDeviceChecked(true);
-      setDeviceMessage("not-found");
+      setDeviceMessage(knownDevices.some((device) => device.supportsScan === true) ? "connected" : "not-found");
+      setNetworkDevices((current) => (current.length ? current : knownDevices));
       const detail = error instanceof Error ? error.message : "";
       setWsdDiscoveryError(detail ? `${t.wsdSearchError}\n${detail}` : t.wsdSearchError);
     } finally {
@@ -927,17 +931,45 @@ export default function HomeScreen() {
     // the field afterwards clears the explicit selection below, so the next
     // print uses exactly the address shown to the person.
     setPrinterIp(device.address);
+    void rememberDevice({
+      address: device.address,
+      ...(device.name ? { name: device.name } : {}),
+      ...(device.model ? { model: device.model } : {}),
+      ...(device.serviceUrl ? { serviceUrl: device.serviceUrl } : {}),
+      ...(device.esclUrl ? { esclUrl: device.esclUrl } : {}),
+    });
   };
 
   const selectScanDevice = (device: NetworkPrinterDevice) => {
-    if (device.supportsScan !== true || !device.serviceUrl) return;
-    setSelectedWsdScanner({
-      serviceUrl: device.serviceUrl,
-      name: device.name ?? "",
-      ...(device.model ? { model: device.model } : {}),
-      address: device.address,
-    });
+    const target = scanTargetFromDevice(device);
+    if (!target) return;
+    setSelectedScanTarget(target);
+    void rememberDevice(target);
   };
+
+  // Returns to the device that last answered, so a launch does not need a search.
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    let cancelled = false;
+    void (async () => {
+      const remembered = await recallDevice();
+      if (!remembered || cancelled) return;
+      const row = deviceFromRemembered(remembered);
+      setNetworkDevices((current) => mergeDeviceRows([...current, row]));
+      setPrinterIp(remembered.address);
+      const target = scanTargetFromDevice(row);
+      if (target) setSelectedScanTarget((selected) => selected ?? target);
+      const probed = await readLanDevice(remembered.address);
+      if (!probed || cancelled) return;
+      const device = mergeDeviceRows([row, deviceRowFromLan(probed)])[0];
+      setNetworkDevices((current) => mergeDeviceRows([...current, device]));
+      const refreshed = scanTargetFromDevice(device);
+      if (refreshed) setSelectedScanTarget((selected) => selected ?? refreshed);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // One-shot report for troubleshooting printer/scanner connection problems.
   const runFullDiagnosis = async () => {
@@ -1059,6 +1091,7 @@ export default function HomeScreen() {
       setScanSelected([]);
       setScanReviewOpen(true);
       setErrorMessage(null);
+      setScanProtocol(null);
       completeProgress();
     } catch {
       setOperationProgress(null);
@@ -1069,10 +1102,9 @@ export default function HomeScreen() {
   };
 
   // Scans, then opens a review window (preview, rotate, delete) before saving.
-  const startScan = async (via: "wsd" | "escl" = "wsd") => {
-    const scanner = selectedWsdScanner;
-    const esclIp = scanner && !scanner.address.includes(":") ? scanner.address : printerIp.trim();
-    if (via === "wsd" ? !scanner : !esclIp) {
+  const startScan = async () => {
+    const scanDevice = selectedScanTarget;
+    if (!scanDevice) {
       showError(t.scanNeedsConnection, t.scanChooseDevice);
       return;
     }
@@ -1085,32 +1117,29 @@ export default function HomeScreen() {
     setProcessing(true);
     updateScanTask({ state: "connecting" });
     try {
-      // JPEG comes back from every scanner and can be analysed; PNG only when asked for.
-      const wantPng = scannerFormat === "png";
-      const scanSettings = {
+      // eSCL first, WSD only when the device does not answer eSCL. JPEG is what every
+      // scanner can produce, so the PDF and PNG choices are assembled here, not there.
+      const result = await scanNetworkDevice(scanDevice, {
         dpi: Number(scannerDpi) || 300,
         color: scannerColor,
         source: scannerSource,
         duplex: scannerDuplex,
-        format: wantPng ? ("png" as const) : ("jpg" as const),
-      };
-      logEvent("scan", via === "escl" ? `eSCL start on ${esclIp}` : "WSD start");
-      const documents = via === "escl"
-        ? await runEsclNetworkScan(esclIp, scanSettings)
-        : await runWsdNetworkScan(scanner!, scanSettings, reportScanStatus);
+        format: scannerFormat === "png" ? "png" : "jpg",
+      }, reportScanStatus);
       updateScanTask({ state: "completed" });
       const directory = FileSystem.cacheDirectory;
       const stamp = Date.now();
       const pages: ScanPage[] = [];
-      for (const [index, bytes] of documents.entries()) {
-        const uri = `${directory}PrintPilot-ScanPage-${stamp}-${String(index + 1).padStart(2, "0")}.${wantPng ? "png" : "jpg"}`;
-        await FileSystem.writeAsStringAsync(uri, bytesToBase64(bytes), {
+      for (const [index, page] of result.pages.entries()) {
+        const extension = esclPageExtension(page.mimeType);
+        const uri = `${directory}PrintPilot-ScanPage-${stamp}-${String(index + 1).padStart(2, "0")}.${extension}`;
+        await FileSystem.writeAsStringAsync(uri, bytesToBase64(page.bytes), {
           encoding: FileSystem.EncodingType.Base64,
         });
         let blank = false;
         let skew = 0;
-        if (!wantPng) {
-          const gray = decodeJpegDc(bytes);
+        if (extension === "jpg") {
+          const gray = decodeJpegDc(page.bytes);
           if (gray) {
             blank = isBlankPage(gray);
             skew = estimateSkew(gray);
@@ -1125,7 +1154,10 @@ export default function HomeScreen() {
       setScanSelected([]);
       setScanReviewOpen(true);
       setErrorMessage(null);
+      setScanProtocol(result.protocol);
       updateScanTask({ state: "completed" });
+      logEvent("scan", `completed over ${result.protocol}: ${pages.length} page(s) from ${scanDevice.address}`);
+      void rememberDevice(scanDevice);
     } catch (error) {
       const failureState = scanFailureStatus(latestScanState);
       if (failureState) updateScanTask({
@@ -1133,8 +1165,9 @@ export default function HomeScreen() {
         ...(getLatestScanState() === "completed" ? { failureKind: "result-delivery" } : {}),
       });
       const reason = error instanceof Error ? error.message : "";
+      const panelHint = error instanceof ScanFailure && error.protocol === "WSD" ? `\n\n${t.scanWsdPanelHint}` : "";
       logEvent("scan", `failed: ${reason || "unknown"}`);
-      showError(t.scanFailed, `${t.scanFailedHint}\n\n${reason || "WSD scan failed."}`);
+      showError(t.scanFailed, `${reason || t.scanFailedHint}${panelHint}`);
     } finally {
       setProcessing(false);
     }
@@ -1175,24 +1208,27 @@ export default function HomeScreen() {
         });
         uris = [uri];
       } else {
-        const extension = scannerFormat === "png" ? "png" : "jpg";
         for (const [index, page] of pages.entries()) {
-          const uri = `${directory}PrintPilot-Scan-${stamp}-${String(index + 1).padStart(2, "0")}.${extension}`;
+          // The saved extension follows the page the scanner actually produced, not the
+          // format that was asked for: a device without PNG support returns JPEG.
+          const pageExtension = page.uri.toLowerCase().endsWith(".png") ? "png" : "jpg";
+          const uri = `${directory}PrintPilot-Scan-${stamp}-${String(index + 1).padStart(2, "0")}.${pageExtension}`;
           const base64 = await FileSystem.readAsStringAsync(page.uri, {
             encoding: FileSystem.EncodingType.Base64,
           });
           const bytes = base64ToBytes(base64);
           await FileSystem.writeAsStringAsync(
             uri,
-            bytesToBase64(scannerFormat === "jpg" ? withJpegRotation(bytes, page.rotation) : bytes),
+            bytesToBase64(pageExtension === "jpg" ? withJpegRotation(bytes, page.rotation) : bytes),
             { encoding: FileSystem.EncodingType.Base64 },
           );
           uris.push(uri);
         }
+        mimeType = uris[0]?.toLowerCase().endsWith(".png") ? ESCL_MIME.png : ESCL_MIME.jpg;
       }
       setScanResult({
         title: t.scanDone,
-        detail: `${pages.length} ${isArabic ? "صفحة" : "page(s)"}`,
+        detail: `${pages.length} ${isArabic ? "صفحة" : "page(s)"}${scanProtocol ? ` · ${scanProtocol}` : ""}`,
         uri: uris[0],
         uris: uris.length > 1 ? uris : undefined,
         mimeType,
@@ -3013,7 +3049,7 @@ export default function HomeScreen() {
               devices={networkDevices}
               mode="print"
               selectedPrintAddress={selectedPrintDevice?.address ?? null}
-              selectedScanServiceUrl={selectedWsdScanner?.serviceUrl ?? null}
+              selectedScanKey={scanTargetKey(selectedScanTarget)}
               discovering={wsdDiscovering}
               searched={wsdHasSearched}
               error={null}
@@ -4819,7 +4855,7 @@ export default function HomeScreen() {
               devices={networkDevices}
               mode="scan"
               selectedPrintAddress={selectedPrintDevice?.address ?? null}
-              selectedScanServiceUrl={selectedWsdScanner?.serviceUrl ?? null}
+              selectedScanKey={scanTargetKey(selectedScanTarget)}
               discovering={wsdDiscovering}
               searched={wsdHasSearched}
               error={wsdDiscoveryError}
@@ -5579,7 +5615,7 @@ export default function HomeScreen() {
                   devices={networkDevices}
                   mode="print"
                   selectedPrintAddress={selectedPrintDevice?.address ?? null}
-                  selectedScanServiceUrl={selectedWsdScanner?.serviceUrl ?? null}
+                  selectedScanKey={scanTargetKey(selectedScanTarget)}
                   discovering={wsdDiscovering}
                   searched={wsdHasSearched}
                   error={null}
@@ -5861,7 +5897,7 @@ export default function HomeScreen() {
                   devices={networkDevices}
                   mode="scan"
                   selectedPrintAddress={selectedPrintDevice?.address ?? null}
-                  selectedScanServiceUrl={selectedWsdScanner?.serviceUrl ?? null}
+                  selectedScanKey={scanTargetKey(selectedScanTarget)}
                   discovering={wsdDiscovering}
                   searched={wsdHasSearched}
                   error={wsdDiscoveryError}
@@ -6072,23 +6108,12 @@ export default function HomeScreen() {
                 ) : null}
                 <Pressable
                   accessibilityRole="button"
-                  disabled={processing || !selectedWsdScanner}
-                  onPress={() => { void startScan("wsd"); }}
-                  style={[styles.workspacePrimary, { backgroundColor: colors.success, opacity: processing || !selectedWsdScanner ? 0.6 : 1 }]}
+                  disabled={processing || !selectedScanTarget}
+                  onPress={() => { void startScan(); }}
+                  style={[styles.workspacePrimary, { backgroundColor: colors.success, opacity: processing || !selectedScanTarget ? 0.6 : 1 }]}
                 >
                   <Icon name="document-scanner" color="#fff" size={18} />
                   <Text style={styles.printButtonText}>{t.startScan}</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={processing || !(selectedWsdScanner || printerIp.trim())}
-                  onPress={() => { void startScan("escl"); }}
-                  style={[styles.workspacePrimary, { backgroundColor: colors.surface, borderColor: colors.success, borderWidth: 1, opacity: processing ? 0.6 : 1 }]}
-                >
-                  <Icon name="document-scanner" color={colors.success} size={18} />
-                  <Text style={[styles.printButtonText, { color: colors.success }]}>
-                    {isArabic ? "مسح عبر eSCL (بديل)" : "Scan via eSCL (alternative)"}
-                  </Text>
                 </Pressable>
                 {scanResult ? (
                   <View style={[styles.advancedCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>

@@ -100,6 +100,21 @@ export async function runWsdScan(
   return pages;
 }
 
+/**
+ * The panel path that makes a Kyocera accept a scan job from a computer. WSD Scan
+ * being on in Command Center RX is not enough: unless the panel is waiting on
+ * [From Computer], the scanner answers ServerErrorNotAcceptingJobs with
+ * ScannerState=Stopped, so "enable WSD Scan" and "check paper" are the wrong advice.
+ */
+export function wsdPanelInstruction(): string {
+  return "On the printer panel open [Send] > [WSD Scan] > [From Computer], then start the scan in the app while that screen is waiting.";
+}
+
+/** The WSD failure the person sees: the device's own reason, then the one panel step that unblocks it. */
+export function wsdFailureMessage(address: string, cause: string): string {
+  return `WSD scan failed for ${address}: ${cause}\nNext: ${wsdPanelInstruction()}`;
+}
+
 export function wsdScannerSetupHint(): string {
   return "No WSD Scan service was discovered on the local network. Check that the phone and printer are on the same Wi-Fi/LAN and that the access point allows WS-Discovery multicast (UDP 3702) without client isolation. This scan path uses the local network only and does not require Internet access.";
 }
