@@ -17,7 +17,7 @@ import { ToolWorkflowScreen, type WorkflowResult } from "@/components/tool-workf
 import { ScreenContainer } from "@/components/screen-container";
 import { useColors } from "@/hooks/use-colors";
 import { useThemeContext } from "@/lib/theme-provider";
-import { canMergePdfs, findJpegByteRanges, findPngByteRanges, hasAtLeastFiles } from "@/shared/file-operations";
+import { canMergePdfs, hasAtLeastFiles } from "@/shared/file-operations";
 import { paperOptions, paperPresetById } from "@/shared/print-options";
 import { printProfiles, printProfileById } from "@/shared/print-profiles";
 import { hasBothIdFaces, isValidIpv4 } from "@/shared/device-operations";
@@ -38,6 +38,7 @@ import { buildDiagnosticReport, clearEvents, getEvents, hydrateEvents, logEvent 
 import { decodeJpegDc } from "@/shared/jpeg-dc";
 import { estimateSkew, isBlankPage } from "@/shared/scan-analysis";
 import { pagesForOutput, type ScanPage } from "@/shared/scan-pages";
+import { extractEmbeddedImages } from "@/shared/image-extraction";
 import { buildCutFiles } from "@/shared/pdf-cut-output";
 import { applyPageNumbers } from "@/shared/page-numbering";
 import { buildBackupJson, parseBackup } from "@/shared/backup";
@@ -2569,25 +2570,18 @@ export default function HomeScreen() {
         return;
       }
       const isPng = extractFormat === "png";
-      const ranges = isPng
-        ? findPngByteRanges(sourceBytes)
-        : findJpegByteRanges(sourceBytes);
-      if (!ranges.length) {
+      const outputUris = await extractEmbeddedImages({
+        pdfBytes: sourceBytes,
+        format: isPng ? "png" : "jpg",
+        directory: FileSystem.documentDirectory ?? FileSystem.cacheDirectory ?? "",
+        stamp: Date.now(),
+        writeBase64: (uri, base64) => FileSystem.writeAsStringAsync(uri, base64, { encoding: FileSystem.EncodingType.Base64 }),
+        onEach: () => updateProgress(t.progressSaving, 3),
+      });
+      if (!outputUris.length) {
         setOperationProgress(null);
         showError(t.extractNone, t.extractNone);
         return;
-      }
-      const outputUris: string[] = [];
-      for (const [index, range] of ranges.entries()) {
-        updateProgress(t.progressSaving, 3);
-        const extension = isPng ? "png" : "jpg";
-        const outputUri = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory}PrintPilot-Image-${Date.now()}-${String(index + 1).padStart(2, "0")}.${extension}`;
-        await FileSystem.writeAsStringAsync(
-          outputUri,
-          bytesToBase64(sourceBytes.slice(range.start, range.end)),
-          { encoding: FileSystem.EncodingType.Base64 },
-        );
-        outputUris.push(outputUri);
       }
       setSelectedFiles([extractFile.name]);
       setTasks((current) =>
