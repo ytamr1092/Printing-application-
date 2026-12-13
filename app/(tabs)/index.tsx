@@ -40,6 +40,7 @@ import { buildDiagnosticReport, clearEvents, getEvents, hydrateEvents, logEvent 
 import { decodeJpegDc } from "@/shared/jpeg-dc";
 import { estimateSkew, isBlankPage } from "@/shared/scan-analysis";
 import { pagesForOutput, type ScanPage } from "@/shared/scan-pages";
+import { idCardHtml, imagesToPdfHtml, mergePdfsToBase64 } from "@/shared/pdf-documents";
 import { saveReviewedScan, storeScannedPages, type ScanFileIo } from "@/shared/scan-output";
 import { ScanFailure, diagnoseDevice, deviceFromRemembered, deviceRowFromLan, discoverDevices, discoverNetworkDevices, mergeDeviceRows, readIppPrinterDevice, readLanDevice, recallDevice, rememberDevice, scanNetworkDevice, scanTargetFromDevice, scanTargetKey, sendIppPrintJobToDevice, monitorIppPrintJob, requiresDestinationChangeConfirmation, printFailureStatus, runSingleFlight, retainExplicitSelection, type IppPrintMonitorUpdate, type NetworkPrinterDevice, type ScanDeviceTarget } from "@/shared/network-devices";
 import { scanFailureStatus, type WsdScanTaskUpdate } from "@/shared/wsd-scanner";
@@ -844,16 +845,14 @@ export default function HomeScreen() {
         }),
       );
       const layout = createIdCardLayout(normalizeIdCopies(idCopies), idMargin, duplexEdge);
-      const cards = (uri: string, transform = "none", rotation = 0) => {
-        const imageTransform = [
-          rotation ? `rotate(${rotation}deg)` : null,
-          transform !== "none" ? transform : null,
-        ].filter(Boolean).join(" ") || "none";
-        return Array.from({ length: layout.copies }, () =>
-          `<div class="card"><img style="transform:${imageTransform}" src="${uri}"/></div>`,
-        ).join("");
-      };
-      const html = `<html><head><meta name="viewport" content="width=device-width, initial-scale=1"/><style>@page{size:A4;margin:0}body{margin:0;background:#fff}.page{box-sizing:border-box;width:210mm;height:297mm;padding:${layout.marginMm}mm;display:flex;flex-direction:column;align-items:center;justify-content:center;page-break-after:always;break-after:page}.page:last-child{page-break-after:auto;break-after:auto}.grid{width:100%;height:100%;display:grid;grid-template-columns:repeat(${layout.columns},${layout.cardWidthMm}mm);grid-auto-rows:${layout.cardHeightMm}mm;align-content:center;justify-content:center;gap:0}.card{width:${layout.cardWidthMm}mm;height:${layout.cardHeightMm}mm;display:flex;align-items:center;justify-content:center;border:0.4mm solid #555;border-radius:2mm;overflow:hidden}.card img{width:100%;height:100%;object-fit:cover}.label{font:10px Arial;color:#334155;margin-top:2mm}</style></head><body><main class="page"><div class="grid">${cards(front, "none", normalizeRotation(idFrontRotation))}</div><div class="label">${isArabic ? `الوجه الأمامي — ${layout.copies} نسخة` : `Front — ${layout.copies} copies`}</div></main><main class="page"><div class="grid">${cards(back, layout.backTransform, normalizeRotation(idBackRotation))}</div><div class="label">${isArabic ? `الوجه الخلفي — ${layout.copies} نسخة` : `Back — ${layout.copies} copies`}</div></main></body></html>`;
+      const html = idCardHtml({
+        layout,
+        frontDataUri: front,
+        backDataUri: back,
+        frontRotation: idFrontRotation,
+        backRotation: idBackRotation,
+        isArabic,
+      });
       const generated = await Print.printToFileAsync({
         html,
         width: idQuality === "high" ? 1588 : 794,
@@ -2334,20 +2333,16 @@ export default function HomeScreen() {
     setProcessing(true);
     updateProgress(t.progressReading, 1);
     try {
-      const { PDFDocument } = await loadPdfLib();
-      const merged = await PDFDocument.create();
-      for (const asset of pendingAssets) {
-        updateProgress(t.progressProcessing, 2);
-        const base64 = await FileSystem.readAsStringAsync(asset.uri, {
-          encoding: FileSystem.EncodingType.Base64,
-        });
-        const source = await PDFDocument.load(base64ToBytes(base64));
-        const pages = await merged.copyPages(source, source.getPageIndices());
-        pages.forEach((page: any) => merged.addPage(page));
-      }
+      const merged = await mergePdfsToBase64({
+        pdfLib: await loadPdfLib(),
+        count: pendingAssets.length,
+        onEach: () => updateProgress(t.progressProcessing, 2),
+        readBase64: (index) =>
+          FileSystem.readAsStringAsync(pendingAssets[index].uri, { encoding: FileSystem.EncodingType.Base64 }),
+      });
       const outputUri = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory}PrintPilot-Merged-${Date.now()}.pdf`;
       updateProgress(t.progressSaving, 3);
-      await FileSystem.writeAsStringAsync(outputUri, bytesToBase64(await merged.save()), {
+      await FileSystem.writeAsStringAsync(outputUri, merged.base64, {
         encoding: FileSystem.EncodingType.Base64,
       });
       setTasks((current) =>
@@ -2381,15 +2376,14 @@ export default function HomeScreen() {
     setProcessing(true);
     updateProgress(t.progressReading, 1);
     try {
-      const imageMarkup = await Promise.all(
+      const images = await Promise.all(
         pendingAssets.map(async (asset) => {
           updateProgress(t.progressProcessing, 2);
           const base64 = await FileSystem.readAsStringAsync(asset.uri, { encoding: FileSystem.EncodingType.Base64 });
-          return `<section class="rotate-${normalizeRotation(asset.rotation)}"><img src="data:${asset.mimeType || "image/jpeg"};base64,${base64}" /></section>`;
+          return { base64, mimeType: asset.mimeType, rotation: asset.rotation };
         }),
       );
-      const objectFit = imageFit === "fill" ? "cover" : "contain";
-      const html = `<html><head><meta name="viewport" content="width=device-width, initial-scale=1"/><style>@page{margin:0}body{margin:0;background:#fff}section{page-break-after:always;width:100%;height:100vh;display:flex;align-items:center;justify-content:center;overflow:hidden}section:last-child{page-break-after:auto}img{width:100%;height:100%;object-fit:${objectFit};transform-origin:center}section.rotate-90 img,section.rotate-270 img{width:100vh;height:100vw}section.rotate-90 img{transform:rotate(90deg)}section.rotate-180 img{transform:rotate(180deg)}section.rotate-270 img{transform:rotate(270deg)}</style></head><body>${imageMarkup.join("")}</body></html>`;
+      const html = imagesToPdfHtml(images, imageFit);
       updateProgress(t.progressProcessing, 2);
       const generated = await Print.printToFileAsync({ html, width: 794, height: 1123 });
       const outputUri = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory}PrintPilot-Images-${Date.now()}.pdf`;
