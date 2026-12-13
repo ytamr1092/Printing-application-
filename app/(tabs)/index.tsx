@@ -33,14 +33,14 @@ import {
   type PrintParity,
 } from "@/shared/pdf-impose";
 import { canApplyPageOrder, createPageEdits, deleteSelectedPages, keepSelectedPages, movePage, rotatePage, rotateSelectedPages, synchronizePageOrder, togglePageOrientation, type PdfPageEdit } from "@/shared/pdf-pages";
-import { ESCL_MIME, esclPageExtension } from "@/shared/escl";
+import { esclPageExtension } from "@/shared/escl";
 import { classifyScanAttempt, createScanTrace, formatScanReport, scanReportFileName, type ScanAttemptInput, type ScanEnvironment, type ScanSaveResult, type ScanTrace } from "@/shared/scan-diagnostics";
 import { ScanReportCard, type ScanReportState } from "@/components/scan-report-card";
 import { buildDiagnosticReport, clearEvents, getEvents, hydrateEvents, logEvent } from "@/shared/diagnostic-log";
 import { decodeJpegDc } from "@/shared/jpeg-dc";
-import { withJpegRotation } from "@/shared/jpeg-orientation";
 import { estimateSkew, isBlankPage } from "@/shared/scan-analysis";
-import { pagesForOutput, scanPageGeometry, type ScanPage } from "@/shared/scan-pages";
+import { pagesForOutput, type ScanPage } from "@/shared/scan-pages";
+import { saveReviewedScan, storeScannedPages, type ScanFileIo } from "@/shared/scan-output";
 import { ScanFailure, diagnoseDevice, deviceFromRemembered, deviceRowFromLan, discoverDevices, discoverNetworkDevices, mergeDeviceRows, readIppPrinterDevice, readLanDevice, recallDevice, rememberDevice, scanNetworkDevice, scanTargetFromDevice, scanTargetKey, sendIppPrintJobToDevice, monitorIppPrintJob, requiresDestinationChangeConfirmation, printFailureStatus, runSingleFlight, retainExplicitSelection, type IppPrintMonitorUpdate, type NetworkPrinterDevice, type ScanDeviceTarget } from "@/shared/network-devices";
 import { scanFailureStatus, type WsdScanTaskUpdate } from "@/shared/wsd-scanner";
 import { fileBaseName, fileExtension, numberedFileName, sanitizeFileName } from "@/shared/file-name";
@@ -66,6 +66,11 @@ import { HomeBottomNav } from "@/components/home/home-bottom-nav";
 const loadPdfLib = () => import("pdf-lib/dist/pdf-lib.esm.js") as Promise<any>;
 const loadImagePicker = () => import("expo-image-picker");
 const loadNetwork = () => import("expo-network");
+
+const scanFileIo: ScanFileIo = {
+  readBase64: (uri) => FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 }),
+  writeBase64: (uri, base64) => FileSystem.writeAsStringAsync(uri, base64, { encoding: FileSystem.EncodingType.Base64 }),
+};
 
 export default function HomeScreen() {
   const navigation = useNavigation();
@@ -1239,28 +1244,14 @@ export default function HomeScreen() {
         format: scannerFormat === "png" ? "png" : "jpg",
       }, reportScanStatus, { trace });
       updateScanTask({ state: "completed" });
-      const directory = FileSystem.cacheDirectory;
-      const stamp = Date.now();
-      const pages: ScanPage[] = [];
-      for (const [index, page] of result.pages.entries()) {
-        const extension = esclPageExtension(page.mimeType);
-        const uri = `${directory}PrintPilot-ScanPage-${stamp}-${String(index + 1).padStart(2, "0")}.${extension}`;
-        await FileSystem.writeAsStringAsync(uri, bytesToBase64(page.bytes), {
-          encoding: FileSystem.EncodingType.Base64,
-        });
-        let blank = false;
-        let skew = 0;
-        if (extension === "jpg") {
-          const gray = decodeJpegDc(page.bytes);
-          if (gray) {
-            blank = isBlankPage(gray);
-            skew = estimateSkew(gray);
-          }
-          // Let the screen breathe between pages.
-          await new Promise((resolve) => setTimeout(resolve, 0));
-        }
-        pages.push({ id: `${stamp}-${index}`, uri, rotation: 0, blank, skew });
-      }
+      const pages = await storeScannedPages({
+        pages: result.pages,
+        directory: FileSystem.cacheDirectory ?? "",
+        stamp: Date.now(),
+        io: scanFileIo,
+        // Let the screen breathe between pages.
+        yieldToUi: () => new Promise((resolve) => setTimeout(resolve, 0)),
+      });
       setScanResult(null);
       setScanPages(pages);
       setScanSelected([]);
@@ -1300,49 +1291,18 @@ export default function HomeScreen() {
     setProcessing(true);
     updateProgress(t.progressSaving, 2);
     try {
-      const directory = FileSystem.documentDirectory ?? FileSystem.cacheDirectory;
-      const stamp = Date.now();
-      const dpi = Number(scannerDpi) || 300;
-      let uris: string[] = [];
-      let mimeType = ESCL_MIME[scannerFormat];
-      if (scannerFormat === "pdf") {
-        const { PDFDocument, degrees } = await loadPdfLib();
-        const output = await PDFDocument.create();
-        for (const page of pages) {
-          const base64 = await FileSystem.readAsStringAsync(page.uri, {
-            encoding: FileSystem.EncodingType.Base64,
-          });
-          const image = await output.embedJpg(base64ToBytes(base64));
-          const width = (image.width * 72) / dpi;
-          const height = (image.height * 72) / dpi;
-          const place = scanPageGeometry(width, height, page.rotation, scannerDeskew ? page.skew : 0);
-          const target = output.addPage([place.pageWidth, place.pageHeight]);
-          target.drawImage(image, { x: place.x, y: place.y, width, height, rotate: degrees(place.angle) });
-        }
-        const uri = `${directory}PrintPilot-Scan-${stamp}.pdf`;
-        await FileSystem.writeAsStringAsync(uri, bytesToBase64(await output.save()), {
-          encoding: FileSystem.EncodingType.Base64,
-        });
-        uris = [uri];
-      } else {
-        for (const [index, page] of pages.entries()) {
-          // The saved extension follows the page the scanner actually produced, not the
-          // format that was asked for: a device without PNG support returns JPEG.
-          const pageExtension = page.uri.toLowerCase().endsWith(".png") ? "png" : "jpg";
-          const uri = `${directory}PrintPilot-Scan-${stamp}-${String(index + 1).padStart(2, "0")}.${pageExtension}`;
-          const base64 = await FileSystem.readAsStringAsync(page.uri, {
-            encoding: FileSystem.EncodingType.Base64,
-          });
-          const bytes = base64ToBytes(base64);
-          await FileSystem.writeAsStringAsync(
-            uri,
-            bytesToBase64(pageExtension === "jpg" ? withJpegRotation(bytes, page.rotation) : bytes),
-            { encoding: FileSystem.EncodingType.Base64 },
-          );
-          uris.push(uri);
-        }
-        mimeType = uris[0]?.toLowerCase().endsWith(".png") ? ESCL_MIME.png : ESCL_MIME.jpg;
-      }
+      const saved = await saveReviewedScan({
+        pages: scanPages,
+        dropBlank: scannerBlankPages,
+        format: scannerFormat,
+        dpi: Number(scannerDpi) || 300,
+        deskew: scannerDeskew,
+        directory: FileSystem.documentDirectory ?? FileSystem.cacheDirectory ?? "",
+        stamp: Date.now(),
+        io: scanFileIo,
+        pdfLib: scannerFormat === "pdf" ? await loadPdfLib() : { PDFDocument: null, degrees: (angle: number) => angle },
+      });
+      const { uris, mimeType } = saved;
       setScanResult({
         title: t.scanDone,
         detail: `${pages.length} ${isArabic ? "صفحة" : "page(s)"}${scanProtocol ? ` · ${scanProtocol}` : ""}`,
