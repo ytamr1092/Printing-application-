@@ -42,7 +42,11 @@ export function ActionCard({
       onPress={onPress}
       style={({ pressed }) => [
         styles.actionCard,
-        { backgroundColor: color + "14" },
+        {
+          backgroundColor: color + "14",
+          borderColor: color + "36",
+          borderWidth: 1,
+        },
         pressed && styles.pressed,
       ]}
     >

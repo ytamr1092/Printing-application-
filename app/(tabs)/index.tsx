@@ -2,6 +2,7 @@ import { InlineGreeting } from "@/components/inline-greeting";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigation } from "expo-router";
 import { Alert, BackHandler, Image, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Switch, ToastAndroid, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text, TextInput } from "@/components/app-text";
 import { FONT_SIZE } from "@/constants/typography";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
@@ -58,6 +59,7 @@ import { styles } from "@/components/home/home-styles";
 import { MediaToolsScreen, type MediaTool } from "@/components/home/media-tools-screen";
 import { WorkspaceHeader } from "@/components/home/workspace-header";
 import { HomeQuickActions } from "@/components/home/home-quick-actions";
+import { HomeBottomNav } from "@/components/home/home-bottom-nav";
 
 // Load the PDF engine only when a PDF action is requested.
 // @ts-ignore pdf-lib does not publish declarations for this bundled entry.
@@ -67,6 +69,7 @@ const loadNetwork = () => import("expo-network");
 
 export default function HomeScreen() {
   const navigation = useNavigation();
+  const safeAreaInsets = useSafeAreaInsets();
   const [language, setLanguage] = useState<Language>("ar");
   const [selectedPaper, setSelectedPaper] = useState("certificate");
   const [selectedWeight, setSelectedWeight] = useState("200 g/m²");
@@ -3228,6 +3231,7 @@ export default function HomeScreen() {
           onDismissError={() => setErrorMessage(null)}
         />
       ) : (
+      <>
       <KeyboardAvoidingView style={{ flex: 1, minHeight: 0 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <ScrollView
         style={styles.homeScrollView}
@@ -6537,6 +6541,19 @@ export default function HomeScreen() {
         )}
       </ScrollView>
       </KeyboardAvoidingView>
+      {!keyboardShown ? (
+        <HomeBottomNav
+          active={workspace === "print" || workspace === "scan" || workspace === "pdf" ? workspace : "home"}
+          isArabic={isArabic}
+          bottomInset={safeAreaInsets.bottom}
+          onSelect={(destination) => {
+            if (destination === "home") setWorkspace("home");
+            else if (destination === "pdf") setWorkspace("pdf");
+            else enterWorkspace(destination);
+          }}
+        />
+      ) : null}
+      </>
       )}
 
     </ScreenContainer>

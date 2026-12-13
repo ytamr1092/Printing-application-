@@ -40,7 +40,11 @@ import {
   CR80_CARD_HEIGHT_MM,
   CR80_CARD_WIDTH_MM,
 } from "../shared/id-card";
-import { moveWorkflowItem, normalizeRotation, rotateWorkflowFile } from "../shared/workflow-files";
+import {
+  moveWorkflowItem,
+  normalizeRotation,
+  rotateWorkflowFile,
+} from "../shared/workflow-files";
 import { themeColors } from "../theme.config";
 import {
   advancedSettingsStorageKey,
@@ -71,19 +75,21 @@ describe("PrintPilot paper presets", () => {
 
 describe("PrintPilot theme", () => {
   it("provides readable light and dark palettes", () => {
-    expect(themeColors.primary.light).toBe("#0F62C9");
-    expect(themeColors.primary.dark).toBe("#5AA9FA");
-    expect(themeColors.background.light).toBe("#F8F8F8");
-    expect(themeColors.background.dark).toBe("#1D1D1D");
-    expect(themeColors.foreground.light).toBe("#2C2C2C");
-    expect(themeColors.muted.light).toBe("#6B6B6B");
+    expect(themeColors.brandMint.light).toBe("#46F0D2");
+    expect(themeColors.brandMint.dark).toBe("#46F0D2");
+    expect(themeColors.brandCream.light).toBe("#FBE2B4");
+    expect(themeColors.brandInk.light).toBe("#131321");
+    expect(themeColors.primary.light).toBe("#00685E");
+    expect(themeColors.primary.dark).toBe("#46F0D2");
+    expect(themeColors.background.dark).toBe("#131321");
+    expect(themeColors.foreground.light).toBe("#131321");
   });
 
   it("keeps text colours at WCAG AA contrast (4.5:1) on their backgrounds", () => {
     const luminance = (hex: string) => {
-      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) =>
-        c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
-      );
+      const [r, g, b] = [1, 3, 5]
+        .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
     const contrast = (a: string, b: string) => {
@@ -92,12 +98,38 @@ describe("PrintPilot theme", () => {
     };
     for (const mode of ["light", "dark"] as const) {
       for (const background of ["background", "surface"] as const) {
-        for (const text of ["foreground", "muted", "primary", "accent", "accentBright", "success", "warning", "error"] as const) {
-          const ratio = contrast(themeColors[text][mode], themeColors[background][mode]);
-          expect(ratio, `${text} on ${background} (${mode})`).toBeGreaterThanOrEqual(4.5);
+        for (const text of [
+          "foreground",
+          "muted",
+          "primary",
+          "accent",
+          "accentBright",
+          "success",
+          "warning",
+          "error",
+        ] as const) {
+          const ratio = contrast(
+            themeColors[text][mode],
+            themeColors[background][mode],
+          );
+          expect(
+            ratio,
+            `${text} on ${background} (${mode})`,
+          ).toBeGreaterThanOrEqual(4.5);
         }
       }
-      expect(contrast("#FFFFFF", themeColors.primaryFill[mode]), `white on primaryFill (${mode})`).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast("#FFFFFF", themeColors.primaryFill[mode]),
+        `white on primaryFill (${mode})`,
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast(themeColors.brandInk[mode], themeColors.brandMint[mode]),
+        `brand ink on mint (${mode})`,
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast(themeColors.brandInk[mode], themeColors.brandCream[mode]),
+        `brand ink on cream (${mode})`,
+      ).toBeGreaterThanOrEqual(4.5);
     }
   });
 });
@@ -316,7 +348,9 @@ describe("PrintPilot workflow file order and image rotation", () => {
 
 describe("PrintPilot web PDF preview fallback", () => {
   it("reports a deliberate unavailable preview instead of a fake thumbnail", async () => {
-    await expect(generatePdfPageThumbnail("blob:local-file", 0)).resolves.toBeNull();
+    await expect(
+      generatePdfPageThumbnail("blob:local-file", 0),
+    ).resolves.toBeNull();
   });
 });
 

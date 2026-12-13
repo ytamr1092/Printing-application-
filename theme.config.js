@@ -1,22 +1,25 @@
 /** @type {const} */
-// Acrobat-style palette: neutral grey surfaces, Acrobat blue for actions and Acrobat red as the accent.
-// Light and dark both pass WCAG AA (4.5:1) for text, and white on primaryFill.
+// PrintPilot palette inspired by the requested reference: midnight ink, vivid mint, and warm cream.
+// Light-mode text and icon colors are intentionally dark enough for AA contrast on white surfaces.
 const themeColors = {
-  primary: { light: '#0F62C9', dark: '#5AA9FA' },
-  // Solid blue behind white text (buttons, hero, selected chips).
-  primaryFill: { light: '#1473E6', dark: '#1473E6' },
-  // Acrobat red: kickers, highlights and secondary actions. accentBright is for small text.
-  accent: { light: '#C8130F', dark: '#FF8A82' },
-  accentBright: { light: '#A80F0B', dark: '#FFB0AA' },
-  background: { light: '#F8F8F8', dark: '#1D1D1D' },
-  surface: { light: '#FFFFFF', dark: '#2C2C2C' },
-  surfaceRaised: { light: '#F1F1F1', dark: '#383838' },
-  foreground: { light: '#2C2C2C', dark: '#F8F8F8' },
-  muted: { light: '#6B6B6B', dark: '#B5B5B5' },
-  border: { light: '#E1E1E1', dark: '#4B4B4B' },
-  success: { light: '#0F7B55', dark: '#4CC38A' },
-  warning: { light: '#8F4A00', dark: '#F0B04A' },
-  error: { light: '#C9252D', dark: '#FF8A80' },
+  primary: { light: "#00685E", dark: "#46F0D2" },
+  // Solid teal for controls that currently place white text or icons on this fill.
+  primaryFill: { light: "#0B665D", dark: "#14685F" },
+  accent: { light: "#77521A", dark: "#FBE2B4" },
+  accentBright: { light: "#77521A", dark: "#FFE8C0" },
+  background: { light: "#F7F7F4", dark: "#131321" },
+  surface: { light: "#FFFFFF", dark: "#21212F" },
+  surfaceRaised: { light: "#FBE2B4", dark: "#2A2938" },
+  foreground: { light: "#131321", dark: "#FFFFFF" },
+  muted: { light: "#565563", dark: "#C6C4D0" },
+  border: { light: "#DEDDE4", dark: "#42414F" },
+  success: { light: "#176B50", dark: "#66D9A8" },
+  warning: { light: "#81500E", dark: "#FBE2B4" },
+  error: { light: "#B42318", dark: "#FF9690" },
+  // Exact reference swatches; pair with brandInk, not white text or icons.
+  brandMint: { light: "#46F0D2", dark: "#46F0D2" },
+  brandCream: { light: "#FBE2B4", dark: "#FBE2B4" },
+  brandInk: { light: "#131321", dark: "#131321" },
 };
 
 module.exports = { themeColors };

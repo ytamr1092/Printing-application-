@@ -1,7 +1,7 @@
 {
   "name": "printpilot-smart",
   "version": "1.2.4",
-  "description": "Arabic-first local document printing and PDF workspace built with Expo",
+  "description": "Arabic-first local PDF and document workspace for editing and printing, with scanner integration awaiting hardware validation",
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
