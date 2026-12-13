@@ -22,8 +22,6 @@ import { paperOptions, paperPresetById } from "@/shared/print-options";
 import { printProfiles, printProfileById } from "@/shared/print-profiles";
 import { hasBothIdFaces, isValidIpv4 } from "@/shared/device-operations";
 import { moveWorkflowItem, normalizeRotation, rotateSelectedFiles, rotateWorkflowFile, toggleSelected } from "@/shared/workflow-files";
-import { formatNumberValue, getNumberingPages, parsePageList } from "@/shared/numbering";
-import { layoutLabel } from "@/shared/pdf-label";
 import {
   imposePdf,
   needsImposition,
@@ -40,6 +38,7 @@ import { buildDiagnosticReport, clearEvents, getEvents, hydrateEvents, logEvent 
 import { decodeJpegDc } from "@/shared/jpeg-dc";
 import { estimateSkew, isBlankPage } from "@/shared/scan-analysis";
 import { pagesForOutput, type ScanPage } from "@/shared/scan-pages";
+import { applyPageNumbers } from "@/shared/page-numbering";
 import { buildBackupJson, parseBackup } from "@/shared/backup";
 import { idCardHtml, imagesToPdfHtml, mergePdfsToBase64 } from "@/shared/pdf-documents";
 import { saveReviewedScan, storeScannedPages, type ScanFileIo } from "@/shared/scan-output";
@@ -54,7 +53,7 @@ import { ScanReviewScreen } from "@/components/home/scan-review-screen";
 import { createIdCardLayout, normalizeIdCopies } from "@/shared/id-card";
 import { advancedSettingsStorageKey, normalizeAdvancedSettings, type AdvancedSettings } from "@/shared/advanced-settings";
 import { copy } from "@/shared/copy";
-import { base64ToBytes, bytesToBase64, getNumberFont, type NumberFont } from "@/shared/pdf-encoding";
+import { base64ToBytes, bytesToBase64, type NumberFont } from "@/shared/pdf-encoding";
 import { type Language, type NumberPosition, type NumberVertical, type NumberWhich, type NumberNumerals, type Workspace, type PickedAsset, type DeviceTaskStatus, type OperationProgress, type CutFile, INITIAL_CROP_RECT } from "@/components/home/home-types";
 import { Icon, FileRow, OperationProgressBanner, SettingPills, NetworkDeviceSelector, SettingLabel, WorkspaceTile, PrivacyRow } from "@/components/home/home-parts";
 import { styles } from "@/components/home/home-styles";
@@ -2441,63 +2440,24 @@ export default function HomeScreen() {
   // Draws page numbers on an open pdf-lib document with the numbering
   // settings; returns how many pages were numbered. Used by the Numbering tool
   // and by Print ("number pages when printing").
-  const applyNumbering = async (document: any, StandardFonts: any, rgb: any): Promise<number> => {
-    const font = await document.embedFont(
-      getNumberFont(StandardFonts, numberFont, numberBold),
-    );
-    const pages = document.getPages();
-    const from = Math.max(1, Number(numberFrom) || 1);
-    const to = Math.min(pages.length, Number(numberTo) || pages.length);
-    const firstNumber = Math.max(0, Number(numberStart) || 0);
-    const margin = Math.max(0, Number(numberMargin) || 0) * 2.83465;
-    const size = Math.max(4, Math.min(72, Number(numberSize) || 9));
-    const selected = getNumberingPages(pages.length, from, to, numberWhich, parsePageList(numberExclude, pages.length));
-    const total = selected.length;
-    let sequence = 0;
-    const hex = numberColor.replace("#", "");
-    const red = parseInt(hex.slice(0, 2) || "52", 16) / 255;
-    const green = parseInt(hex.slice(2, 4) || "98", 16) / 255;
-    const blue = parseInt(hex.slice(4, 6) || "112", 16) / 255;
-    pages.forEach((page: any, index: number) => {
-      const pageNo = index + 1;
-      if (!selected.includes(pageNo)) return;
-      const shown = firstNumber + sequence;
-      sequence += 1;
-      let label = numberFormat
-        .replace("{n}", formatNumberValue(shown, numberNumerals))
-        .replace(
-          "{t}",
-          formatNumberValue(firstNumber + total - 1, numberNumerals),
-        );
-      // Arabic letters and Indic digits cannot be drawn with the built-in PDF fonts, so the label is
-      // laid out here and drawn from outlines where needed.
-      const layout = layoutLabel(label, size, font);
-      const labelWidth = layout.width;
-      const { width, height } = page.getSize();
-      const mirroredPosition =
-        numberMirror && pageNo % 2 === 0
-          ? numberPosition === "left"
-            ? "right"
-            : numberPosition === "right"
-              ? "left"
-              : "center"
-          : numberPosition;
-      const x =
-        mirroredPosition === "left"
-          ? margin
-          : mirroredPosition === "right"
-            ? width - margin - labelWidth
-            : (width - labelWidth) / 2;
-      const y =
-        numberVertical === "top"
-          ? height - margin - size
-          : numberVertical === "middle"
-            ? (height - size) / 2
-            : margin;
-      layout.draw(page, { x, y, font, color: rgb(red, green, blue) });
+  const applyNumbering = (document: any, StandardFonts: any, rgb: any): Promise<number> =>
+    applyPageNumbers(document, { StandardFonts, rgb }, {
+      font: numberFont,
+      bold: numberBold,
+      from: numberFrom,
+      to: numberTo,
+      start: numberStart,
+      margin: numberMargin,
+      size: numberSize,
+      which: numberWhich,
+      exclude: numberExclude,
+      format: numberFormat,
+      numerals: numberNumerals,
+      color: numberColor,
+      position: numberPosition,
+      vertical: numberVertical,
+      mirror: numberMirror,
     });
-    return selected.length;
-  };
 
   const numberPdf = async () => {
     if (!numberingFile) {
