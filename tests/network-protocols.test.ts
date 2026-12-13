@@ -474,7 +474,7 @@ describe("network devices", () => {
   it("settles app scan errors that occur before a native status event or after native completion", () => {
     expect(scanFailureStatus("connecting")).toBe("failed");
     expect(scanFailureStatus("completed")).toBe("failed");
-    const startScan = appSource.match(/const startScan = async \(\) => \{([\s\S]*?)\n  \};/)?.[1] ?? "";
+    const startScan = appSource.match(/const startScan = async \([^)]*\) => \{([\s\S]*?)\n  \};/)?.[1] ?? "";
     const scanIdFace = appSource.match(/const scanIdFaceFromKyocera = async \(side: "front" \| "back"\) => \{([\s\S]*?)\n  \};/)?.[1] ?? "";
     for (const handler of [startScan, scanIdFace]) {
       expect(handler).toContain("scanFailureStatus(latestScanState)");
