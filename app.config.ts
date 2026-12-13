@@ -47,7 +47,7 @@ const config: ExpoConfig = {
   scheme: env.scheme,
   splash: {
     resizeMode: "contain",
-    backgroundColor: "#1D1D1D",
+    backgroundColor: "#F7F7F4",
   },
   userInterfaceStyle: "automatic",
   newArchEnabled: true,
@@ -63,7 +63,7 @@ const config: ExpoConfig = {
   android: {
     versionCode: 7,
     adaptiveIcon: {
-      backgroundColor: "#000000",
+      backgroundColor: "#131321",
       foregroundImage: "./assets/images/android-icon-foreground.png",
       backgroundImage: "./assets/images/android-icon-background.png",
       monochromeImage: "./assets/images/android-icon-monochrome.png",
@@ -126,9 +126,9 @@ const config: ExpoConfig = {
     [
       "expo-splash-screen",
       {
-        backgroundColor: "#F8F8F8",
+        backgroundColor: "#F7F7F4",
         dark: {
-          backgroundColor: "#1D1D1D",
+          backgroundColor: "#131321",
         },
       },
     ],
