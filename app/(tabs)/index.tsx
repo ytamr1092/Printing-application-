@@ -40,6 +40,7 @@ import { buildDiagnosticReport, clearEvents, getEvents, hydrateEvents, logEvent 
 import { decodeJpegDc } from "@/shared/jpeg-dc";
 import { estimateSkew, isBlankPage } from "@/shared/scan-analysis";
 import { pagesForOutput, type ScanPage } from "@/shared/scan-pages";
+import { buildBackupJson, parseBackup } from "@/shared/backup";
 import { idCardHtml, imagesToPdfHtml, mergePdfsToBase64 } from "@/shared/pdf-documents";
 import { saveReviewedScan, storeScannedPages, type ScanFileIo } from "@/shared/scan-output";
 import { ScanFailure, diagnoseDevice, deviceFromRemembered, deviceRowFromLan, discoverDevices, discoverNetworkDevices, mergeDeviceRows, readIppPrinterDevice, readLanDevice, recallDevice, rememberDevice, scanNetworkDevice, scanTargetFromDevice, scanTargetKey, sendIppPrintJobToDevice, monitorIppPrintJob, requiresDestinationChangeConfirmation, printFailureStatus, runSingleFlight, retainExplicitSelection, type IppPrintMonitorUpdate, type NetworkPrinterDevice, type ScanDeviceTarget } from "@/shared/network-devices";
@@ -567,10 +568,8 @@ export default function HomeScreen() {
         text: t.continueAction,
         onPress: async () => {
           try {
-            const backup = {
-              version: 2,
-              createdAt: new Date().toISOString(),
-              settings: {
+            const backupJson = buildBackupJson(
+              {
                 selectedPaper,
                 selectedWeight,
                 orientation,
@@ -581,12 +580,12 @@ export default function HomeScreen() {
                 duplexEdge,
                 advanced: advancedSettings,
               },
-              activity: tasks,
-            };
+              tasks,
+            );
             const uri = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory}PrintPilot-Backup-${Date.now()}.json`;
             await FileSystem.writeAsStringAsync(
               uri,
-              JSON.stringify(backup, null, 2),
+              backupJson,
               { encoding: FileSystem.EncodingType.UTF8 },
             );
             setTasks((current) =>
@@ -627,22 +626,8 @@ export default function HomeScreen() {
       const raw = await FileSystem.readAsStringAsync(result.assets[0].uri, {
         encoding: FileSystem.EncodingType.UTF8,
       });
-      const backup = JSON.parse(raw) as {
-        version?: number;
-        settings?: Partial<{
-          selectedPaper: string;
-          selectedWeight: string;
-          orientation: "portrait" | "landscape";
-          copies: string;
-          selectedProfile: string;
-          colorMode: "color" | "bw";
-          duplex: boolean;
-          duplexEdge: "long" | "short";
-          advanced: Partial<AdvancedSettings>;
-        }>;
-        activity?: string[];
-      };
-      if (![1, 2].includes(backup.version ?? 0) || !backup.settings) {
+      const backup = parseBackup(raw);
+      if (!backup) {
         showError(t.invalidBackup, t.restoreHint);
         return;
       }
@@ -656,8 +641,8 @@ export default function HomeScreen() {
       if (settings.colorMode) setColorMode(settings.colorMode);
       if (typeof settings.duplex === "boolean") setDuplex(settings.duplex);
       if (settings.duplexEdge) setDuplexEdge(settings.duplexEdge);
-      if (settings.advanced) {
-        const advanced = normalizeAdvancedSettings(settings.advanced);
+      if (backup.advanced) {
+        const advanced = backup.advanced;
         setPrintPages(advanced.printPages);
         setPrintScale(advanced.printScale);
         setPrintMargins(advanced.printMargins);
@@ -688,7 +673,7 @@ export default function HomeScreen() {
         setImageFit(advanced.imageFit);
         setExtractFormat(advanced.extractFormat);
       }
-      if (Array.isArray(backup.activity)) setTasks(backup.activity.slice(0, 4));
+      if (backup.activity) setTasks(backup.activity);
       setErrorMessage(null);
       Alert.alert(t.restoreSuccess, result.assets[0].name);
     } catch {
