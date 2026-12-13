@@ -33,6 +33,7 @@ import {
 } from "@/shared/pdf-impose";
 import { canApplyPageOrder, createPageEdits, deleteSelectedPages, keepSelectedPages, movePage, rotatePage, rotateSelectedPages, synchronizePageOrder, togglePageOrientation, type PdfPageEdit } from "@/shared/pdf-pages";
 import { ESCL_MIME } from "@/shared/escl";
+import { runEsclNetworkScan } from "@/shared/escl-scan";
 import { buildDiagnosticReport, clearEvents, getEvents, hydrateEvents, logEvent } from "@/shared/diagnostic-log";
 import { decodeJpegDc } from "@/shared/jpeg-dc";
 import { withJpegRotation } from "@/shared/jpeg-orientation";
@@ -1068,9 +1069,10 @@ export default function HomeScreen() {
   };
 
   // Scans, then opens a review window (preview, rotate, delete) before saving.
-  const startScan = async () => {
+  const startScan = async (via: "wsd" | "escl" = "wsd") => {
     const scanner = selectedWsdScanner;
-    if (!scanner) {
+    const esclIp = scanner && !scanner.address.includes(":") ? scanner.address : printerIp.trim();
+    if (via === "wsd" ? !scanner : !esclIp) {
       showError(t.scanNeedsConnection, t.scanChooseDevice);
       return;
     }
@@ -1085,13 +1087,17 @@ export default function HomeScreen() {
     try {
       // JPEG comes back from every scanner and can be analysed; PNG only when asked for.
       const wantPng = scannerFormat === "png";
-      const documents = await runWsdNetworkScan(scanner, {
+      const scanSettings = {
         dpi: Number(scannerDpi) || 300,
         color: scannerColor,
         source: scannerSource,
         duplex: scannerDuplex,
-        format: wantPng ? "png" : "jpg",
-      }, reportScanStatus);
+        format: wantPng ? ("png" as const) : ("jpg" as const),
+      };
+      logEvent("scan", via === "escl" ? `eSCL start on ${esclIp}` : "WSD start");
+      const documents = via === "escl"
+        ? await runEsclNetworkScan(esclIp, scanSettings)
+        : await runWsdNetworkScan(scanner!, scanSettings, reportScanStatus);
       updateScanTask({ state: "completed" });
       const directory = FileSystem.cacheDirectory;
       const stamp = Date.now();
@@ -6067,11 +6073,22 @@ export default function HomeScreen() {
                 <Pressable
                   accessibilityRole="button"
                   disabled={processing || !selectedWsdScanner}
-                  onPress={() => { void startScan(); }}
+                  onPress={() => { void startScan("wsd"); }}
                   style={[styles.workspacePrimary, { backgroundColor: colors.success, opacity: processing || !selectedWsdScanner ? 0.6 : 1 }]}
                 >
                   <Icon name="document-scanner" color="#fff" size={18} />
                   <Text style={styles.printButtonText}>{t.startScan}</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={processing || !(selectedWsdScanner || printerIp.trim())}
+                  onPress={() => { void startScan("escl"); }}
+                  style={[styles.workspacePrimary, { backgroundColor: colors.surface, borderColor: colors.success, borderWidth: 1, opacity: processing ? 0.6 : 1 }]}
+                >
+                  <Icon name="document-scanner" color={colors.success} size={18} />
+                  <Text style={[styles.printButtonText, { color: colors.success }]}>
+                    {isArabic ? "مسح عبر eSCL (بديل)" : "Scan via eSCL (alternative)"}
+                  </Text>
                 </Pressable>
                 {scanResult ? (
                   <View style={[styles.advancedCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
