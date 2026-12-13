@@ -28,6 +28,11 @@ export const ESCL_PAGE_TIMEOUT_MS = 45000;
 /** An ADF job on a slow device can run for minutes; this bounds it. */
 export const ESCL_JOB_DEADLINE_MS = 180000;
 export const ESCL_MAX_PAGES = 100;
+/** A scanner that is busy for a moment is asked again instead of failing the scan. */
+export const ESCL_CREATE_ATTEMPTS = 4;
+export const ESCL_CREATE_RETRY_DELAY_MS = 3000;
+/** The first page should start arriving quickly; an empty feeder otherwise looks like a hang. */
+export const ESCL_FIRST_PAGE_DEADLINE_MS = 60000;
 
 /** A page exactly as the scanner produced it; the caller writes it to a file. */
 export type EsclScanPage = { name: string; mimeType: string; bytes: Uint8Array };
@@ -51,6 +56,9 @@ export type EsclScanOptions = {
   capabilitiesTimeoutMs?: number;
   pageTimeoutMs?: number;
   jobDeadlineMs?: number;
+  createAttempts?: number;
+  createRetryDelayMs?: number;
+  firstPageDeadlineMs?: number;
   /** When given, every request, page and decision is recorded into the scan report. */
   trace?: ScanTrace;
 };
@@ -286,31 +294,39 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
   const createUrl = `${baseUrl}/ScanJobs`;
   const settingsXml = buildEsclScanSettings(ticket);
   if (trace) trace.settingsXml = settingsXml;
-  let created: Response;
-  try {
-    created = await request(
-      createUrl,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "text/xml",
-          Accept: "image/jpeg, application/pdf, image/png, */*",
-          "User-Agent": "PrintPilot-LAN/1.0",
+  const attempts = Math.max(1, options.createAttempts ?? ESCL_CREATE_ATTEMPTS);
+  const retryDelayMs = options.createRetryDelayMs ?? ESCL_CREATE_RETRY_DELAY_MS;
+  let created!: Response;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      created = await request(
+        createUrl,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "text/xml",
+            Accept: "image/jpeg, application/pdf, image/png, */*",
+            "User-Agent": "PrintPilot-LAN/1.0",
+          },
+          body: settingsXml,
         },
-        body: settingsXml,
-      },
-      pageTimeoutMs,
-      fetchImpl,
-    );
-  } catch (error) {
-    const name = error instanceof Error ? error.name : "error";
-    throw tagScanError(
-      new Error(
-        `POST ${createUrl} did not answer${name === "AbortError" ? " (timed out)" : ""}; no scan job was created. ` +
-          `Scanner ${describeEsclStatus(status)}. Next: retry once the scanner is idle.`,
-      ),
-      "escl-unreachable",
-    );
+        pageTimeoutMs,
+        fetchImpl,
+      );
+    } catch (error) {
+      const name = error instanceof Error ? error.name : "error";
+      throw tagScanError(
+        new Error(
+          `POST ${createUrl} did not answer${name === "AbortError" ? " (timed out)" : ""}; no scan job was created. ` +
+            `Scanner ${describeEsclStatus(status)}. Next: retry once the scanner is idle.`,
+        ),
+        "escl-unreachable",
+      );
+    }
+    // 503 (and 409) mean "busy right now": the device accepts a job a moment later.
+    if ((created.status !== 503 && created.status !== 409) || attempt === attempts) break;
+    logEvent("scan", `eSCL scanner busy (HTTP ${created.status}); asking again (${attempt}/${attempts - 1})`);
+    await pause(retryDelayMs);
   }
   if (!created.ok) {
     const detail = esclFaultSummary(await created.text().catch(() => ""));
@@ -342,9 +358,22 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
 
   const pages: EsclScanPage[] = [];
   let failure: unknown = null;
-  const deadline = Date.now() + jobDeadlineMs;
+  const startedAt = Date.now();
+  const deadline = startedAt + jobDeadlineMs;
+  const firstPageDeadline = startedAt + (options.firstPageDeadlineMs ?? ESCL_FIRST_PAGE_DEADLINE_MS);
   try {
     while (pages.length < ESCL_MAX_PAGES) {
+      if (!pages.length && Date.now() > firstPageDeadline) {
+        throw tagScanError(
+          new Error(
+            `No page arrived within ${Math.round((options.firstPageDeadlineMs ?? ESCL_FIRST_PAGE_DEADLINE_MS) / 1000)}s. ` +
+              (ticket.inputSource === "Feeder"
+                ? "The feeder may be empty: load the paper in the feeder, or choose the glass, then scan again."
+                : "Next: check the printer panel for a message, then scan again."),
+          ),
+          "escl-no-pages",
+        );
+      }
       if (Date.now() > deadline) {
         throw tagScanError(
           new Error(
