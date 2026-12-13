@@ -3,7 +3,7 @@ import { Text } from "@/components/app-text";
 import { FONT_SIZE } from "@/constants/typography";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useColors } from "@/hooks/use-colors";
-import { devicesForTask, type NetworkPrinterDevice } from "@/shared/network-devices";
+import { devicesForTask, scanTargetKey, type NetworkPrinterDevice } from "@/shared/network-devices";
 import { copy } from "@/shared/copy";
 import { styles } from "./home-styles";
 import type { OperationProgress } from "./home-types";
@@ -232,7 +232,7 @@ export function NetworkDeviceSelector({
   devices,
   mode,
   selectedPrintAddress,
-  selectedScanServiceUrl,
+  selectedScanKey,
   discovering,
   searched,
   error,
@@ -245,7 +245,7 @@ export function NetworkDeviceSelector({
   devices: NetworkPrinterDevice[];
   mode: "print" | "scan";
   selectedPrintAddress: string | null;
-  selectedScanServiceUrl: string | null;
+  selectedScanKey: string | null;
   discovering: boolean;
   searched: boolean;
   error: string | null;
@@ -257,7 +257,7 @@ export function NetworkDeviceSelector({
 }) {
   const text = copy[isArabic ? "ar" : "en"];
   const taskDevices = devicesForTask(devices, mode);
-  const selected = mode === "print" ? Boolean(selectedPrintAddress) : Boolean(selectedScanServiceUrl);
+  const selected = mode === "print" ? Boolean(selectedPrintAddress) : Boolean(selectedScanKey);
   const searchLabel = mode === "print" ? text.printDeviceSearch : text.scanDeviceSearch;
   const searchingLabel = mode === "print" ? text.printDeviceSearching : text.scanDeviceSearching;
   const searchPrompt = mode === "print" ? text.printDeviceSearchPrompt : text.scanDeviceSearchPrompt;
@@ -290,14 +290,14 @@ export function NetworkDeviceSelector({
       ) : null}
       {taskDevices.map((device) => {
         const selectedPrint = device.address === selectedPrintAddress;
-        const selectedScan = device.serviceUrl === selectedScanServiceUrl;
+        const selectedScan = scanTargetKey(device) === selectedScanKey;
         const selectedForTask = mode === "print" ? selectedPrint : selectedScan;
         const printFormats = (device.supportedFormats ?? [])
           .filter((format) => format === "application/pdf" || format === "image/jpeg")
           .map((format) => format === "application/pdf" ? "PDF" : "JPEG");
         return (
           <View
-            key={device.serviceUrl ?? `ipp:${device.address}`}
+            key={scanTargetKey(device) ?? `ipp:${device.address}`}
             style={[
               styles.advancedCard,
               {
@@ -322,7 +322,9 @@ export function NetworkDeviceSelector({
                     {`${text.printConfirmed}: ${printFormats.join(", ")}`}
                   </Text>
                 ) : (
-                  <Text style={{ color: colors.success, textAlign: isArabic ? "right" : "left" }}>{text.scanConfirmed}</Text>
+                  <Text style={{ color: colors.success, textAlign: isArabic ? "right" : "left" }}>
+                    {device.esclUrl ? text.scanEsclConfirmed : text.scanWsdConfirmed}
+                  </Text>
                 )}
               </View>
             </View>

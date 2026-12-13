@@ -90,6 +90,9 @@ class PrintPilotWsdScannerModule(private val context: ReactApplicationContext) :
         val outDir = File(context.filesDir, "PrintPilotScans").apply { mkdirs() }
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(Date())
         val pages = retrieveAllDocuments(endpoint, jobId, token, pngOutput, outDir, stamp, createdFiles)
+        // Kyocera keeps a finished WS-Scan job open until it is cancelled; a leftover
+        // job is what makes the next CreateScanJob answer ServerErrorNotAcceptingJobs.
+        try { soap(endpoint, "CancelJob", cancelJobRequest(jobId)) } catch (_: Throwable) { }
         emitScanStatus(requestId, "completed")
         promise.resolve(Arguments.createMap().apply {
           putArray("pages", pages)
@@ -255,8 +258,7 @@ class PrintPilotWsdScannerModule(private val context: ReactApplicationContext) :
     )
     val state = findText(doc, "ScannerState") ?: "unknown"
     val reasons = findTexts(doc, "ScannerStateReason").joinToString(",").ifBlank { "none" }
-    val active = findElements(doc, "JobSummary").size
-    "state=$state, reasons=$reasons, activeJobs=$active"
+    "state=$state, reasons=$reasons"
   } catch (error: Throwable) {
     "unavailable (${error.message?.take(80)})"
   }
@@ -279,8 +281,8 @@ class PrintPilotWsdScannerModule(private val context: ReactApplicationContext) :
           throw WsdTerminalScanFailure(
             "The scanner refused the job (ServerErrorNotAcceptingJobs) even after several retries. " +
               "Scanner status: ${scannerStatusSummary(endpoint)}. " +
-              "Check the printer screen for an active job, paper/feed issue, or error and resolve it from the device panel. " +
-              "Avoid power-cycling while a job is active; retry the scan once the scanner is idle.",
+              "This unit only accepts a client scan job while the panel is waiting on [Send] > [WSD Scan] > [From Computer]. " +
+              "Avoid power-cycling while a job is active; retry the scan once that screen is open.",
           )
         }
         Thread.sleep(4000)

@@ -7,12 +7,20 @@ import {
   parseIppResponse,
   type IppJobOptions,
 } from "./ipp";
-import { esclBaseUrl, esclBaseUrls, type EsclSettings } from "./escl";
+import { esclBaseUrl, type EsclSettings } from "./escl";
+import { findEsclBase, runEsclScan, type EsclScanPage } from "./escl-scanner";
 import { logEvent } from "./diagnostic-log";
 import { base64ToBytes } from "./pdf-encoding";
-import { hasWsdScanService, runWsdScan, type WsdScanStatusEvent, type WsdScanTaskUpdate, type WsdScannerBridge, type WsdScannerDevice } from "./wsd-scanner";
+import { hasWsdScanService, runWsdScan, wsdFailureMessage, type WsdScanStatusEvent, type WsdScanTaskUpdate, type WsdScannerBridge, type WsdScannerDevice } from "./wsd-scanner";
 
 export const IPP_PATHS = ["/ipp/print", "/ipp", "/ipp/printer"];
+
+/**
+ * How many addresses the /24 sweep probes at once. Printer web servers are tiny:
+ * 64 parallel probes make them drop requests and report false timeouts, so the
+ * sweep is deliberately slow and steady instead of fast and wrong.
+ */
+export const LAN_SWEEP_CONCURRENCY = 12;
 
 export async function fetchWithTimeout(url: string, init: RequestInit = {}, ms = 4000): Promise<Response> {
   const controller = new AbortController();
@@ -80,20 +88,12 @@ export async function probeIpp(ip: string, ms = 1200, paths: string[] = IPP_PATH
   return null;
 }
 
-export async function probeEscl(ip: string, ms = 1200): Promise<boolean> {
-  for (const base of esclBaseUrls(ip)) {
-    try {
-      const response = await fetchWithTimeout(
-        `${base}/ScannerCapabilities`,
-        { headers: { Accept: "application/xml, text/xml, */*", "User-Agent": "PrintPilot-LAN/1.0" } },
-        ms,
-      );
-      if (response.ok) return true;
-    } catch {
-      // Try the other local endpoint.
-    }
-  }
-  return false;
+/**
+ * One quick eSCL question on the port eSCL is registered on. The 80/443 fallbacks
+ * are only probed when a device is actually used, so a /24 sweep stays fast.
+ */
+async function probeEsclPort(ip: string, ms: number): Promise<string | null> {
+  return findEsclBase(ip, ms, fetch, [esclBaseUrl(ip)]);
 }
 
 /** Sends a document straight to the printer. Resolves true when the printer accepted the job. */
@@ -233,13 +233,12 @@ export async function discoverDevices(
   const hosts = Array.from({ length: 254 }, (_, i) => `${prefix}.${i + 1}`).filter((host) => host !== localIp);
   const found: FoundDevice[] = [];
   let done = 0;
-  const batchSize = 64;
-  for (let start = 0; start < hosts.length; start += batchSize) {
-    const batch = hosts.slice(start, start + batchSize);
+  for (let start = 0; start < hosts.length; start += LAN_SWEEP_CONCURRENCY) {
+    const batch = hosts.slice(start, start + LAN_SWEEP_CONCURRENCY);
     await Promise.all(
       batch.map(async (ip) => {
-        const [escl, ipp] = await Promise.all([probeEscl(ip, 2500), probeIpp(ip, 2500, [IPP_PATHS[0]])]);
-        if (escl || ipp) found.push({ ip, ipp, escl });
+        const [esclBase, ipp] = await Promise.all([probeEsclPort(ip, 900), probeIpp(ip, 900, [IPP_PATHS[0]])]);
+        if (esclBase || ipp) found.push({ ip, ipp, escl: Boolean(esclBase) });
         done += 1;
       }),
     );
@@ -269,10 +268,12 @@ export type NetworkPrinterDevice = {
   name?: string;
   model?: string;
   serviceUrl?: string;
+  /** Local eSCL base URL (…/eSCL) when the device answers ScannerCapabilities. */
+  esclUrl?: string;
   ippPath?: string;
   supportedOperations: number[] | null;
   supportedFormats: string[] | null;
-  /** True only when the WSD ScanDeviceType service is discovered; null means not verified. */
+  /** True when eSCL answers or the WSD ScanDeviceType service is discovered; null means not verified. */
   supportsScan: true | null;
   /** True only when both Print-Job support and a compatible document format were advertised. */
   supportsPrint: boolean | null;
@@ -312,7 +313,7 @@ export function devicesForTask(
 ): NetworkPrinterDevice[] {
   return devices.filter((device) => task === "print"
     ? device.supportsPrint === true
-    : device.supportsScan === true && Boolean(device.serviceUrl));
+    : device.supportsScan === true && Boolean(device.serviceUrl ?? device.esclUrl));
 }
 
 const APP_PRINT_FORMATS = ["application/pdf", "image/jpeg"];
@@ -354,26 +355,136 @@ export async function readIppPrinterDevice(ip: string, ms = 900): Promise<IppPri
   return null;
 }
 
-/** Finds IPP printers in the phone's private IPv4 /24 only; no eSCL or Internet requests are made. */
-export async function discoverIppPrinters(
+export type LanDevice = {
+  address: string;
+  ipp: IppPrinterDevice | null;
+  /** Local eSCL base URL when the device answers ScannerCapabilities. */
+  esclUrl: string | null;
+};
+
+/** Reads one address: IPP attributes and eSCL capabilities, both on the local network only. */
+export async function readLanDevice(ip: string, ms = 900): Promise<LanDevice | null> {
+  if (!isPrivateIpv4Literal(ip)) return null;
+  const [ipp, esclUrl] = await Promise.all([readIppPrinterDevice(ip, ms), probeEsclPort(ip, ms)]);
+  return ipp || esclUrl ? { address: ip, ipp, esclUrl } : null;
+}
+
+/** Finds IPP printers and eSCL scanners in the phone's private IPv4 /24 only. */
+export async function discoverLanDevices(
   localIp: string,
   onProgress?: (done: number, total: number) => void,
-): Promise<IppPrinterDevice[]> {
+): Promise<LanDevice[]> {
   if (!isPrivateIpv4Literal(localIp)) return [];
   const parts = localIp.split(".");
   const prefix = parts.slice(0, 3).join(".");
   const hosts = Array.from({ length: 254 }, (_, index) => `${prefix}.${index + 1}`).filter((host) => host !== localIp);
-  const found: IppPrinterDevice[] = [];
+  const found: LanDevice[] = [];
   let done = 0;
-  const batchSize = 64;
-  for (let start = 0; start < hosts.length; start += batchSize) {
-    const batch = hosts.slice(start, start + batchSize);
-    const results = await Promise.all(batch.map((ip) => readIppPrinterDevice(ip, 700)));
-    found.push(...results.filter((device): device is IppPrinterDevice => Boolean(device)));
+  for (let start = 0; start < hosts.length; start += LAN_SWEEP_CONCURRENCY) {
+    const batch = hosts.slice(start, start + LAN_SWEEP_CONCURRENCY);
+    const results = await Promise.all(batch.map((ip) => readLanDevice(ip, 900)));
+    found.push(...results.filter((device): device is LanDevice => Boolean(device)));
     done += batch.length;
     onProgress?.(done, hosts.length);
   }
   return found.sort((left, right) => left.address.localeCompare(right.address, undefined, { numeric: true }));
+}
+
+/** One device row from what a single address answered. */
+export function deviceRowFromLan(lan: LanDevice): NetworkPrinterDevice {
+  return {
+    address: lan.address,
+    ...(lan.ipp?.name ? { name: lan.ipp.name } : {}),
+    ...(lan.ipp?.model ? { model: lan.ipp.model } : {}),
+    ...(lan.esclUrl ? { esclUrl: lan.esclUrl } : {}),
+    ...(lan.ipp
+      ? {
+          ippPath: lan.ipp.ippPath,
+          supportedOperations: lan.ipp.supportedOperations,
+          supportedFormats: lan.ipp.supportedFormats,
+          supportsPrint: lan.ipp.supportsPrint,
+        }
+      : { supportedOperations: null, supportedFormats: null, supportsPrint: null }),
+    supportsScan: lan.esclUrl ? true : null,
+  };
+}
+
+/**
+ * The address a row can actually be reached at: an IPv4 literal or a hostname.
+ * IPv6 literals are rejected, because a link-local address (fe80::…) cannot be
+ * reached once the interface zone id is stripped, and offering it would show a
+ * device that can never connect.
+ */
+export function normalizeDeviceAddress(raw: string | undefined | null): string | null {
+  const trimmed = (raw ?? "").trim().replace(/^\[|\]$/g, "");
+  if (!trimmed) return null;
+  const withoutZone = trimmed.split("%")[0].trim();
+  if (!withoutZone || withoutZone.includes(":")) return null;
+  return withoutZone;
+}
+
+function mergeRow(existing: NetworkPrinterDevice | undefined, row: NetworkPrinterDevice): NetworkPrinterDevice {
+  if (!existing) return { ...row };
+  const scan = existing.supportsScan === true || row.supportsScan === true
+    ? true
+    : existing.supportsScan ?? row.supportsScan;
+  const print = existing.supportsPrint === true || row.supportsPrint === true
+    ? true
+    : existing.supportsPrint ?? row.supportsPrint;
+  const merged: NetworkPrinterDevice = {
+    address: existing.address,
+    supportedOperations: row.supportedOperations ?? existing.supportedOperations,
+    supportedFormats: row.supportedFormats ?? existing.supportedFormats,
+    supportsScan: scan,
+    supportsPrint: print,
+  };
+  const name = existing.name ?? row.name;
+  const model = row.model ?? existing.model;
+  const serviceUrl = existing.serviceUrl ?? row.serviceUrl;
+  const esclUrl = row.esclUrl ?? existing.esclUrl;
+  const ippPath = row.ippPath ?? existing.ippPath;
+  if (name) merged.name = name;
+  if (model) merged.model = model;
+  if (serviceUrl) merged.serviceUrl = serviceUrl;
+  if (esclUrl) merged.esclUrl = esclUrl;
+  if (ippPath) merged.ippPath = ippPath;
+  return merged;
+}
+
+/**
+ * Collapses the rows a discovery pass produced into one row per physical device:
+ * IPv4 only, WSD and IPP/eSCL reports of the same device merged, IPv4 preferred.
+ */
+export function mergeDeviceRows(rows: NetworkPrinterDevice[]): NetworkPrinterDevice[] {
+  const usable = rows
+    // An IPv6 literal (link-local included) cannot be reached from the app, and
+    // keeping it would offer the same device twice under two addresses.
+    .filter((row) => !(row.address ?? "").includes(":"))
+    .map((row) => ({ row, address: normalizeDeviceAddress(row.address) }))
+    .filter((entry): entry is { row: NetworkPrinterDevice; address: string | null } => Boolean(entry.address || entry.row.name?.trim()));
+  const groups = new Map<string, NetworkPrinterDevice[]>();
+  for (const { row, address } of usable) {
+    const key = address ? `ip:${address}` : `name:${(row.name ?? "").trim().toLowerCase()}`;
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  }
+  // A device that only advertised a name or a hostname is the same physical device
+  // as the IPv4 row that carries that name.
+  const nameToKey = new Map<string, string>();
+  for (const [key, group] of groups) {
+    if (!key.startsWith("ip:")) continue;
+    for (const row of group) {
+      const name = row.name?.trim().toLowerCase();
+      if (name) nameToKey.set(name, key);
+    }
+  }
+  const merged = new Map<string, NetworkPrinterDevice>();
+  for (const [key, group] of groups) {
+    const target = key.startsWith("name:") ? nameToKey.get(key.slice(5)) ?? key : key;
+    for (const row of group) merged.set(target, mergeRow(merged.get(target), row));
+  }
+  return Array.from(merged.values())
+    .map((row) => ({ ...row, address: normalizeDeviceAddress(row.address) ?? row.address }))
+    .sort((left, right) => left.address.localeCompare(right.address, undefined, { numeric: true }));
 }
 
 /** Combines WSD scan services and IPP printers found on the current private LAN. */
@@ -394,16 +505,16 @@ export async function discoverNetworkDevices(localIp: string): Promise<NetworkDi
   } else {
     wsdError = "The Android WSD scanner module is missing from this installed app version.";
   }
-  const ippDevices = await discoverIppPrinters(localIp);
-  const devices = new Map<string, NetworkPrinterDevice>();
+  const lanDevices = await discoverLanDevices(localIp);
+  const rows: NetworkPrinterDevice[] = [];
   for (const device of wsdDevices) {
     if (!hasWsdScanService(device.serviceTypes)) continue;
-    const address = device.address.trim();
+    const address = normalizeDeviceAddress(device.address);
     if (!address) continue;
-    devices.set(address.toLowerCase(), {
+    rows.push({
       address,
-      name: device.name?.trim() || undefined,
-      model: device.model?.trim() || undefined,
+      ...(device.name?.trim() ? { name: device.name.trim() } : {}),
+      ...(device.model?.trim() ? { model: device.model.trim() } : {}),
       serviceUrl: device.serviceUrl,
       supportedOperations: null,
       supportedFormats: null,
@@ -411,29 +522,18 @@ export async function discoverNetworkDevices(localIp: string): Promise<NetworkDi
       supportsPrint: null,
     });
   }
-  for (const ipp of ippDevices) {
-    const key = ipp.address.toLowerCase();
-    const existing = devices.get(key);
-    const candidateName = existing?.name && !existing.name.startsWith("WSD scanner (") ? existing.name : ipp.name;
-    devices.set(key, {
-      address: ipp.address,
-      name: candidateName || existing?.name,
-      model: ipp.model || existing?.model,
-      serviceUrl: existing?.serviceUrl,
-      ippPath: ipp.ippPath,
-      supportedOperations: ipp.supportedOperations,
-      supportedFormats: ipp.supportedFormats,
-      supportsScan: existing?.supportsScan ?? null,
-      supportsPrint: ipp.supportsPrint,
-    });
-  }
+  for (const lan of lanDevices) rows.push(deviceRowFromLan(lan));
   return {
-    devices: Array.from(devices.values()).sort((left, right) => left.address.localeCompare(right.address, undefined, { numeric: true })),
+    devices: mergeDeviceRows(rows),
     ...(wsdError ? { wsdError } : {}),
   };
 }
 
-/** Runs a local WSD/WS-Scan job on the exact discovered scanner selected by the user; no eSCL fallback. */
+/**
+ * Runs a local WSD/WS-Scan job on the exact discovered scanner selected by the user.
+ * This is the fallback transport: scanNetworkDevice() tries eSCL first and only
+ * calls this when the device does not answer eSCL capabilities.
+ */
 export async function runWsdNetworkScan(
   scanner: WsdScannerDevice,
   settings: EsclSettings,
@@ -497,11 +597,208 @@ export async function runWsdNetworkScan(
     } else if (latestState !== "failed" && latestState !== "awaiting-confirmation") {
       publishStatus({ state: "awaiting-confirmation" });
     }
-    const message = `WSD scan failed for ${scanner.address}: ${cause}\nNext: confirm the phone and printer are on the same local Wi-Fi without client isolation, WSD Scan is enabled, paper is loaded, and the scanner is idle; check the printer panel for an error, then retry. No eSCL fallback was attempted.`;
+    const message = wsdFailureMessage(scanner.address, cause);
     logEvent("scan", message);
     throw new Error(message);
   } finally {
     subscription.remove();
+  }
+}
+
+/** The device a scan will run on: eSCL when it answers, WSD as the fallback. */
+export type ScanDeviceTarget = {
+  address: string;
+  name?: string;
+  model?: string;
+  /** WSD Scan service endpoint (fallback transport). */
+  serviceUrl?: string;
+  /** eSCL base URL when discovery already found it. */
+  esclUrl?: string;
+};
+
+export function scanTargetFromDevice(device: NetworkPrinterDevice): ScanDeviceTarget | null {
+  if (device.supportsScan !== true) return null;
+  const address = normalizeDeviceAddress(device.address);
+  if (!address) return null;
+  const target: ScanDeviceTarget = { address };
+  if (device.name) target.name = device.name;
+  if (device.model) target.model = device.model;
+  if (device.serviceUrl) target.serviceUrl = device.serviceUrl;
+  if (device.esclUrl) target.esclUrl = device.esclUrl;
+  return target.serviceUrl || target.esclUrl ? target : null;
+}
+
+/** Stable identity of a scan target, used to keep an explicit selection across searches. */
+export function scanTargetKey(target: ScanDeviceTarget | null | undefined): string | null {
+  if (!target) return null;
+  return target.esclUrl ?? target.serviceUrl ?? target.address;
+}
+
+/** A scan failure that names the transport, so the app can give the next step that actually applies. */
+export class ScanFailure extends Error {
+  readonly protocol: "eSCL" | "WSD";
+
+  constructor(protocol: "eSCL" | "WSD", message: string) {
+    super(message);
+    this.name = "ScanFailure";
+    this.protocol = protocol;
+  }
+}
+
+export type NetworkScanResult = {
+  pages: EsclScanPage[];
+  /** Which transport produced the pages; shown and logged so a failure is never ambiguous. */
+  protocol: "eSCL" | "WSD";
+};
+
+/**
+ * Scans from the chosen device: eSCL first, WSD only when the device does not
+ * answer eSCL capabilities. A device that answers eSCL is not retried over WSD,
+ * because the eSCL answer is the one that describes what actually went wrong.
+ */
+export async function scanNetworkDevice(
+  target: ScanDeviceTarget,
+  settings: EsclSettings,
+  onStatus?: (update: WsdScanTaskUpdate) => void,
+): Promise<NetworkScanResult> {
+  const baseUrl = target.esclUrl ?? await findEsclBase(target.address);
+  if (baseUrl) {
+    logEvent("scan", `eSCL start for ${target.name ?? target.address} (${target.address})`);
+    let result: Awaited<ReturnType<typeof runEsclScan>>;
+    try {
+      result = await runEsclScan({
+        ip: target.address,
+        baseUrl,
+        settings,
+        ...(onStatus ? { onStatus } : {}),
+      });
+    } catch (error) {
+      throw new ScanFailure("eSCL", error instanceof Error ? error.message : "The eSCL scan failed.");
+    }
+    return { pages: result.pages, protocol: "eSCL" };
+  }
+  if (!target.serviceUrl) {
+    throw new Error(
+      `No scan service answered at ${target.address}: eSCL did not answer on 9095 and no WSD Scan service is known. ` +
+        "Next: search again, and confirm eSCL is on in Command Center RX (Scanner > eSCL).",
+    );
+  }
+  logEvent("scan", `eSCL not available at ${target.address}; using the WSD fallback`);
+  const scanner: WsdScannerDevice = {
+    serviceUrl: target.serviceUrl,
+    address: target.address,
+    ...(target.name ? { name: target.name } : {}),
+    ...(target.model ? { model: target.model } : {}),
+  };
+  let documents: Uint8Array[];
+  try {
+    documents = await runWsdNetworkScan(scanner, settings, onStatus);
+  } catch (error) {
+    throw new ScanFailure("WSD", error instanceof Error ? error.message : "The WSD scan failed.");
+  }
+  const mimeType = settings.format === "png" ? "image/png" : "image/jpeg";
+  const extension = settings.format === "png" ? "png" : "jpg";
+  return {
+    pages: documents.map((bytes, index) => ({
+      name: `page-${String(index + 1).padStart(2, "0")}.${extension}`,
+      mimeType,
+      bytes,
+    })),
+    protocol: "WSD",
+  };
+}
+
+export const LAST_DEVICE_STORAGE_KEY = "printpilot.lastDevice.v1";
+
+/** The last device that answered, kept so a launch can go straight back to it. */
+export type RememberedDevice = {
+  address: string;
+  name?: string;
+  model?: string;
+  serviceUrl?: string;
+  esclUrl?: string;
+  savedAt: string;
+};
+
+/** Reads the stored device defensively: a corrupt or older record is simply ignored. */
+export function parseRememberedDevice(raw: string | null | undefined): RememberedDevice | null {
+  if (!raw) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== "object") return null;
+  const value = parsed as Record<string, unknown>;
+  const address = normalizeDeviceAddress(typeof value.address === "string" ? value.address : null);
+  if (!address) return null;
+  const device: RememberedDevice = {
+    address,
+    savedAt: typeof value.savedAt === "string" ? value.savedAt : "",
+  };
+  for (const key of ["name", "model", "serviceUrl", "esclUrl"] as const) {
+    const field = value[key];
+    if (typeof field === "string" && field.trim()) device[key] = field.trim();
+  }
+  return device;
+}
+
+/** A remembered device as a device row, so it can stay in the list before a sweep answers. */
+export function deviceFromRemembered(device: RememberedDevice): NetworkPrinterDevice {
+  const row: NetworkPrinterDevice = {
+    address: device.address,
+    supportedOperations: null,
+    supportedFormats: null,
+    supportsScan: device.esclUrl || device.serviceUrl ? true : null,
+    supportsPrint: null,
+  };
+  if (device.name) row.name = device.name;
+  if (device.model) row.model = device.model;
+  if (device.serviceUrl) row.serviceUrl = device.serviceUrl;
+  if (device.esclUrl) row.esclUrl = device.esclUrl;
+  return row;
+}
+
+type DeviceStorage = {
+  getItem(key: string): Promise<string | null>;
+  setItem(key: string, value: string): Promise<void>;
+};
+
+async function deviceStorage(): Promise<DeviceStorage | null> {
+  try {
+    const module = await import("@react-native-async-storage/async-storage");
+    return module.default as unknown as DeviceStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** Remembers the device that just worked. Never throws: storage is a convenience, not a dependency. */
+export async function rememberDevice(target: ScanDeviceTarget): Promise<void> {
+  const address = normalizeDeviceAddress(target.address);
+  if (!address) return;
+  const storage = await deviceStorage();
+  if (!storage) return;
+  const device: RememberedDevice = { address, savedAt: new Date().toISOString() };
+  if (target.name) device.name = target.name;
+  if (target.model) device.model = target.model;
+  if (target.serviceUrl) device.serviceUrl = target.serviceUrl;
+  if (target.esclUrl) device.esclUrl = target.esclUrl;
+  try {
+    await storage.setItem(LAST_DEVICE_STORAGE_KEY, JSON.stringify(device));
+  } catch {
+    // Storage being unavailable must never fail a scan.
+  }
+}
+
+export async function recallDevice(): Promise<RememberedDevice | null> {
+  const storage = await deviceStorage();
+  if (!storage) return null;
+  try {
+    return parseRememberedDevice(await storage.getItem(LAST_DEVICE_STORAGE_KEY));
+  } catch {
+    return null;
   }
 }
 
