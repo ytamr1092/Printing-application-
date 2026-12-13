@@ -409,15 +409,12 @@ describe("tool workflow UI", () => {
     expect(pdfSource).toContain("صفحة ${pageIndex + 1} من ${pageCount}");
   });
 
-  it("keeps picker cancellation non-destructive and carries image rotation into generated PDFs", () => {
+  it("keeps picker cancellation non-destructive (rotation in generated PDFs is covered by pdf-documents.test.ts)", () => {
     const appSource = readHomeSource();
     const selectionStart = appSource.indexOf("const selectFilesFor = async");
     const selectionEnd = appSource.indexOf("const executeMergePdfs", selectionStart);
     const selectionSource = appSource.slice(selectionStart, selectionEnd);
     expect(selectionSource.match(/if \(result\.canceled \|\| !result\.assets\?\.length\) \{\s*setOperationProgress\(null\);\s*return;\s*\}/g)).toHaveLength(2);
-    expect(appSource).toContain('class="rotate-${normalizeRotation(asset.rotation)}"');
-    expect(appSource).toContain("section.rotate-90 img{transform:rotate(90deg)}");
-    expect(appSource).toContain('cards(front, "none", normalizeRotation(idFrontRotation))');
     expect(appSource).toContain("data:${mimeType};base64,${base64}");
   });
 
