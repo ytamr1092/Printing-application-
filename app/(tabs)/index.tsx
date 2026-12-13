@@ -38,6 +38,7 @@ import { buildDiagnosticReport, clearEvents, getEvents, hydrateEvents, logEvent 
 import { decodeJpegDc } from "@/shared/jpeg-dc";
 import { estimateSkew, isBlankPage } from "@/shared/scan-analysis";
 import { pagesForOutput, type ScanPage } from "@/shared/scan-pages";
+import { buildCutFiles } from "@/shared/pdf-cut-output";
 import { applyPageNumbers } from "@/shared/page-numbering";
 import { buildBackupJson, parseBackup } from "@/shared/backup";
 import { idCardHtml, imagesToPdfHtml, mergePdfsToBase64 } from "@/shared/pdf-documents";
@@ -46,7 +47,7 @@ import { ScanFailure, diagnoseDevice, deviceFromRemembered, deviceRowFromLan, di
 import { scanFailureStatus, type WsdScanTaskUpdate } from "@/shared/wsd-scanner";
 import { fileBaseName, fileExtension, numberedFileName, sanitizeFileName } from "@/shared/file-name";
 import { previewKinds, type PreviewKind } from "@/shared/preview";
-import { displayRectToPdfBox, displayedAspect, isValidCropRect, pagesToRanges, parsePageRanges, rangePageIndexes, type CropRect } from "@/shared/pdf-cut";
+import { displayedAspect, isValidCropRect, pagesToRanges, parsePageRanges, type CropRect } from "@/shared/pdf-cut";
 import { generatePdfPageThumbnail } from "@/shared/pdf-thumbnail";
 import { PageGridEditor, type GridItem } from "@/components/page-grid-editor";
 import { ScanReviewScreen } from "@/components/home/scan-review-screen";
@@ -2184,45 +2185,18 @@ export default function HomeScreen() {
         encoding: FileSystem.EncodingType.Base64,
       });
       updateProgress(t.progressProcessing, 2);
-      const { PDFDocument } = await loadPdfLib();
-      const source = await PDFDocument.load(base64ToBytes(sourceBase64));
-      const folder = FileSystem.documentDirectory ?? FileSystem.cacheDirectory;
-      const stamp = Date.now();
-      const outputs: string[] = [];
-      const writePdf = async (document: any, fileName: string) => {
-        const outputUri = `${folder}${fileName}`;
-        await FileSystem.writeAsStringAsync(outputUri, bytesToBase64(await document.save()), {
-          encoding: FileSystem.EncodingType.Base64,
-        });
-        outputs.push(outputUri);
-      };
-      if (cutMode === "split" && ranges) {
-        for (const [index, range] of ranges.entries()) {
-          const output = await PDFDocument.create();
-          const copied = await output.copyPages(source, rangePageIndexes(range));
-          copied.forEach((page: any) => output.addPage(page));
-          updateProgress(t.progressSaving, 3);
-          await writePdf(output, `PrintPilot-Part${index + 1}-p${range.from}-${range.to}-${stamp}.pdf`);
-        }
-      } else {
-        const applyCrop = (page: any) => {
-          const box = displayRectToPdfBox(cropRect, page.getCropBox(), page.getRotation().angle);
-          page.setCropBox(box.x, box.y, box.width, box.height);
-          page.setMediaBox(box.x, box.y, box.width, box.height);
-        };
-        if (cropScope === "page") {
-          const output = await PDFDocument.create();
-          const [page] = await output.copyPages(source, [cropPageIndex]);
-          applyCrop(page);
-          output.addPage(page);
-          updateProgress(t.progressSaving, 3);
-          await writePdf(output, `PrintPilot-Crop-p${cropPageIndex + 1}-${stamp}.pdf`);
-        } else {
-          source.getPages().forEach(applyCrop);
-          updateProgress(t.progressSaving, 3);
-          await writePdf(source, `PrintPilot-Crop-${stamp}.pdf`);
-        }
-      }
+      const outputs = await buildCutFiles({
+        pdfLib: await loadPdfLib(),
+        sourceBase64,
+        request:
+          cutMode === "split" && ranges
+            ? { mode: "split", ranges }
+            : { mode: "crop", rect: cropRect, scope: cropScope, pageIndex: cropPageIndex },
+        folder: FileSystem.documentDirectory ?? FileSystem.cacheDirectory ?? "",
+        stamp: Date.now(),
+        writeBase64: (uri, base64) => FileSystem.writeAsStringAsync(uri, base64, { encoding: FileSystem.EncodingType.Base64 }),
+        onSaving: () => updateProgress(t.progressSaving, 3),
+      });
       const outputName = outputs[0].split("/").pop() ?? cutFile.name;
       setTasks((current) => [`${t.cutSuccess}: ${outputName}`, ...current].slice(0, 4));
       setSelectedFiles([outputName]);
