@@ -33,6 +33,8 @@ import {
 } from "@/shared/pdf-impose";
 import { canApplyPageOrder, createPageEdits, deleteSelectedPages, keepSelectedPages, movePage, rotatePage, rotateSelectedPages, synchronizePageOrder, togglePageOrientation, type PdfPageEdit } from "@/shared/pdf-pages";
 import { ESCL_MIME, esclPageExtension } from "@/shared/escl";
+import { classifyScanAttempt, createScanTrace, formatScanReport, scanReportFileName, type ScanAttemptInput, type ScanEnvironment, type ScanSaveResult, type ScanTrace } from "@/shared/scan-diagnostics";
+import { ScanReportCard, type ScanReportState } from "@/components/scan-report-card";
 import { buildDiagnosticReport, clearEvents, getEvents, hydrateEvents, logEvent } from "@/shared/diagnostic-log";
 import { decodeJpegDc } from "@/shared/jpeg-dc";
 import { withJpegRotation } from "@/shared/jpeg-orientation";
@@ -92,6 +94,7 @@ export default function HomeScreen() {
   const [selectedScanTarget, setSelectedScanTarget] = useState<ScanDeviceTarget | null>(null);
   // Which transport produced the pages shown in review (eSCL or the WSD fallback).
   const [scanProtocol, setScanProtocol] = useState<"eSCL" | "WSD" | null>(null);
+  const [scanReport, setScanReport] = useState<ScanReportState | null>(null);
   const [selectedPrintDevice, setSelectedPrintDevice] = useState<NetworkPrinterDevice | null>(null);
   const [diagnosisReportUri, setDiagnosisReportUri] = useState<string | null>(null);
   const [diagnosisReportText, setDiagnosisReportText] = useState("");
@@ -1101,6 +1104,107 @@ export default function HomeScreen() {
     }
   };
 
+  // Facts about the phone and the chosen device that the scan report needs.
+  const scanEnvironmentFor = async (target: ScanDeviceTarget): Promise<ScanEnvironment> => {
+    let networkType: string | undefined;
+    let networkConnected: boolean | null = null;
+    let localIp: string | undefined;
+    try {
+      const Network = await loadNetwork();
+      const [state, ip] = await Promise.all([Network.getNetworkStateAsync(), Network.getIpAddressAsync()]);
+      networkType = String(state.type);
+      networkConnected = state.isConnected ?? null;
+      localIp = ip;
+    } catch {
+      // Network details are optional; the report is still useful without them.
+    }
+    return {
+      appVersion: Constants.expoConfig?.version ?? "unknown",
+      platform: Platform.OS,
+      platformVersion: String(Platform.Version),
+      ...(Constants.executionEnvironment ? { runtime: String(Constants.executionEnvironment) } : {}),
+      deviceAddress: target.address,
+      ...(target.name ? { deviceName: target.name } : {}),
+      ...(target.model ? { deviceModel: target.model } : {}),
+      ...(networkType ? { networkType } : {}),
+      networkConnected,
+      ...(localIp ? { localIp } : {}),
+    };
+  };
+
+  const scanDiscoveryInfo = (target: ScanDeviceTarget) => ({
+    method: "LAN sweep (IPP + eSCL) and WSD discovery",
+    searched: wsdHasSearched,
+    found: networkDevices.length,
+    devices: networkDevices.map((device) => `${device.address}${device.esclUrl ? " eSCL" : ""}${device.serviceUrl ? " WSD" : ""}`),
+    selected: scanTargetKey(target) ?? target.address,
+  });
+
+  // One record per attempt, built from the trace the scanner client filled in.
+  const scanReportInputFor = (
+    startedAt: number,
+    environment: ScanEnvironment,
+    discovery: ReturnType<typeof scanDiscoveryInfo>,
+    trace: ScanTrace,
+    extra: { error?: { name: string; message: string }; save?: ScanSaveResult } = {},
+  ): ScanAttemptInput => ({
+    startedAt,
+    durationMs: Date.now() - startedAt,
+    environment,
+    discovery,
+    transport: trace.transport,
+    ...(trace.transportReason ? { transportReason: trace.transportReason } : {}),
+    esclBaseUrl: trace.esclBaseUrl,
+    probes: trace.probes,
+    capabilitiesXml: trace.capabilitiesXml,
+    capabilities: trace.capabilities,
+    settingsXml: trace.settingsXml,
+    ticket: trace.ticket,
+    adjustments: trace.adjustments,
+    http: trace.http,
+    httpDropped: trace.httpDropped,
+    pages: trace.pages,
+    jobUrl: trace.jobUrl,
+    jobDelete: trace.jobDelete,
+    ...(extra.error ? { error: extra.error } : {}),
+    ...(extra.save ? { save: extra.save } : {}),
+    sessionLog: getEvents(),
+  });
+
+  const publishScanReport = (input: ScanAttemptInput) => {
+    const verdict = classifyScanAttempt(input);
+    setScanReport({ input, verdict, text: formatScanReport(input, verdict) });
+  };
+
+  // Rebuilds the report after a save result or one of the person's answers changed.
+  const updateScanReport = (patch: (input: ScanAttemptInput) => ScanAttemptInput) => {
+    setScanReport((current) => {
+      if (!current) return current;
+      const input = patch(current.input);
+      const verdict = classifyScanAttempt(input);
+      return { input, verdict, text: formatScanReport(input, verdict) };
+    });
+  };
+
+  const copyScanReport = async () => {
+    if (!scanReport) return;
+    await Clipboard.setStringAsync(scanReport.text);
+    if (Platform.OS === "android") ToastAndroid.show(t.scanReportCopied, ToastAndroid.SHORT);
+  };
+
+  const shareScanReport = async () => {
+    if (!scanReport) return;
+    try {
+      const directory = FileSystem.documentDirectory ?? FileSystem.cacheDirectory;
+      const uri = `${directory}${scanReportFileName(scanReport.verdict, new Date(scanReport.input.startedAt))}`;
+      await FileSystem.writeAsStringAsync(uri, scanReport.text, { encoding: FileSystem.EncodingType.UTF8 });
+      if (!(await Sharing.isAvailableAsync())) return;
+      await Sharing.shareAsync(uri, { mimeType: "text/plain", dialogTitle: t.scanReportShareTitle });
+    } catch {
+      showError(t.scanReportShareFailed, t.scanReportTitle);
+    }
+  };
+
   // Scans, then opens a review window (preview, rotate, delete) before saving.
   const startScan = async () => {
     const scanDevice = selectedScanTarget;
@@ -1116,6 +1220,11 @@ export default function HomeScreen() {
     };
     setProcessing(true);
     updateScanTask({ state: "connecting" });
+    setScanReport(null);
+    const startedAt = Date.now();
+    const trace = createScanTrace(startedAt);
+    const environment = await scanEnvironmentFor(scanDevice);
+    const discovery = scanDiscoveryInfo(scanDevice);
     try {
       // eSCL first, WSD only when the device does not answer eSCL. JPEG is what every
       // scanner can produce, so the PDF and PNG choices are assembled here, not there.
@@ -1125,7 +1234,7 @@ export default function HomeScreen() {
         source: scannerSource,
         duplex: scannerDuplex,
         format: scannerFormat === "png" ? "png" : "jpg",
-      }, reportScanStatus);
+      }, reportScanStatus, { trace });
       updateScanTask({ state: "completed" });
       const directory = FileSystem.cacheDirectory;
       const stamp = Date.now();
@@ -1157,6 +1266,7 @@ export default function HomeScreen() {
       setScanProtocol(result.protocol);
       updateScanTask({ state: "completed" });
       logEvent("scan", `completed over ${result.protocol}: ${pages.length} page(s) from ${scanDevice.address}`);
+      publishScanReport(scanReportInputFor(startedAt, environment, discovery, trace));
       void rememberDevice(scanDevice);
     } catch (error) {
       const failureState = scanFailureStatus(latestScanState);
@@ -1167,7 +1277,11 @@ export default function HomeScreen() {
       const reason = error instanceof Error ? error.message : "";
       const panelHint = error instanceof ScanFailure && error.protocol === "WSD" ? `\n\n${t.scanWsdPanelHint}` : "";
       logEvent("scan", `failed: ${reason || "unknown"}`);
-      showError(t.scanFailed, `${reason || t.scanFailedHint}${panelHint}`);
+      publishScanReport(scanReportInputFor(startedAt, environment, discovery, trace, {
+        error: { name: error instanceof Error ? error.name : "Error", message: reason || "unknown" },
+      }));
+      const reportHint = isArabic ? "\n\nالتقرير جاهز تحت زر المسح." : "\n\nThe report is ready below the scan button.";
+      showError(t.scanFailed, `${reason || t.scanFailedHint}${panelHint}${reportHint}`);
     } finally {
       setProcessing(false);
     }
@@ -1238,9 +1352,19 @@ export default function HomeScreen() {
       setScanReviewOpen(false);
       setScanPages([]);
       setScanSelected([]);
+      updateScanReport((input) => ({ ...input, save: { attempted: true, ok: true, format: scannerFormat, files: uris.length } }));
       completeProgress();
-    } catch {
+    } catch (error) {
       setOperationProgress(null);
+      updateScanReport((input) => ({
+        ...input,
+        save: {
+          attempted: true,
+          ok: false,
+          format: scannerFormat,
+          error: error instanceof Error ? error.message : "saving the file failed",
+        },
+      }));
       showError(t.scanFailed, t.scanFailedHint);
     } finally {
       setProcessing(false);
@@ -6115,6 +6239,17 @@ export default function HomeScreen() {
                   <Icon name="document-scanner" color="#fff" size={18} />
                   <Text style={styles.printButtonText}>{t.startScan}</Text>
                 </Pressable>
+                {scanReport ? (
+                  <ScanReportCard
+                    report={scanReport}
+                    observations={scanReport.input.observations ?? {}}
+                    onObservationsChange={(next) => updateScanReport((input) => ({ ...input, observations: next }))}
+                    onCopy={() => { void copyScanReport(); }}
+                    onShare={() => { void shareScanReport(); }}
+                    colors={colors}
+                    isArabic={isArabic}
+                  />
+                ) : null}
                 {scanResult ? (
                   <View style={[styles.advancedCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                     <Text style={[styles.workspacePreviewTitle, { color: colors.success }]}>{scanResult.title}</Text>

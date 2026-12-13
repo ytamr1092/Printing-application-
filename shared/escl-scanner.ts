@@ -13,6 +13,7 @@ import {
   type EsclTicket,
 } from "./escl";
 import { logEvent } from "./diagnostic-log";
+import { tagScanError, traceFetch, type ScanTrace } from "./scan-diagnostics";
 import type { WsdScanTaskUpdate } from "./wsd-scanner";
 
 /**
@@ -50,6 +51,8 @@ export type EsclScanOptions = {
   capabilitiesTimeoutMs?: number;
   pageTimeoutMs?: number;
   jobDeadlineMs?: number;
+  /** When given, every request, page and decision is recorded into the scan report. */
+  trace?: ScanTrace;
 };
 
 function pause(ms: number): Promise<void> {
@@ -95,19 +98,41 @@ export async function findEsclBase(
   ms = 2500,
   fetchImpl: FetchLike = fetch,
   bases: string[] = esclBaseUrls(ip),
+  trace?: ScanTrace,
 ): Promise<string | null> {
   for (const base of bases) {
+    const url = `${base}/ScannerCapabilities`;
+    const started = Date.now();
     try {
       const response = await request(
-        `${base}/ScannerCapabilities`,
+        url,
         { headers: { Accept: "application/xml, text/xml, */*", "User-Agent": "PrintPilot-LAN/1.0" } },
         ms,
         fetchImpl,
       );
-      if (!response.ok) continue;
+      const elapsed = Date.now() - started;
+      if (!response.ok) {
+        trace?.probes.push({ url, status: response.status, ms: elapsed, answered: false });
+        continue;
+      }
       const body = await response.text();
-      if (/ScannerCapabilities|MakeAndModel/i.test(body)) return base;
-    } catch {
+      const usable = /ScannerCapabilities|MakeAndModel/i.test(body);
+      trace?.probes.push({
+        url,
+        status: response.status,
+        ms: elapsed,
+        answered: usable,
+        ...(usable ? {} : { note: "answered, but the body did not look like eSCL capabilities" }),
+      });
+      if (usable) return base;
+    } catch (error) {
+      trace?.probes.push({
+        url,
+        status: null,
+        ms: Date.now() - started,
+        answered: false,
+        note: error instanceof Error ? error.name : "error",
+      });
       // Try the next local endpoint.
     }
   }
@@ -118,6 +143,7 @@ export async function readEsclCapabilities(
   baseUrl: string,
   fetchImpl: FetchLike = fetch,
   ms = ESCL_CAPABILITIES_TIMEOUT_MS,
+  onRawXml?: (xml: string) => void,
 ): Promise<EsclCapabilities> {
   const url = `${baseUrl}/ScannerCapabilities`;
   let response: Response;
@@ -125,22 +151,33 @@ export async function readEsclCapabilities(
     response = await request(url, { headers: { Accept: "application/xml, text/xml, */*" } }, ms, fetchImpl);
   } catch (error) {
     const name = error instanceof Error ? error.name : "error";
-    throw new Error(
-      `${url} did not answer${name === "AbortError" ? " (timed out)" : ""}. ` +
-        "Next: confirm the printer is on the same Wi-Fi as the phone, and that eSCL is on in Command Center RX (Scanner > eSCL).",
+    throw tagScanError(
+      new Error(
+        `${url} did not answer${name === "AbortError" ? " (timed out)" : ""}. ` +
+          "Next: confirm the printer is on the same Wi-Fi as the phone, and that eSCL is on in Command Center RX (Scanner > eSCL).",
+      ),
+      "escl-unreachable",
     );
   }
   if (!response.ok) {
-    throw new Error(
-      `${url} answered HTTP ${response.status}. ` +
-        "Next: confirm eSCL is enabled on the printer (Command Center RX > Scanner > eSCL) and that port 9095 is not blocked.",
+    throw tagScanError(
+      new Error(
+        `${url} answered HTTP ${response.status}. ` +
+          "Next: confirm eSCL is enabled on the printer (Command Center RX > Scanner > eSCL) and that port 9095 is not blocked.",
+      ),
+      "escl-capabilities-invalid",
     );
   }
-  const capabilities = parseEsclCapabilities(await response.text());
+  const xml = await response.text();
+  onRawXml?.(xml);
+  const capabilities = parseEsclCapabilities(xml);
   if (!capabilities.sources.length) {
-    throw new Error(
-      `${url} listed no usable input source. ` +
-        "Next: check the scanner in Command Center RX; the device answered eSCL but reported nothing it can scan from.",
+    throw tagScanError(
+      new Error(
+        `${url} listed no usable input source. ` +
+          "Next: check the scanner in Command Center RX; the device answered eSCL but reported nothing it can scan from.",
+      ),
+      "escl-capabilities-invalid",
     );
   }
   return capabilities;
@@ -177,27 +214,40 @@ export async function preflightEscl(options: {
   baseUrl?: string;
   fetchImpl?: FetchLike;
   capabilitiesTimeoutMs?: number;
+  trace?: ScanTrace;
 }): Promise<EsclPreflight> {
   const fetchImpl = options.fetchImpl ?? fetch;
-  const baseUrl = options.baseUrl ?? await findEsclBase(options.ip, 2500, fetchImpl);
+  const trace = options.trace;
+  const baseUrl = options.baseUrl ?? await findEsclBase(options.ip, 2500, fetchImpl, esclBaseUrls(options.ip), trace);
   if (!baseUrl) {
-    throw new Error(
-      `No eSCL service answered at ${options.ip}:9095/eSCL/ScannerCapabilities. ` +
-        "Next: confirm the printer is on the same Wi-Fi and that eSCL is on in Command Center RX (Scanner > eSCL).",
+    throw tagScanError(
+      new Error(
+        `No eSCL service answered at ${options.ip}:9095/eSCL/ScannerCapabilities. ` +
+          "Next: confirm the printer is on the same Wi-Fi and that eSCL is on in Command Center RX (Scanner > eSCL).",
+      ),
+      "escl-unreachable",
     );
   }
-  const capabilities = await readEsclCapabilities(baseUrl, fetchImpl, options.capabilitiesTimeoutMs);
+  const capabilities = await readEsclCapabilities(baseUrl, fetchImpl, options.capabilitiesTimeoutMs, (xml) => {
+    if (trace) trace.capabilitiesXml = xml;
+  });
   const status = await readEsclScannerStatus(baseUrl, fetchImpl);
+  if (trace) {
+    trace.esclBaseUrl = baseUrl;
+    trace.capabilities = capabilities;
+  }
   logEvent("scan", `eSCL preflight ok: ${baseUrl}, ${capabilities.makeAndModel ?? "unknown model"}, ${describeEsclStatus(status)}`);
   return { baseUrl, capabilities, status };
 }
 
 /** Deletes the job. Best effort: a job the device already finished may refuse it. */
-async function deleteJob(jobUrl: string, fetchImpl: FetchLike): Promise<void> {
+async function deleteJob(jobUrl: string, fetchImpl: FetchLike, trace?: ScanTrace): Promise<void> {
   try {
     await request(jobUrl, { method: "DELETE" }, 5000, fetchImpl);
+    if (trace) trace.jobDelete = "deleted";
     logEvent("scan", `eSCL job deleted: ${jobUrl}`);
   } catch (error) {
+    if (trace) trace.jobDelete = "failed";
     logEvent("scan", `eSCL job delete failed: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
@@ -207,22 +257,35 @@ async function deleteJob(jobUrl: string, fetchImpl: FetchLike): Promise<void> {
  * device answers 404 -> DELETE the job on every path, success or failure.
  */
 export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanResult> {
-  const fetchImpl = options.fetchImpl ?? fetch;
+  const trace = options.trace;
+  const rawFetch = options.fetchImpl ?? fetch;
+  const fetchImpl = trace ? traceFetch(rawFetch, trace) : rawFetch;
   const pageTimeoutMs = options.pageTimeoutMs ?? ESCL_PAGE_TIMEOUT_MS;
   const jobDeadlineMs = options.jobDeadlineMs ?? ESCL_JOB_DEADLINE_MS;
+  if (trace) {
+    trace.transport = "eSCL";
+    trace.jobDelete = "not-created";
+  }
   options.onStatus?.({ state: "connecting" });
   const { baseUrl, capabilities, status } = await preflightEscl({
     ip: options.ip,
     ...(options.baseUrl ? { baseUrl: options.baseUrl } : {}),
     fetchImpl,
     ...(options.capabilitiesTimeoutMs ? { capabilitiesTimeoutMs: options.capabilitiesTimeoutMs } : {}),
+    ...(trace ? { trace } : {}),
   });
   const { ticket, adjustments } = resolveEsclSettings(options.settings, capabilities);
+  if (trace) {
+    trace.ticket = ticket;
+    trace.adjustments = adjustments;
+  }
   if (adjustments.length) {
     logEvent("scan", `eSCL settings adjusted (${adjustments.join(", ")}): ${ticket.inputSource}, ${ticket.xResolution}dpi, ${ticket.colorMode}, ${ticket.documentFormat}`);
   }
 
   const createUrl = `${baseUrl}/ScanJobs`;
+  const settingsXml = buildEsclScanSettings(ticket);
+  if (trace) trace.settingsXml = settingsXml;
   let created: Response;
   try {
     created = await request(
@@ -234,32 +297,46 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
           Accept: "image/jpeg, application/pdf, image/png, */*",
           "User-Agent": "PrintPilot-LAN/1.0",
         },
-        body: buildEsclScanSettings(ticket),
+        body: settingsXml,
       },
       pageTimeoutMs,
       fetchImpl,
     );
   } catch (error) {
     const name = error instanceof Error ? error.name : "error";
-    throw new Error(
-      `POST ${createUrl} did not answer${name === "AbortError" ? " (timed out)" : ""}; no scan job was created. ` +
-        `Scanner ${describeEsclStatus(status)}. Next: retry once the scanner is idle.`,
+    throw tagScanError(
+      new Error(
+        `POST ${createUrl} did not answer${name === "AbortError" ? " (timed out)" : ""}; no scan job was created. ` +
+          `Scanner ${describeEsclStatus(status)}. Next: retry once the scanner is idle.`,
+      ),
+      "escl-unreachable",
     );
   }
   if (!created.ok) {
     const detail = esclFaultSummary(await created.text().catch(() => ""));
-    throw new Error(
-      `The scanner refused the eSCL job: POST ${createUrl} answered HTTP ${created.status}${detail}. ` +
-        `Scanner ${describeEsclStatus(status)}. ` +
-        "Next: clear any message on the printer panel and retry; if it repeats, restart the printer and scan again.",
+    if (trace && detail) trace.notes.push(`fault: ${detail}`);
+    throw tagScanError(
+      new Error(
+        `The scanner refused the eSCL job: POST ${createUrl} answered HTTP ${created.status}${detail}. ` +
+          `Scanner ${describeEsclStatus(status)}. ` +
+          "Next: clear any message on the printer panel and retry; if it repeats, restart the printer and scan again.",
+      ),
+      "escl-job-refused",
     );
   }
   const jobUrl = resolveEsclJobUrl(created.headers.get("location"), options.ip, baseUrl);
   if (!jobUrl) {
-    throw new Error(
-      `POST ${createUrl} was accepted but returned no Location header, so the pages cannot be collected. ` +
-        `Scanner ${describeEsclStatus(status)}. Next: retry the scan; if it repeats, the printer's eSCL service needs restarting.`,
+    throw tagScanError(
+      new Error(
+        `POST ${createUrl} was accepted but returned no Location header, so the pages cannot be collected. ` +
+          `Scanner ${describeEsclStatus(status)}. Next: retry the scan; if it repeats, the printer's eSCL service needs restarting.`,
+      ),
+      "escl-job-no-location",
     );
+  }
+  if (trace) {
+    trace.jobUrl = jobUrl;
+    trace.jobDelete = "unknown";
   }
   logEvent("scan", `eSCL job created: ${jobUrl} (${ticket.inputSource}, ${ticket.xResolution}dpi, ${ticket.colorMode}, ${ticket.documentFormat})`);
 
@@ -269,9 +346,12 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
   try {
     while (pages.length < ESCL_MAX_PAGES) {
       if (Date.now() > deadline) {
-        throw new Error(
-          `The scan did not finish within ${Math.round(jobDeadlineMs / 1000)}s after ${pages.length} page(s). ` +
-            "Next: check the printer panel for a paper or feeder message, then scan again.",
+        throw tagScanError(
+          new Error(
+            `The scan did not finish within ${Math.round(jobDeadlineMs / 1000)}s after ${pages.length} page(s). ` +
+              "Next: check the printer panel for a paper or feeder message, then scan again.",
+          ),
+          "escl-incomplete",
         );
       }
       let response: Response;
@@ -284,9 +364,12 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
         );
       } catch (error) {
         const name = error instanceof Error ? error.name : "error";
-        throw new Error(
-          `The scanner stopped answering while sending page ${pages.length + 1}${name === "AbortError" ? " (timed out)" : ""}. ` +
-            `Scanner ${describeEsclStatus(status)}. Next: check the printer panel, then scan again.`,
+        throw tagScanError(
+          new Error(
+            `The scanner stopped answering while sending page ${pages.length + 1}${name === "AbortError" ? " (timed out)" : ""}. ` +
+              `Scanner ${describeEsclStatus(status)}. Next: check the printer panel, then scan again.`,
+          ),
+          "escl-page-timeout",
         );
       }
       // 404 is how eSCL says "no more documents" for this job.
@@ -298,9 +381,13 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
       }
       if (!response.ok) {
         const detail = esclFaultSummary(await response.text().catch(() => ""));
-        throw new Error(
-          `The scanner failed while sending page ${pages.length + 1}: HTTP ${response.status}${detail}. ` +
-            `Scanner ${describeEsclStatus(status)}. Next: check the printer panel, then scan again.`,
+        if (trace && detail) trace.notes.push(`page ${pages.length + 1} fault: ${detail}`);
+        throw tagScanError(
+          new Error(
+            `The scanner failed while sending page ${pages.length + 1}: HTTP ${response.status}${detail}. ` +
+              `Scanner ${describeEsclStatus(status)}. Next: check the printer panel, then scan again.`,
+          ),
+          "escl-page-error",
         );
       }
       const bytes = new Uint8Array(await response.arrayBuffer());
@@ -308,6 +395,7 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
       const mimeType = (response.headers.get("content-type") ?? ticket.documentFormat).split(";")[0].trim().toLowerCase();
       const index = pages.length + 1;
       pages.push({ name: `page-${String(index).padStart(2, "0")}.${esclPageExtension(mimeType)}`, mimeType, bytes });
+      if (trace) trace.pages.push({ index, mimeType, bytes: bytes.length });
       options.onStatus?.({ state: "in-progress" });
       if (ticket.inputSource === "Platen") break;
     }
@@ -316,12 +404,15 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
   }
 
   // Always release the job: a job left behind is what makes the next scan fail.
-  await deleteJob(jobUrl, fetchImpl);
+  await deleteJob(jobUrl, fetchImpl, trace);
   if (failure) throw failure;
   if (!pages.length) {
-    throw new Error(
-      `The scanner accepted the job but returned no pages. Scanner ${describeEsclStatus(status)}. ` +
-        "Next: put the original on the glass or in the feeder, then scan again.",
+    throw tagScanError(
+      new Error(
+        `The scanner accepted the job but returned no pages. Scanner ${describeEsclStatus(status)}. ` +
+          "Next: put the original on the glass or in the feeder, then scan again.",
+      ),
+      "escl-no-pages",
     );
   }
   logEvent("scan", `eSCL completed: ${pages.length} page(s) from ${baseUrl}`);

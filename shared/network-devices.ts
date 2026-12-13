@@ -10,6 +10,7 @@ import {
 import { esclBaseUrl, type EsclSettings } from "./escl";
 import { findEsclBase, runEsclScan, type EsclScanPage } from "./escl-scanner";
 import { logEvent } from "./diagnostic-log";
+import { scanErrorCode, type ScanOutcomeCode, type ScanTrace } from "./scan-diagnostics";
 import { base64ToBytes } from "./pdf-encoding";
 import { hasWsdScanService, runWsdScan, wsdFailureMessage, type WsdScanStatusEvent, type WsdScanTaskUpdate, type WsdScannerBridge, type WsdScannerDevice } from "./wsd-scanner";
 
@@ -637,11 +638,14 @@ export function scanTargetKey(target: ScanDeviceTarget | null | undefined): stri
 /** A scan failure that names the transport, so the app can give the next step that actually applies. */
 export class ScanFailure extends Error {
   readonly protocol: "eSCL" | "WSD";
+  /** Machine code for the scan report; absent when the cause is not known. */
+  readonly scanCode?: ScanOutcomeCode;
 
-  constructor(protocol: "eSCL" | "WSD", message: string) {
+  constructor(protocol: "eSCL" | "WSD", message: string, scanCode?: ScanOutcomeCode) {
     super(message);
     this.name = "ScanFailure";
     this.protocol = protocol;
+    if (scanCode) this.scanCode = scanCode;
   }
 }
 
@@ -660,9 +664,16 @@ export async function scanNetworkDevice(
   target: ScanDeviceTarget,
   settings: EsclSettings,
   onStatus?: (update: WsdScanTaskUpdate) => void,
+  options: { trace?: ScanTrace } = {},
 ): Promise<NetworkScanResult> {
-  const baseUrl = target.esclUrl ?? await findEsclBase(target.address);
+  const trace = options.trace;
+  const baseUrl = target.esclUrl ?? await findEsclBase(target.address, 2500, fetch, undefined, trace);
   if (baseUrl) {
+    if (trace) {
+      trace.transport = "eSCL";
+      trace.esclBaseUrl = baseUrl;
+      trace.transportReason = target.esclUrl ? "eSCL base URL already known for this device" : "eSCL answered on a probed port";
+    }
     logEvent("scan", `eSCL start for ${target.name ?? target.address} (${target.address})`);
     let result: Awaited<ReturnType<typeof runEsclScan>>;
     try {
@@ -671,17 +682,29 @@ export async function scanNetworkDevice(
         baseUrl,
         settings,
         ...(onStatus ? { onStatus } : {}),
+        ...(trace ? { trace } : {}),
       });
     } catch (error) {
-      throw new ScanFailure("eSCL", error instanceof Error ? error.message : "The eSCL scan failed.");
+      const message = error instanceof Error ? error.message : "The eSCL scan failed.";
+      throw new ScanFailure("eSCL", message, scanErrorCode(error) ?? undefined);
     }
     return { pages: result.pages, protocol: "eSCL" };
   }
   if (!target.serviceUrl) {
-    throw new Error(
+    if (trace) {
+      trace.transport = "none";
+      trace.transportReason = "eSCL did not answer and no WSD scan service is known for this device";
+    }
+    throw new ScanFailure(
+      "eSCL",
       `No scan service answered at ${target.address}: eSCL did not answer on 9095 and no WSD Scan service is known. ` +
         "Next: search again, and confirm eSCL is on in Command Center RX (Scanner > eSCL).",
+      "wsd-no-service",
     );
+  }
+  if (trace) {
+    trace.transport = "WSD";
+    trace.transportReason = "eSCL did not answer, so the WSD fallback was used";
   }
   logEvent("scan", `eSCL not available at ${target.address}; using the WSD fallback`);
   const scanner: WsdScannerDevice = {
@@ -694,7 +717,8 @@ export async function scanNetworkDevice(
   try {
     documents = await runWsdNetworkScan(scanner, settings, onStatus);
   } catch (error) {
-    throw new ScanFailure("WSD", error instanceof Error ? error.message : "The WSD scan failed.");
+    const message = error instanceof Error ? error.message : "The WSD scan failed.";
+    throw new ScanFailure("WSD", message, /ServerErrorNotAcceptingJobs/i.test(message) ? "wsd-refused" : "wsd-failed");
   }
   const mimeType = settings.format === "png" ? "image/png" : "image/jpeg";
   const extension = settings.format === "png" ? "png" : "jpg";
