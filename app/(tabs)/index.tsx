@@ -1,6 +1,6 @@
 import { InlineGreeting } from "@/components/inline-greeting";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigation } from "expo-router";
+import { useNavigation, useRouter } from "expo-router";
 import { Alert, BackHandler, Image, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Switch, ToastAndroid, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text, TextInput } from "@/components/app-text";
@@ -77,6 +77,7 @@ const scanFileIo: ScanFileIo = {
 
 export default function HomeScreen() {
   const navigation = useNavigation();
+  const router = useRouter();
   const safeAreaInsets = useSafeAreaInsets();
   const [language, setLanguage] = useState<Language>("ar");
   const [selectedPaper, setSelectedPaper] = useState("certificate");
@@ -3184,6 +3185,17 @@ export default function HomeScreen() {
                 color={colors.foreground}
                 size={20}
               />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={isArabic ? "مختبر الألوان" : "Theme playground"}
+              onPress={() => router.push("/dev/theme-playground")}
+              style={[
+                styles.toolButton,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
+              <Icon name="palette" color={colors.primary} size={20} />
             </Pressable>
           </View>
         </View>
