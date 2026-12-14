@@ -6,8 +6,8 @@ import { Text } from "@/components/app-text";
 
 type Palette = { id: string; name: string; description: string; background: string; surface: string; raised: string; primary: string; accent: string; text: string; muted: string; border: string; };
 const PALETTES: Palette[] = [
-  { id: "cyan", name: "Black & Cyan", description: "أسود عميق مع سماوي واضح", background: "#080E14", surface: "#101B25", raised: "#172633", primary: "#00B4F0", accent: "#FFFFFF", text: "#F7FBFF", muted: "#A9BBC8", border: "#293B49" },
-  { id: "violet", name: "Violet Dusk", description: "بنفسجي هادئ مع وردي وبيج", background: "#211629", surface: "#302039", raised: "#422A49", primary: "#935073", accent: "#F6DBC0", text: "#F8F4E9", muted: "#C8B7C8", border: "#59445D" },
+  { id: "cyan", name: "Black & Cyan", description: "أسود عميق مع سماوي واضح", background: "#05080B", surface: "#0E1A24", raised: "#172B39", primary: "#00B4F0", accent: "#FFFFFF", text: "#FFFFFF", muted: "#A9BBC8", border: "#293B49" },
+  { id: "violet", name: "Violet Dusk", description: "بنفسجي هادئ مع وردي وبيج", background: "#211629", surface: "#502D55", raised: "#633B63", primary: "#935073", accent: "#F6DBC0", text: "#F8F4E9", muted: "#D2BECE", border: "#765B76" },
   { id: "banking", name: "Dark Banking", description: "فحمي مع مرجاني متوهج", background: "#151B23", surface: "#202A35", raised: "#2B3743", primary: "#FF746D", accent: "#F6A39C", text: "#F5F7FA", muted: "#AAB4C0", border: "#3A4652" },
 ];
 const TOKENS = [{ id: "background", label: "الخلفية" }, { id: "surface", label: "البطاقات" }, { id: "primary", label: "اللون الأساسي" }, { id: "accent", label: "لون مساعد" }] as const;
