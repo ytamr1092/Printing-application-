@@ -15,7 +15,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { colorScheme as nativewindColorScheme, vars } from "nativewind";
 
 import { SchemeColors, type ColorScheme } from "@/constants/theme";
-import { useShellThemeMode } from "@/components/printpilot-shell";
+import { useShellState, useShellThemeMode } from "@/components/printpilot-shell";
 
 const THEME_PREFERENCE_KEY = "printpilot.color-scheme.v1";
 
@@ -30,29 +30,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useSystemColorScheme() ?? "light";
   const [manualScheme, setManualScheme] = useState<ColorScheme | null>(null);
   const shellMode = useShellThemeMode();
+  const { hydrated: preferenceLoaded } = useShellState();
   useEffect(() => {
     setManualScheme(shellMode === "system" ? null : shellMode);
   }, [shellMode]);
-  const [preferenceLoaded, setPreferenceLoaded] = useState(false);
   const colorScheme = manualScheme ?? systemScheme;
-
-  useEffect(() => {
-    let active = true;
-    void AsyncStorage.getItem(THEME_PREFERENCE_KEY)
-      .then((value) => {
-        if (!active) return;
-        setManualScheme(value === "light" || value === "dark" ? value : null);
-      })
-      .catch(() => {
-        // The system appearance remains the fallback if local storage is unavailable.
-      })
-      .finally(() => {
-        if (active) setPreferenceLoaded(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const applyScheme = useCallback(
     (scheme: ColorScheme, followSystem: boolean) => {
