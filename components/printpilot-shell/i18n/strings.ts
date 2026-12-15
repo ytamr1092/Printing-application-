@@ -30,6 +30,8 @@ export type ShellStrings = {
   namePlaceholder: string;
   photoLabel: string;
   choosePhoto: string;
+  photoFromGallery: string;
+  photoFromFiles: string;
   removePhoto: string;
   photoHint: string;
   pickerUnavailable: string;
@@ -64,6 +66,8 @@ export const strings: Record<ShellLanguage, ShellStrings> = {
     namePlaceholder: "اكتب اسمك",
     photoLabel: "الصورة",
     choosePhoto: "اختيار صورة",
+    photoFromGallery: "من المعرض",
+    photoFromFiles: "من الملفات",
     removePhoto: "إزالة الصورة",
     photoHint: "بدون صورة تظهر أول حرف من الاسم داخل دائرة ملوّنة.",
     pickerUnavailable: "اختيار الصور غير متاح في هذا البناء، ويُستخدم أول حرف من الاسم.",
@@ -96,6 +100,8 @@ export const strings: Record<ShellLanguage, ShellStrings> = {
     namePlaceholder: "Your name",
     photoLabel: "Photo",
     choosePhoto: "Choose photo",
+    photoFromGallery: "From gallery",
+    photoFromFiles: "From files",
     removePhoto: "Remove photo",
     photoHint: "Without a photo, the first letter of the name shows inside a filled circle.",
     pickerUnavailable: "Photo picking is not available in this build, so the first letter of the name is used.",

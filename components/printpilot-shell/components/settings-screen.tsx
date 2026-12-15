@@ -11,7 +11,6 @@ import { useMemo, useState } from "react";
 import {
   Alert,
   Pressable,
-  ScrollView,
   StyleSheet,
   View,
   type StyleProp,
@@ -22,6 +21,7 @@ import { router } from "expo-router";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 
 import { Text, TextInput } from "@/components/app-text";
+import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 
 import { HeaderAvatar } from "./header-avatar";
 import { shellStrings } from "../i18n/strings";
@@ -216,7 +216,13 @@ export function SettingsScreen() {
     else router.replace("/");
   };
 
-  const pickPhoto = async () => {
+  const storePhoto = async (picked: string | undefined) => {
+    if (!picked) return;
+    setProfile({ photoUri: await keepPhoto(picked) });
+    setNotice(null);
+  };
+
+  const pickPhotoFromGallery = async () => {
     try {
       const ImagePicker = await import("expo-image-picker");
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -231,14 +237,46 @@ export function SettingsScreen() {
         quality: 0.8,
       });
       if (result.canceled) return;
-      const picked = result.assets?.[0]?.uri;
-      if (!picked) return;
-      setProfile({ photoUri: await keepPhoto(picked) });
-      setNotice(null);
+      await storePhoto(result.assets?.[0]?.uri);
     } catch {
       // expo-image-picker not installed in this build: keep the initials.
       setNotice(t.pickerUnavailable);
     }
+  };
+
+  // Files app / Documents: works for images that are not in the gallery (Downloads,
+  // Drive, WhatsApp documents...) and needs no media-library permission.
+  const pickPhotoFromFiles = async () => {
+    try {
+      const DocumentPicker = await import("expo-document-picker");
+      const result = await DocumentPicker.getDocumentAsync({
+        type: "image/*",
+        multiple: false,
+        copyToCacheDirectory: true,
+      });
+      if (result.canceled) return;
+      await storePhoto(result.assets?.[0]?.uri);
+    } catch {
+      setNotice(t.pickerFailed);
+    }
+  };
+
+  const pickPhoto = () => {
+    Alert.alert(t.choosePhoto, undefined, [
+      {
+        text: t.photoFromGallery,
+        onPress: () => {
+          void pickPhotoFromGallery();
+        },
+      },
+      {
+        text: t.photoFromFiles,
+        onPress: () => {
+          void pickPhotoFromFiles();
+        },
+      },
+      { text: t.back, style: "cancel" },
+    ]);
   };
 
   const clearPhoto = () => {
@@ -250,7 +288,7 @@ export function SettingsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background, direction: direction.dir }]}>
-      <ScrollView
+      <KeyboardScrollView
         contentContainerStyle={[
           styles.content,
           { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 },
@@ -457,9 +495,7 @@ export function SettingsScreen() {
           <View style={[styles.photoActions, { flexDirection: direction.row }]}>
             <Pressable
               accessibilityRole="button"
-              onPress={() => {
-                void pickPhoto();
-              }}
+              onPress={pickPhoto}
               style={({ pressed }) => [
                 styles.primaryButton,
                 { backgroundColor: colors.primaryFill, opacity: pressed ? 0.85 : 1 },
@@ -494,7 +530,7 @@ export function SettingsScreen() {
             </Hint>
           ) : null}
         </Card>
-      </ScrollView>
+      </KeyboardScrollView>
     </View>
   );
 }

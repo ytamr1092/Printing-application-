@@ -18,6 +18,8 @@ vi.mock("react-native", async () => {
   return {
     ActivityIndicator: host("span"),
     Image: host("img"),
+    Dimensions: { get: () => ({ width: 390, height: 800, scale: 1, fontScale: 1 }) },
+    Keyboard: { addListener: () => ({ remove: () => {} }) },
     KeyboardAvoidingView: host("div"),
     PanResponder: { create: (handlers: Record<string, unknown>) => ({ panHandlers: handlers }) },
     Platform: { OS: "android" },
