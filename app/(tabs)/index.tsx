@@ -3108,14 +3108,14 @@ export default function HomeScreen() {
         />
       ) : (
       <>
-      <KeyboardAvoidingView style={{ flex: 1, minHeight: 0 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+      <KeyboardAvoidingView style={{ flex: 1, minHeight: 0 }} behavior="padding">
       <ScrollView
         style={styles.homeScrollView}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
         automaticallyAdjustKeyboardInsets
-        contentContainerStyle={{ paddingTop: 14, paddingBottom: 34 }}
+        contentContainerStyle={{ paddingTop: 14, paddingBottom: 56 }}
       >
         <View
           style={[
