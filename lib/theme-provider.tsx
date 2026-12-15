@@ -15,6 +15,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { colorScheme as nativewindColorScheme, vars } from "nativewind";
 
 import { SchemeColors, type ColorScheme } from "@/constants/theme";
+import { useShellThemeMode } from "@/components/printpilot-shell";
 
 const THEME_PREFERENCE_KEY = "printpilot.color-scheme.v1";
 
@@ -28,6 +29,10 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useSystemColorScheme() ?? "light";
   const [manualScheme, setManualScheme] = useState<ColorScheme | null>(null);
+  const shellMode = useShellThemeMode();
+  useEffect(() => {
+    setManualScheme(shellMode === "system" ? null : shellMode);
+  }, [shellMode]);
   const [preferenceLoaded, setPreferenceLoaded] = useState(false);
   const colorScheme = manualScheme ?? systemScheme;
 

@@ -16,7 +16,6 @@ import * as Sharing from "expo-sharing";
 import { ToolWorkflowScreen, type WorkflowResult } from "@/components/tool-workflow-screen";
 import { ScreenContainer } from "@/components/screen-container";
 import { useColors } from "@/hooks/use-colors";
-import { useThemeContext } from "@/lib/theme-provider";
 import { canMergePdfs, hasAtLeastFiles } from "@/shared/file-operations";
 import { paperOptions, paperPresetById } from "@/shared/print-options";
 import { printProfiles, printProfileById } from "@/shared/print-profiles";
@@ -56,13 +55,14 @@ import { createIdCardLayout, normalizeIdCopies } from "@/shared/id-card";
 import { advancedSettingsStorageKey, normalizeAdvancedSettings, type AdvancedSettings } from "@/shared/advanced-settings";
 import { copy } from "@/shared/copy";
 import { base64ToBytes, bytesToBase64, type NumberFont } from "@/shared/pdf-encoding";
-import { type Language, type NumberPosition, type NumberVertical, type NumberWhich, type NumberNumerals, type Workspace, type PickedAsset, type DeviceTaskStatus, type OperationProgress, type CutFile, INITIAL_CROP_RECT } from "@/components/home/home-types";
+import { type NumberPosition, type NumberVertical, type NumberWhich, type NumberNumerals, type Workspace, type PickedAsset, type DeviceTaskStatus, type OperationProgress, type CutFile, INITIAL_CROP_RECT } from "@/components/home/home-types";
 import { Icon, FileRow, OperationProgressBanner, SettingPills, NetworkDeviceSelector, SettingLabel, WorkspaceTile, PrivacyRow } from "@/components/home/home-parts";
 import { styles } from "@/components/home/home-styles";
 import { MediaToolsScreen, type MediaTool } from "@/components/home/media-tools-screen";
 import { WorkspaceHeader } from "@/components/home/workspace-header";
 import { HomeQuickActions } from "@/components/home/home-quick-actions";
 import { HomeBottomNav } from "@/components/home/home-bottom-nav";
+import { HeaderAvatar, useShellLanguage } from "@/components/printpilot-shell";
 
 // Load the PDF engine only when a PDF action is requested.
 // @ts-ignore pdf-lib does not publish declarations for this bundled entry.
@@ -78,7 +78,7 @@ const scanFileIo: ScanFileIo = {
 export default function HomeScreen() {
   const navigation = useNavigation();
   const safeAreaInsets = useSafeAreaInsets();
-  const [language, setLanguage] = useState<Language>("ar");
+  const { language } = useShellLanguage();
   const [selectedPaper, setSelectedPaper] = useState("certificate");
   const [selectedWeight, setSelectedWeight] = useState("200 g/m²");
   const [orientation, setOrientation] = useState<"portrait" | "landscape">(
@@ -226,7 +226,6 @@ export default function HomeScreen() {
   const [historyReady, setHistoryReady] = useState(false);
   const [workspace, setWorkspace] = useState<Workspace>("home");
   const [keyboardShown, setKeyboardShown] = useState(false);
-  const { colorScheme, setColorScheme } = useThemeContext();
   const colors = useColors();
   const isArabic = language === "ar";
   const t = copy[language];
@@ -3123,6 +3122,7 @@ export default function HomeScreen() {
             { flexDirection: isArabic ? "row-reverse" : "row" },
             ]}
           >
+            <HeaderAvatar rtl={isArabic} />
             <View
               style={[
                 styles.brandBlock,
@@ -3152,39 +3152,6 @@ export default function HomeScreen() {
             <Text style={[styles.subtitle, { color: colors.muted }]}>
               {t.subtitle}
             </Text>
-          </View>
-          <View
-            style={[
-              styles.headerTools,
-              { flexDirection: isArabic ? "row-reverse" : "row" },
-            ]}
-          >
-            <Pressable
-              onPress={() => setLanguage(isArabic ? "en" : "ar")}
-              style={[
-                styles.toolButton,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
-              <Text style={[styles.langText, { color: colors.primary }]}>
-                {t.language}
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() =>
-                setColorScheme(colorScheme === "dark" ? "light" : "dark")
-              }
-              style={[
-                styles.toolButton,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
-              <Icon
-                name={colorScheme === "dark" ? "light-mode" : "dark-mode"}
-                color={colors.foreground}
-                size={20}
-              />
-            </Pressable>
           </View>
         </View>
 

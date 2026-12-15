@@ -5,7 +5,6 @@ import { LINE_HEIGHT, FONT_SIZE } from "@/constants/typography";
 export const styles = StyleSheet.create({
   homeScrollView: { flex: 1, minHeight: 0 },
   header: {
-    justifyContent: "space-between",
     alignItems: "flex-start",
     marginBottom: 15,
   },
@@ -26,16 +25,6 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
   },
   subtitle: { fontSize: FONT_SIZE.label, marginTop: 2 },
-  headerTools: { gap: 8 },
-  toolButton: {
-    width: 39,
-    height: 39,
-    borderRadius: 13,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  langText: { fontWeight: "800", fontSize: FONT_SIZE.body },
   offlineBanner: {
     alignItems: "center",
     gap: 8,
