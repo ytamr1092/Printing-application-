@@ -349,6 +349,84 @@ describe("eSCL scan job", () => {
     expect(result.pages.length).toBeGreaterThan(0);
   });
 
+  const GIVEN = "https://192.168.1.102:9096/eSCL/ScanJobs/1234";
+  const REWRITTEN = `${base}/ScanJobs/1234`;
+  const glass = { dpi: 300, color: "color", source: "glass", duplex: false, format: "jpg" } as const;
+
+  it("collects the page from the device's own address when the rewritten one answers 404", async () => {
+    const { fetchImpl: inner } = jobFetch({ location: GIVEN });
+    const calls: string[] = [];
+    const fetchImpl = vi.fn(async (url: string, init: RequestInit = {}) => {
+      calls.push(`${init.method ?? "GET"} ${url}`);
+      if (url.startsWith(REWRITTEN)) return response(404, "");
+      if (url.startsWith(GIVEN)) return inner(`${REWRITTEN}${url.slice(GIVEN.length)}`, init);
+      return inner(url, init);
+    });
+    const result = await runEsclScan({ ip: "192.168.1.102", baseUrl: base, settings: glass, fetchImpl: fetchImpl as unknown as typeof fetch });
+    expect(result.pages).toHaveLength(1);
+    expect(calls).toContain(`DELETE ${GIVEN}`);
+  });
+
+  it("treats a 404 on the first address plus an unreachable second as no pages, not as a timeout", async () => {
+    const { fetchImpl: inner } = jobFetch({ location: GIVEN });
+    const fetchImpl = vi.fn(async (url: string, init: RequestInit = {}) => {
+      if (url.startsWith(REWRITTEN) && url.endsWith("/NextDocument")) return response(404, "");
+      if (url.startsWith("https://")) throw new TypeError("Network request failed");
+      return inner(url, init);
+    });
+    await expect(runEsclScan({ ip: "192.168.1.102", baseUrl: base, settings: glass, fetchImpl: fetchImpl as unknown as typeof fetch }))
+      .rejects.toThrow(/returned no pages/);
+  });
+
+  it("retries a failing DELETE on the other address, reports it and does not throw", async () => {
+    const { fetchImpl: inner } = jobFetch({ location: GIVEN });
+    const deletes: string[] = [];
+    const trace = createScanTrace();
+    const fetchImpl = vi.fn(async (url: string, init: RequestInit = {}) => {
+      if (init.method === "DELETE") {
+        deletes.push(url);
+        if (url.startsWith("http://")) throw new TypeError("Network request failed");
+        return response(200, "");
+      }
+      if (url.startsWith(GIVEN)) throw new TypeError("Network request failed");
+      return inner(url, init);
+    });
+    const result = await runEsclScan({ ip: "192.168.1.102", baseUrl: base, settings: glass, trace, fetchImpl: fetchImpl as unknown as typeof fetch });
+    expect(result.pages).toHaveLength(1);
+    expect(deletes).toEqual([REWRITTEN, REWRITTEN, GIVEN]);
+    expect(trace.jobDelete).toBe("deleted");
+    expect(trace.notes.join(" ")).toContain("job cleanup deleted");
+  });
+
+  it("says on the failure whether the job was closed, and lists every address tried", async () => {
+    const { fetchImpl: inner } = jobFetch({ location: GIVEN });
+    const fetchImpl = vi.fn(async (url: string, init: RequestInit = {}) => {
+      if (url.endsWith("/NextDocument")) throw new TypeError("Network request failed");
+      if (init.method === "DELETE") throw new TypeError("Network request failed");
+      return inner(url, init);
+    });
+    const error = await runEsclScan({
+      ip: "192.168.1.102", baseUrl: base, settings: glass, fetchImpl: fetchImpl as unknown as typeof fetch,
+    }).catch((thrown: unknown) => thrown as Error);
+    expect(error.message).toContain(`Tried: ${REWRITTEN}/NextDocument -> no response`);
+    expect(error.message).toContain(`${GIVEN}/NextDocument -> no response`);
+    expect(error.message).toContain("could not be closed");
+  });
+
+  it("includes both addresses in a page HTTP error message", async () => {
+    const { fetchImpl: inner } = jobFetch({ location: GIVEN });
+    const fetchImpl = vi.fn(async (url: string, init: RequestInit = {}) => {
+      if (url.startsWith(REWRITTEN) && url.endsWith("/NextDocument")) return response(404, "");
+      if (url.startsWith(GIVEN) && url.endsWith("/NextDocument")) return response(500, "boom");
+      return inner(url, init);
+    });
+    const error = await runEsclScan({
+      ip: "192.168.1.102", baseUrl: base, settings: glass, fetchImpl: fetchImpl as unknown as typeof fetch,
+    }).catch((thrown: unknown) => thrown as Error);
+    expect(error.message).toContain(`${REWRITTEN}/NextDocument -> HTTP 404`);
+    expect(error.message).toContain(`${GIVEN}/NextDocument -> HTTP 500`);
+  });
+
   it("refuses a job response without a Location header instead of guessing the job URL", async () => {
     const { fetchImpl, calls } = jobFetch({ location: null });
     await expect(runEsclScan({

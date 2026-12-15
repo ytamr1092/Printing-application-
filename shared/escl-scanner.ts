@@ -14,7 +14,7 @@ import {
   type EsclTicket,
 } from "./escl";
 import { logEvent } from "./diagnostic-log";
-import { tagScanError, traceFetch, type ScanTrace } from "./scan-diagnostics";
+import { tagScanError, traceFetch, traceNote, type ScanTrace } from "./scan-diagnostics";
 import type { WsdScanTaskUpdate } from "./wsd-scanner";
 
 /**
@@ -32,6 +32,9 @@ export const ESCL_MAX_PAGES = 100;
 /** A scanner that is busy for a moment is asked again instead of failing the scan. */
 export const ESCL_CREATE_ATTEMPTS = 4;
 export const ESCL_CREATE_RETRY_DELAY_MS = 3000;
+/** Closing the job gets a second chance: a job left open is what makes the next scan fail. */
+export const ESCL_DELETE_ATTEMPTS = 2;
+export const ESCL_DELETE_RETRY_DELAY_MS = 500;
 /** The first page should start arriving quickly; an empty feeder otherwise looks like a hang. */
 export const ESCL_FIRST_PAGE_DEADLINE_MS = 60000;
 
@@ -249,16 +252,64 @@ export async function preflightEscl(options: {
   return { baseUrl, capabilities, status };
 }
 
-/** Deletes the job. Best effort: a job the device already finished may refuse it. */
-async function deleteJob(jobUrl: string, fetchImpl: FetchLike, trace?: ScanTrace): Promise<void> {
-  try {
-    await request(jobUrl, { method: "DELETE" }, 5000, fetchImpl);
-    if (trace) trace.jobDelete = "deleted";
-    logEvent("scan", `eSCL job deleted: ${jobUrl}`);
-  } catch (error) {
-    if (trace) trace.jobDelete = "failed";
-    logEvent("scan", `eSCL job delete failed: ${error instanceof Error ? error.message : String(error)}`);
+export type JobCleanup = "deleted" | "gone" | "failed";
+
+/**
+ * Closes the job. Tries the preferred address first, then the other candidates, each up to
+ * ESCL_DELETE_ATTEMPTS times. Never throws: the outcome is returned and written to the trace.
+ */
+async function deleteJob(candidates: string[], preferred: string, fetchImpl: FetchLike, trace?: ScanTrace): Promise<JobCleanup> {
+  const order = [preferred, ...candidates.filter((candidate) => candidate !== preferred)];
+  const tried: string[] = [];
+  let outcome: JobCleanup = "failed";
+  outer: for (const url of order) {
+    for (let attempt = 1; attempt <= ESCL_DELETE_ATTEMPTS; attempt++) {
+      try {
+        const response = await request(url, { method: "DELETE" }, 5000, fetchImpl);
+        tried.push(`${url} -> HTTP ${response.status}`);
+        if (response.ok) {
+          outcome = "deleted";
+          break outer;
+        }
+        if (response.status === 404 || response.status === 410) {
+          // The device no longer has the job at this address; the other address may still hold it.
+          outcome = "gone";
+          break;
+        }
+      } catch (error) {
+        tried.push(`${url} -> no response (${error instanceof Error ? error.name : "error"}: ${error instanceof Error ? error.message : String(error)})`);
+      }
+      if (attempt < ESCL_DELETE_ATTEMPTS) await pause(ESCL_DELETE_RETRY_DELAY_MS);
+    }
   }
+  if (trace) {
+    trace.jobDelete = outcome === "failed" ? "failed" : "deleted";
+    traceNote(trace, `job cleanup ${outcome}: ${tried.join("; ")}`);
+  }
+  logEvent("scan", `eSCL job cleanup ${outcome}: ${tried.join("; ")}`);
+  return outcome;
+}
+
+const CLEANUP_NOTE: Record<JobCleanup, string> = {
+  deleted: "The scan job was closed on the printer, so the next scan is not blocked.",
+  gone: "The printer reports the job is gone, so it is not blocking the next scan.",
+  failed: "The scan job could not be closed and may still be open on the printer: restart the printer if the next scan is refused.",
+};
+
+/** Appends the cleanup result to the error's message; the tagged scan code is kept. */
+function withCleanupNote<T extends Error>(error: T, cleanup: JobCleanup): T {
+  error.message = `${error.message} ${CLEANUP_NOTE[cleanup]}`;
+  return error;
+}
+
+type PageAttempt = { url: string; status: number | null; error?: string };
+
+function triedSummary(attempts: PageAttempt[]): string {
+  if (!attempts.length) return "";
+  const parts = attempts.map((attempt) =>
+    attempt.status === null ? `${attempt.url} -> no response (${attempt.error ?? "error"})` : `${attempt.url} -> HTTP ${attempt.status}`,
+  );
+  return ` Tried: ${parts.join("; ")}.`;
 }
 
 /**
@@ -362,6 +413,9 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
 
   const pages: EsclScanPage[] = [];
   let failure: unknown = null;
+  let cleanup: JobCleanup = "failed";
+  let firstAddressGone = false;
+  const attempts: PageAttempt[] = [];
   const startedAt = Date.now();
   const deadline = startedAt + jobDeadlineMs;
   const firstPageDeadline = startedAt + (options.firstPageDeadlineMs ?? ESCL_FIRST_PAGE_DEADLINE_MS);
@@ -388,14 +442,18 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
         );
       }
       let response: Response;
+      const pageUrl = `${jobUrl}/NextDocument`;
       try {
         response = await request(
-          `${jobUrl}/NextDocument`,
+          pageUrl,
           { headers: { Accept: ticket.documentFormat, "User-Agent": "PrintPilot-LAN/1.0" } },
           pageTimeoutMs,
           fetchImpl,
         );
       } catch (error) {
+        attempts.push({ url: pageUrl, status: null, error: error instanceof Error ? `${error.name}: ${error.message}` : String(error) });
+        // The first address already said "no job here": an unreachable second one means no page at all.
+        if (firstAddressGone && jobUrl === jobCandidates[1]) break;
         // The rewritten address did not connect: fall back to the one the device gave, once.
         if (!pages.length && jobCandidates.length > 1 && jobUrl === jobCandidates[0]) {
           jobUrl = jobCandidates[1];
@@ -406,10 +464,20 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
         throw tagScanError(
           new Error(
             `The scanner stopped answering while sending page ${pages.length + 1}${name === "AbortError" ? " (timed out)" : ""}. ` +
-              `Scanner ${describeEsclStatus(status)}. Next: check the printer panel, then scan again.`,
+              `Scanner ${describeEsclStatus(status)}.${triedSummary(attempts)} Next: check the printer panel, then scan again.`,
           ),
           "escl-page-timeout",
         );
+      }
+      // "Still preparing" answers repeat every 400 ms; they are not listed as attempts.
+      if (response.status !== 409 && response.status !== 503) attempts.push({ url: pageUrl, status: response.status });
+      // A job that lives only on the device's own address answers 404 on the rewritten one.
+      if ((response.status === 404 || response.status === 410) && !pages.length && jobCandidates.length > 1 && jobUrl === jobCandidates[0]) {
+        const next = jobCandidates[1];
+        if (trace) traceNote(trace, `${jobUrl} answered HTTP ${response.status} before any page; trying ${next}`);
+        firstAddressGone = true;
+        jobUrl = next;
+        continue;
       }
       // 404 is how eSCL says "no more documents" for this job.
       if (response.status === 404 || response.status === 410) break;
@@ -424,13 +492,14 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
         throw tagScanError(
           new Error(
             `The scanner failed while sending page ${pages.length + 1}: HTTP ${response.status}${detail}. ` +
-              `Scanner ${describeEsclStatus(status)}. Next: check the printer panel, then scan again.`,
+              `Scanner ${describeEsclStatus(status)}.${triedSummary(attempts)} Next: check the printer panel, then scan again.`,
           ),
           "escl-page-error",
         );
       }
       const bytes = new Uint8Array(await response.arrayBuffer());
       if (!bytes.length) break;
+      attempts.length = 0;
       const mimeType = (response.headers.get("content-type") ?? ticket.documentFormat).split(";")[0].trim().toLowerCase();
       const index = pages.length + 1;
       pages.push({ name: `page-${String(index).padStart(2, "0")}.${esclPageExtension(mimeType)}`, mimeType, bytes });
@@ -440,22 +509,21 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
     }
   } catch (error) {
     failure = error;
+  } finally {
+    // Always release the job: a job left behind is what makes the next scan fail.
+    cleanup = await deleteJob(jobCandidates, jobUrl, fetchImpl, trace);
   }
-
-  // Always release the job: a job left behind is what makes the next scan fail.
-  await deleteJob(jobUrl, fetchImpl, trace);
-  if (trace?.jobDelete === "failed" && jobCandidates.length > 1) {
-    const other = jobCandidates.find((candidate) => candidate !== jobUrl);
-    if (other) await deleteJob(other, fetchImpl, trace);
-  }
-  if (failure) throw failure;
+  if (failure) throw failure instanceof Error ? withCleanupNote(failure, cleanup) : failure;
   if (!pages.length) {
-    throw tagScanError(
-      new Error(
-        `The scanner accepted the job but returned no pages. Scanner ${describeEsclStatus(status)}. ` +
-          "Next: put the original on the glass or in the feeder, then scan again.",
+    throw withCleanupNote(
+      tagScanError(
+        new Error(
+          `The scanner accepted the job but returned no pages. Scanner ${describeEsclStatus(status)}.${triedSummary(attempts)} ` +
+            "Next: put the original on the glass or in the feeder, then scan again.",
+        ),
+        "escl-no-pages",
       ),
-      "escl-no-pages",
+      cleanup,
     );
   }
   logEvent("scan", `eSCL completed: ${pages.length} page(s) from ${baseUrl}`);
