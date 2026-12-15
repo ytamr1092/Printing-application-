@@ -4,6 +4,7 @@ import {
   esclPageExtension,
   parseEsclCapabilities,
   parseEsclScannerStatus,
+  esclJobUrlCandidates,
   resolveEsclJobUrl,
   resolveEsclSettings,
   type EsclAdjustment,
@@ -340,8 +341,8 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
       "escl-job-refused",
     );
   }
-  const jobUrl = resolveEsclJobUrl(created.headers.get("location"), options.ip, baseUrl);
-  if (!jobUrl) {
+  const givenJobUrl = resolveEsclJobUrl(created.headers.get("location"), options.ip, baseUrl);
+  if (!givenJobUrl) {
     throw tagScanError(
       new Error(
         `POST ${createUrl} was accepted but returned no Location header, so the pages cannot be collected. ` +
@@ -350,8 +351,11 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
       "escl-job-no-location",
     );
   }
+  const jobCandidates = esclJobUrlCandidates(givenJobUrl, baseUrl);
+  let jobUrl = jobCandidates[0];
   if (trace) {
-    trace.jobUrl = jobUrl;
+    trace.jobUrl = givenJobUrl;
+    if (jobUrl !== givenJobUrl) trace.notes.push(`job address rewritten to ${jobUrl} (the device gave ${givenJobUrl})`);
     trace.jobDelete = "unknown";
   }
   logEvent("scan", `eSCL job created: ${jobUrl} (${ticket.inputSource}, ${ticket.xResolution}dpi, ${ticket.colorMode}, ${ticket.documentFormat})`);
@@ -392,6 +396,12 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
           fetchImpl,
         );
       } catch (error) {
+        // The rewritten address did not connect: fall back to the one the device gave, once.
+        if (!pages.length && jobCandidates.length > 1 && jobUrl === jobCandidates[0]) {
+          jobUrl = jobCandidates[1];
+          if (trace) trace.notes.push(`falling back to the device's own job address ${jobUrl}`);
+          continue;
+        }
         const name = error instanceof Error ? error.name : "error";
         throw tagScanError(
           new Error(
@@ -434,6 +444,10 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
 
   // Always release the job: a job left behind is what makes the next scan fail.
   await deleteJob(jobUrl, fetchImpl, trace);
+  if (trace?.jobDelete === "failed" && jobCandidates.length > 1) {
+    const other = jobCandidates.find((candidate) => candidate !== jobUrl);
+    if (other) await deleteJob(other, fetchImpl, trace);
+  }
   if (failure) throw failure;
   if (!pages.length) {
     throw tagScanError(

@@ -3,6 +3,7 @@ import {
   buildEsclScanSettings,
   esclBaseUrl,
   esclBaseUrls,
+  esclJobUrlCandidates,
   parseEsclCapabilities,
   parseEsclScannerStatus,
   resolveEsclJobUrl,
@@ -311,6 +312,43 @@ describe("eSCL scan job", () => {
     expect(calls.filter((call) => call.method === "DELETE")).toHaveLength(1);
   });
 
+  it("uses the plain-HTTP job address when the device gives an https one it cannot be reached on", async () => {
+    const seen: string[] = [];
+    const { fetchImpl: inner } = jobFetch({ location: "https://192.168.1.102:9096/eSCL/ScanJobs/1234" });
+    const fetchImpl = vi.fn(async (url: string, init: RequestInit = {}) => {
+      seen.push(`${init.method ?? "GET"} ${url}`);
+      if (url.startsWith("https://")) throw new TypeError("Network request failed");
+      if (url.includes("/ScanJobs/1234")) return inner(`${base}/ScanJobs/1234${url.endsWith("/NextDocument") ? "/NextDocument" : ""}`, init);
+      return inner(url, init);
+    });
+    const result = await runEsclScan({
+      ip: "192.168.1.102",
+      baseUrl: base,
+      settings: { dpi: 300, color: "color", source: "glass", duplex: false, format: "jpg" },
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(result.pages.length).toBeGreaterThan(0);
+    expect(seen.some((call) => call.startsWith("GET https://"))).toBe(false);
+    expect(seen).toContain(`DELETE ${base}/ScanJobs/1234`);
+  });
+
+  it("falls back to the address the device gave when the rewritten one does not connect", async () => {
+    const original = "https://192.168.1.102:9096/eSCL/ScanJobs/1234";
+    const { fetchImpl: inner } = jobFetch({ location: original });
+    const fetchImpl = vi.fn(async (url: string, init: RequestInit = {}) => {
+      if (url.startsWith(`${base}/ScanJobs/1234`)) throw new TypeError("Network request failed");
+      if (url.startsWith(original)) return inner(`${base}/ScanJobs/1234${url.slice(original.length)}`, init);
+      return inner(url, init);
+    });
+    const result = await runEsclScan({
+      ip: "192.168.1.102",
+      baseUrl: base,
+      settings: { dpi: 300, color: "color", source: "glass", duplex: false, format: "jpg" },
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(result.pages.length).toBeGreaterThan(0);
+  });
+
   it("refuses a job response without a Location header instead of guessing the job URL", async () => {
     const { fetchImpl, calls } = jobFetch({ location: null });
     await expect(runEsclScan({
@@ -358,5 +396,19 @@ describe("eSCL scan job", () => {
     });
     await expect(findEsclBase("192.168.1.102", 500, fetchImpl as unknown as typeof fetch)).resolves.toBe(base);
     expect(tried).toEqual([`${base}/ScannerCapabilities`]);
+  });
+});
+
+describe("esclJobUrlCandidates", () => {
+  const base = "http://192.168.1.102:9095/eSCL";
+  it("prefers the base origin for the same host and keeps the device's address as fallback", () => {
+    expect(esclJobUrlCandidates("https://192.168.1.102:9096/eSCL/ScanJobs/7", base)).toEqual([
+      "http://192.168.1.102:9095/eSCL/ScanJobs/7",
+      "https://192.168.1.102:9096/eSCL/ScanJobs/7",
+    ]);
+  });
+  it("leaves an address on another host or already on the base origin alone", () => {
+    expect(esclJobUrlCandidates("https://10.0.0.9:9096/eSCL/ScanJobs/7", base)).toEqual(["https://10.0.0.9:9096/eSCL/ScanJobs/7"]);
+    expect(esclJobUrlCandidates(`${base}/ScanJobs/7`, base)).toEqual([`${base}/ScanJobs/7`]);
   });
 });

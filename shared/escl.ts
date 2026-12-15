@@ -233,6 +233,19 @@ export function resolveEsclJobUrl(location: string | null | undefined, ip: strin
   return `${base}/ScanJobs/${trimmed}`;
 }
 
+/**
+ * Kyocera answers the job request on its plain-HTTP eSCL port but puts an https://host:9096 address in the
+ * Location header, a certificate the app cannot validate. The same job path on the working base origin is
+ * tried first; the address the device gave stays as the fallback.
+ */
+export function esclJobUrlCandidates(jobUrl: string, base: string): string[] {
+  const job = /^(https?):\/\/([^/:]+)(?::\d+)?(\/.*)$/i.exec(jobUrl);
+  const origin = /^(https?:\/\/([^/:]+)(?::\d+)?)/i.exec(base);
+  if (!job || !origin || job[2].toLowerCase() !== origin[2].toLowerCase()) return [jobUrl];
+  const rewritten = `${origin[1]}${job[3]}`;
+  return rewritten === jobUrl ? [jobUrl] : [rewritten, jobUrl];
+}
+
 /** Scheme + host + port of the eSCL base URL, so relative Location headers keep the working port. */
 function esclOrigin(base: string, ip: string): string {
   const match = /^(https?:\/\/[^/]+)/i.exec(base);
