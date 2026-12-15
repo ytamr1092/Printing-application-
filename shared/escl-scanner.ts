@@ -415,7 +415,7 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
   let failure: unknown = null;
   let cleanup: JobCleanup = "failed";
   let firstAddressGone = false;
-  const attempts: PageAttempt[] = [];
+  const pageAttempts: PageAttempt[] = [];
   const startedAt = Date.now();
   const deadline = startedAt + jobDeadlineMs;
   const firstPageDeadline = startedAt + (options.firstPageDeadlineMs ?? ESCL_FIRST_PAGE_DEADLINE_MS);
@@ -451,7 +451,7 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
           fetchImpl,
         );
       } catch (error) {
-        attempts.push({ url: pageUrl, status: null, error: error instanceof Error ? `${error.name}: ${error.message}` : String(error) });
+        pageAttempts.push({ url: pageUrl, status: null, error: error instanceof Error ? `${error.name}: ${error.message}` : String(error) });
         // The first address already said "no job here": an unreachable second one means no page at all.
         if (firstAddressGone && jobUrl === jobCandidates[1]) break;
         // The rewritten address did not connect: fall back to the one the device gave, once.
@@ -464,13 +464,13 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
         throw tagScanError(
           new Error(
             `The scanner stopped answering while sending page ${pages.length + 1}${name === "AbortError" ? " (timed out)" : ""}. ` +
-              `Scanner ${describeEsclStatus(status)}.${triedSummary(attempts)} Next: check the printer panel, then scan again.`,
+              `Scanner ${describeEsclStatus(status)}.${triedSummary(pageAttempts)} Next: check the printer panel, then scan again.`,
           ),
           "escl-page-timeout",
         );
       }
       // "Still preparing" answers repeat every 400 ms; they are not listed as attempts.
-      if (response.status !== 409 && response.status !== 503) attempts.push({ url: pageUrl, status: response.status });
+      if (response.status !== 409 && response.status !== 503) pageAttempts.push({ url: pageUrl, status: response.status });
       // A job that lives only on the device's own address answers 404 on the rewritten one.
       if ((response.status === 404 || response.status === 410) && !pages.length && jobCandidates.length > 1 && jobUrl === jobCandidates[0]) {
         const next = jobCandidates[1];
@@ -492,14 +492,14 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
         throw tagScanError(
           new Error(
             `The scanner failed while sending page ${pages.length + 1}: HTTP ${response.status}${detail}. ` +
-              `Scanner ${describeEsclStatus(status)}.${triedSummary(attempts)} Next: check the printer panel, then scan again.`,
+              `Scanner ${describeEsclStatus(status)}.${triedSummary(pageAttempts)} Next: check the printer panel, then scan again.`,
           ),
           "escl-page-error",
         );
       }
       const bytes = new Uint8Array(await response.arrayBuffer());
       if (!bytes.length) break;
-      attempts.length = 0;
+      pageAttempts.length = 0;
       const mimeType = (response.headers.get("content-type") ?? ticket.documentFormat).split(";")[0].trim().toLowerCase();
       const index = pages.length + 1;
       pages.push({ name: `page-${String(index).padStart(2, "0")}.${esclPageExtension(mimeType)}`, mimeType, bytes });
@@ -518,7 +518,7 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
     throw withCleanupNote(
       tagScanError(
         new Error(
-          `The scanner accepted the job but returned no pages. Scanner ${describeEsclStatus(status)}.${triedSummary(attempts)} ` +
+          `The scanner accepted the job but returned no pages. Scanner ${describeEsclStatus(status)}.${triedSummary(pageAttempts)} ` +
             "Next: put the original on the glass or in the feeder, then scan again.",
         ),
         "escl-no-pages",

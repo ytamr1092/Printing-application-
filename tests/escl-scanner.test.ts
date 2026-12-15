@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { createScanTrace } from "../shared/scan-diagnostics";
 import {
   buildEsclScanSettings,
   esclBaseUrl,
@@ -405,9 +406,9 @@ describe("eSCL scan job", () => {
       if (init.method === "DELETE") throw new TypeError("Network request failed");
       return inner(url, init);
     });
-    const error = await runEsclScan({
+    const error = (await runEsclScan({
       ip: "192.168.1.102", baseUrl: base, settings: glass, fetchImpl: fetchImpl as unknown as typeof fetch,
-    }).catch((thrown: unknown) => thrown as Error);
+    }).catch((thrown: unknown) => thrown)) as Error;
     expect(error.message).toContain(`Tried: ${REWRITTEN}/NextDocument -> no response`);
     expect(error.message).toContain(`${GIVEN}/NextDocument -> no response`);
     expect(error.message).toContain("could not be closed");
@@ -420,9 +421,9 @@ describe("eSCL scan job", () => {
       if (url.startsWith(GIVEN) && url.endsWith("/NextDocument")) return response(500, "boom");
       return inner(url, init);
     });
-    const error = await runEsclScan({
+    const error = (await runEsclScan({
       ip: "192.168.1.102", baseUrl: base, settings: glass, fetchImpl: fetchImpl as unknown as typeof fetch,
-    }).catch((thrown: unknown) => thrown as Error);
+    }).catch((thrown: unknown) => thrown)) as Error;
     expect(error.message).toContain(`${REWRITTEN}/NextDocument -> HTTP 404`);
     expect(error.message).toContain(`${GIVEN}/NextDocument -> HTTP 500`);
   });
