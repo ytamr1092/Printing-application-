@@ -3114,6 +3114,7 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+        automaticallyAdjustKeyboardInsets
         contentContainerStyle={{ paddingTop: 14, paddingBottom: 56 }}
       >
         <View
