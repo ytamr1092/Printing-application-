@@ -58,7 +58,7 @@ const labels: ScanPanelLabels = {
   diagnosisTitle: "Diagnose", diagnosisReportShare: "Share report", diagnosisReportCopy: "Copy report",
   diagnosisHistoryClear: "Clear history", importScans: "Import scans", advanced: "Advanced", scanSource: "Source",
   glass: "Glass", adf: "Feeder", outputFormat: "Format", scanDuplex: "Duplex", deskew: "Deskew",
-  removeBlanks: "Remove blanks", enabled: "On", disabled: "Off", scannerSettings: "Scanner", dpi: "DPI",
+  removeBlanks: "Remove blanks", enabled: "On", disabled: "Off", scannerSettings: "Scanner", dpi: "DPI", colorMode: "Colour mode",
   scanColor: "Colour", scanBw: "B&W", scanReviewOpen: "Review", startScan: "Start scan", fileNameLabel: "File name",
   saveToDevice: "Save", shareFile: "Share",
 };
@@ -92,7 +92,9 @@ function setup(over: Partial<React.ComponentProps<typeof ScanPanel>> = {}) {
     removeBlanks: false,
     onToggleRemoveBlanks: vi.fn(),
     dpi: "300",
+    onChangeDpi: vi.fn(),
     color: "color" as const,
+    onChangeColor: vi.fn(),
     adf: false,
     pageCount: 0,
     reviewOpen: false,
@@ -125,6 +127,17 @@ describe("Scan panel", () => {
     expect(renderer.root.findAll((node) => node.props["data-testid"] === "devices").length).toBeGreaterThan(0);
     expect(texts(renderer)).toContain("DPI: 300 · Colour · Feeder: Off");
     expect(texts(setup({ color: "bw", adf: true }).renderer)).toContain("DPI: 300 · B&W · Feeder: On");
+  });
+
+  it("lets the person choose the resolution and the colour mode", () => {
+    const { renderer, props } = setup();
+    expect(pill(renderer, "300").parent!.props["data-selected"]).toBe("300");
+    act(() => pill(renderer, "200").props.onClick());
+    act(() => pill(renderer, "600").props.onClick());
+    act(() => pill(renderer, "bw").props.onClick());
+    expect(props.onChangeDpi.mock.calls).toEqual([["200"], ["600"]]);
+    expect(props.onChangeColor).toHaveBeenCalledWith("bw");
+    expect(texts(renderer)).toContain("Colour mode");
   });
 
   it("runs diagnosis and import, and blocks them while busy", () => {
