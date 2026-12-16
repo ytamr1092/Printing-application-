@@ -12,7 +12,7 @@ describe("keyboardInset", () => {
 
   it("returns zero when the system already resized the window above the keyboard", () => {
     expect(keyboardInset({ y: 100, height: 400 }, 500)).toBe(0);
-    expect(keyboardInset({ y: 100, height: 400 }, 400)).toBe(0);
+    expect(keyboardInset({ y: 100, height: 400 }, 600)).toBe(0);
   });
 
   it("returns zero for unusable measurements", () => {
