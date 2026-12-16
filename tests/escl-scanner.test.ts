@@ -399,6 +399,22 @@ describe("eSCL scan job", () => {
     expect(trace.notes.join(" ")).toContain("job cleanup deleted");
   });
 
+  it("returns the pages without waiting for a DELETE the printer never answers", async () => {
+    const { fetchImpl: inner } = jobFetch({ location: GIVEN });
+    const trace = createScanTrace();
+    const fetchImpl = vi.fn(async (url: string, init: RequestInit = {}) => {
+      if (init.method === "DELETE") return new Promise<Response>(() => {});
+      return inner(url, init);
+    });
+    const startedAt = Date.now();
+    const result = await runEsclScan({
+      ip: "192.168.1.102", baseUrl: base, settings: glass, trace, cleanupWaitMs: 30, fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(Date.now() - startedAt).toBeLessThan(2000);
+    expect(result.pages).toHaveLength(1);
+    expect(trace.notes.join(" ")).toContain("job cleanup still running in the background");
+  });
+
   it("says on the failure whether the job was closed, and lists every address tried", async () => {
     const { fetchImpl: inner } = jobFetch({ location: GIVEN });
     const fetchImpl = vi.fn(async (url: string, init: RequestInit = {}) => {
