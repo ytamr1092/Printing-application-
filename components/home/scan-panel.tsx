@@ -25,6 +25,7 @@ export type ScanPanelLabels = {
   disabled: string;
   scannerSettings: string;
   dpi: string;
+  colorMode: string;
   scanColor: string;
   scanBw: string;
   scanReviewOpen: string;
@@ -63,7 +64,9 @@ type ScanPanelProps = {
   removeBlanks: boolean;
   onToggleRemoveBlanks: () => void;
   dpi: string;
+  onChangeDpi: (value: string) => void;
   color: "color" | "bw";
+  onChangeColor: (value: "color" | "bw") => void;
   adf: boolean;
   /** Pages already scanned; the review button shows while some exist and review is closed. */
   pageCount: number;
@@ -103,7 +106,9 @@ export function ScanPanel({
   removeBlanks,
   onToggleRemoveBlanks,
   dpi,
+  onChangeDpi,
   color,
+  onChangeColor,
   adf,
   pageCount,
   reviewOpen,
@@ -194,6 +199,27 @@ export function ScanPanel({
           selected={format}
           colors={colors}
           onSelect={(value) => onChangeFormat(value as ScanFormat)}
+        />
+        <Text style={[styles.settingLabel, { color: colors.muted }]}>{labels.dpi}</Text>
+        <SettingPills
+          values={[
+            { value: "200", label: "200" },
+            { value: "300", label: "300" },
+            { value: "600", label: "600" },
+          ]}
+          selected={dpi}
+          colors={colors}
+          onSelect={onChangeDpi}
+        />
+        <Text style={[styles.settingLabel, { color: colors.muted }]}>{labels.colorMode}</Text>
+        <SettingPills
+          values={[
+            { value: "color", label: labels.scanColor },
+            { value: "bw", label: labels.scanBw },
+          ]}
+          selected={color}
+          colors={colors}
+          onSelect={(value) => onChangeColor(value as "color" | "bw")}
         />
         {toggle(labels.scanDuplex, duplex, onToggleDuplex)}
         {toggle(labels.deskew, deskew, onToggleDeskew)}

@@ -5359,6 +5359,7 @@ export default function HomeScreen() {
                   disabled: t.disabled,
                   scannerSettings: t.scannerSettings,
                   dpi: t.dpi,
+                  colorMode: t.colorMode,
                   scanColor: t.scanColor,
                   scanBw: t.scanBw,
                   scanReviewOpen: t.scanReviewOpen,
@@ -5419,7 +5420,9 @@ export default function HomeScreen() {
                 removeBlanks={scannerBlankPages}
                 onToggleRemoveBlanks={() => setScannerBlankPages((value) => !value)}
                 dpi={scannerDpi}
+                onChangeDpi={setScannerDpi}
                 color={scannerColor}
+                onChangeColor={setScannerColor}
                 adf={scannerAdf}
                 pageCount={scanPages.length}
                 reviewOpen={scanReviewOpen}
