@@ -75,22 +75,25 @@ const toolLabels: PdfToolsLabels = {
 };
 
 function setupTools(over: Partial<React.ComponentProps<typeof PdfToolsPanel>> = {}) {
+  const spies = {
+    onStartTool: vi.fn(),
+    onOpenMediaTool: vi.fn(),
+    onChangeImageFit: vi.fn(),
+    onChangeExtractFormat: vi.fn(),
+  };
   const props = {
     labels: toolLabels,
     isArabic: false,
-    onStartTool: vi.fn(),
-    onOpenMediaTool: vi.fn(),
     imageFit: "contain" as const,
-    onChangeImageFit: vi.fn(),
     extractFormat: "jpg" as const,
-    onChangeExtractFormat: vi.fn(),
+    ...spies,
     ...over,
   };
   let renderer!: ReturnType<typeof create>;
   act(() => {
     renderer = create(React.createElement(PdfToolsPanel, props));
   });
-  return { renderer, props };
+  return { renderer, props: spies };
 }
 
 const tile = (renderer: ReturnType<typeof create>, title: string) =>
@@ -103,7 +106,7 @@ describe("PDF tools panel", () => {
     const { renderer, props } = setupTools();
     const order: [string, string][] = [["Merge", "merge"], ["Images", "images"], ["Extract", "extract"], ["Numbering", "numbering"], ["Pages", "pages"]];
     for (const [title] of order) act(() => tile(renderer, title).props.onClick());
-    expect(props.onStartTool.mock.calls.map((call) => call[0])).toEqual(order.map(([, kind]) => kind));
+    expect(props.onStartTool.mock.calls.map((call: unknown[]) => call[0])).toEqual(order.map(([, kind]) => kind));
     expect(props.onOpenMediaTool).not.toHaveBeenCalled();
   });
 
@@ -112,7 +115,7 @@ describe("PDF tools panel", () => {
     for (const title of ["Compress PDF", "Convert images", "PDF to Word", "PDF to PowerPoint"]) {
       act(() => tile(english.renderer, title).props.onClick());
     }
-    expect(english.props.onOpenMediaTool.mock.calls.map((call) => call[0])).toEqual(["compress", "convert", "toword", "topptx"]);
+    expect(english.props.onOpenMediaTool.mock.calls.map((call: unknown[]) => call[0])).toEqual(["compress", "convert", "toword", "topptx"]);
     const arabic = setupTools({ isArabic: true });
     expect(tile(arabic.renderer, "ضغط PDF")).toBeDefined();
     expect(tile(arabic.renderer, "PDF إلى Word")).toBeDefined();
@@ -141,20 +144,20 @@ const numValues: PdfNumberingValues = {
 };
 
 function setupNumbering(over: Partial<React.ComponentProps<typeof PdfNumberingCard>> = {}) {
+  const spies = { onChange: vi.fn(), onRun: vi.fn() };
   const props = {
     labels: numLabels,
     isArabic: false,
     file: { name: "doc.pdf", pages: 12 },
     values: numValues,
-    onChange: vi.fn(),
-    onRun: vi.fn(),
+    ...spies,
     ...over,
   };
   let renderer!: ReturnType<typeof create>;
   act(() => {
     renderer = create(React.createElement(PdfNumberingCard, props));
   });
-  return { renderer, props };
+  return { renderer, props: spies };
 }
 
 describe("PDF numbering card", () => {
@@ -176,7 +179,7 @@ describe("PDF numbering card", () => {
     act(() => from.props.onChangeText("2"));
     act(() => to.props.onChangeText("9"));
     act(() => start.props.onChangeText("5"));
-    expect(props.onChange.mock.calls.map((call) => call[0])).toEqual([
+    expect(props.onChange.mock.calls.map((call: unknown[]) => call[0])).toEqual([
       { format: "{n}" }, { margin: "12" }, { size: "11" }, { from: "2" }, { to: "9" }, { start: "5" },
     ]);
   });
@@ -185,7 +188,7 @@ describe("PDF numbering card", () => {
     const { renderer, props } = setupNumbering();
     act(() => renderer.root.findAllByType("button").find((b) => nodeText(b) === "Left")!.props.onClick());
     for (const value of ["top", "odd", "indic", "courier"]) act(() => pill(renderer, value).props.onClick());
-    expect(props.onChange.mock.calls.map((call) => call[0])).toEqual([
+    expect(props.onChange.mock.calls.map((call: unknown[]) => call[0])).toEqual([
       { position: "left" }, { vertical: "top" }, { which: "odd" }, { numerals: "indic" }, { font: "courier" },
     ]);
   });
@@ -196,7 +199,7 @@ describe("PDF numbering card", () => {
     expect(buttons).toEqual(expect.arrayContaining(["Bold: OFF", "Mirror: ON"]));
     act(() => renderer.root.findAllByType("button").find((b) => nodeText(b) === "Bold: OFF")!.props.onClick());
     act(() => renderer.root.findAllByType("button").find((b) => nodeText(b) === "Mirror: ON")!.props.onClick());
-    expect(props.onChange.mock.calls.map((call) => call[0])).toEqual([{ bold: true }, { mirror: false }]);
+    expect(props.onChange.mock.calls.map((call: unknown[]) => call[0])).toEqual([{ bold: true }, { mirror: false }]);
   });
 
   it("runs numbering from the last button", () => {
