@@ -21,14 +21,8 @@ import { paperOptions, paperPresetById, supportedPaperWeights } from "@/shared/p
 import { printProfiles, printProfileById } from "@/shared/print-profiles";
 import { hasBothIdFaces, isValidIpv4 } from "@/shared/device-operations";
 import { moveWorkflowItem, normalizeRotation, rotateSelectedFiles, rotateWorkflowFile, toggleSelected } from "@/shared/workflow-files";
-import {
-  imposePdf,
-  needsImposition,
-  PER_SHEET_OPTIONS,
-  selectPrintPages,
-  type PerSheet,
-  type PrintParity,
-} from "@/shared/pdf-impose";
+import { selectPrintPages, type PrintParity } from "@/shared/pdf-impose";
+import { needsPrintPreparation, preparePrintPdf } from "@/shared/print-pdf";
 import { canApplyPageOrder, createPageEdits, deleteSelectedPages, keepSelectedPages, movePage, rotatePage, rotateSelectedPages, synchronizePageOrder, togglePageOrientation, type PdfPageEdit } from "@/shared/pdf-pages";
 import { esclPageExtension } from "@/shared/escl";
 import { classifyScanAttempt, createScanTrace, formatScanReport, scanReportFileName, type ScanAttemptInput, type ScanEnvironment, type ScanSaveResult, type ScanTrace } from "@/shared/scan-diagnostics";
@@ -1833,41 +1827,34 @@ export default function HomeScreen() {
     try {
       let uri = printUri;
       const isPdf = Boolean(printAsset?.mimeType?.includes("pdf")) || Boolean(printAsset?.name.toLowerCase().endsWith(".pdf"));
-      const perSheet = (PER_SHEET_OPTIONS.find((n) => String(n) === printPerSheet) ?? 1) as PerSheet;
-      const layoutOptions = { perSheet, booklet: printBooklet };
-      const needsPageSelection =
-        printPages.trim() !== "" || printParity !== "all" || printReverse || needsImposition(layoutOptions);
-      if (isPdf && (printNumbering || needsPageSelection)) {
+      const prepare = {
+        pages: printPages,
+        parity: printParity,
+        reverse: printReverse,
+        perSheet: printPerSheet,
+        booklet: printBooklet,
+      };
+      if (isPdf && (printNumbering || needsPrintPreparation(prepare))) {
         const lib = await loadPdfLib();
-        const { PDFDocument, StandardFonts, rgb } = lib;
         const base64 = await FileSystem.readAsStringAsync(printUri, {
           encoding: FileSystem.EncodingType.Base64,
         });
-        let document = await PDFDocument.load(base64ToBytes(base64));
-        if (printNumbering) await applyNumbering(document, StandardFonts, rgb);
-        if (needsPageSelection) {
-          const selected = selectPrintPages(document.getPageCount(), printPages, printParity, printReverse);
-          if (!selected || !selected.length) {
-            setOperationProgress(null);
-            showError(
-              isArabic ? "نطاق الصفحات غير صالح" : "Invalid page range",
-              isArabic
-                ? "اكتب نطاقًا داخل عدد صفحات الملف، مثل 1-3, 5، وتأكد أن الفردية/الزوجية تحتوي صفحات."
-                : "Enter a range within the file's page count, such as 1-3, 5, and make sure odd/even leaves some pages.",
-            );
-            return;
-          }
-          if (needsImposition(layoutOptions)) {
-            document = await imposePdf(lib, document, { pages: selected, ...layoutOptions });
-          } else {
-            const trimmed = await PDFDocument.create();
-            const copied = await trimmed.copyPages(document, selected);
-            copied.forEach((page: any) => trimmed.addPage(page));
-            document = trimmed;
-          }
+        const prepared = await preparePrintPdf(lib, base64ToBytes(base64), {
+          ...prepare,
+          numbering: printNumbering ? (document) => applyNumbering(document, lib.StandardFonts, lib.rgb) : undefined,
+        });
+        if (!prepared.ok) {
+          setOperationProgress(null);
+          showError(
+            isArabic ? "نطاق الصفحات غير صالح" : "Invalid page range",
+            isArabic
+              ? "اكتب نطاقًا داخل عدد صفحات الملف، مثل 1-3, 5، وتأكد أن الفردية/الزوجية تحتوي صفحات."
+              : "Enter a range within the file's page count, such as 1-3, 5, and make sure odd/even leaves some pages.",
+          );
+          return;
         }
         uri = `${FileSystem.cacheDirectory}PrintPilot-Print-${Date.now()}.pdf`;
-        await FileSystem.writeAsStringAsync(uri, bytesToBase64(await document.save()), {
+        await FileSystem.writeAsStringAsync(uri, bytesToBase64(prepared.bytes), {
           encoding: FileSystem.EncodingType.Base64,
         });
       }
