@@ -27,7 +27,7 @@ import { HeaderAvatar } from "./header-avatar";
 import { shellStrings } from "../i18n/strings";
 import { useShellColors, useShellDirection } from "../theme/hooks";
 import { paletteIds, palettes, paletteSwatch } from "../theme/tokens";
-import { setLanguage, setPaletteId, setProfile, setThemeMode, useShellState } from "../theme/store";
+import { getShellState, setLanguage, setPaletteId, setProfile, setThemeMode, useShellState } from "../theme/store";
 import type { PaletteId, ThemeMode } from "../theme/types";
 import type { ShellColors } from "../theme/tokens";
 
@@ -45,6 +45,17 @@ async function keepPhoto(uri: string): Promise<string> {
     return target;
   } catch {
     return uri;
+  }
+}
+
+/** Removes an avatar copy this module made earlier; anything else is left alone. */
+async function discardPhoto(uri: string | null): Promise<void> {
+  if (!uri || !uri.includes("printpilot-avatar-")) return;
+  try {
+    const FileSystem = await import("expo-file-system/legacy");
+    await FileSystem.deleteAsync(uri, { idempotent: true });
+  } catch {
+    // A leftover file is harmless.
   }
 }
 
@@ -218,7 +229,10 @@ export function SettingsScreen() {
 
   const storePhoto = async (picked: string | undefined) => {
     if (!picked) return;
-    setProfile({ photoUri: await keepPhoto(picked) });
+    const previous = getShellState().photoUri;
+    const kept = await keepPhoto(picked);
+    setProfile({ photoUri: kept });
+    if (previous !== kept) await discardPhoto(previous);
     setNotice(null);
   };
 
@@ -282,7 +296,15 @@ export function SettingsScreen() {
   const clearPhoto = () => {
     Alert.alert(t.removePhoto, undefined, [
       { text: t.back, style: "cancel" },
-      { text: t.removePhoto, style: "destructive", onPress: () => setProfile({ photoUri: null }) },
+      {
+        text: t.removePhoto,
+        style: "destructive",
+        onPress: () => {
+          const previous = getShellState().photoUri;
+          setProfile({ photoUri: null });
+          void discardPhoto(previous);
+        },
+      },
     ]);
   };
 

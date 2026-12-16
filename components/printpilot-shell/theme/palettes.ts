@@ -83,17 +83,17 @@ export type PaletteDefinition = {
 
 export const paletteIds = ["charcoal", "violet", "gymrise"] as const;
 
-export const defaultPaletteId: PaletteId = "charcoal";
+export const defaultPaletteId: PaletteId = "gymrise";
 
 export const palettes: Record<PaletteId, PaletteDefinition> = {
   charcoal: {
     id: "charcoal",
     label: { ar: "فحم ومرجان", en: "Charcoal & Coral" },
     note: {
-      ar: "المختارة · إجراء أساسي واحد واضح على أسطح فحمية",
-      en: "Chosen · one clear action colour on charcoal surfaces",
+      ar: "بديل · إجراء أساسي واحد واضح على أسطح فحمية",
+      en: "Preset · one clear action colour on charcoal surfaces",
     },
-    isDefault: true,
+    isDefault: false,
     schemes: {
       dark: {
         bg: "#0B1218",
@@ -230,10 +230,10 @@ export const palettes: Record<PaletteId, PaletteDefinition> = {
     id: "gymrise",
     label: { ar: "GYMRISE", en: "GYMRISE" },
     note: {
-      ar: "بديل · أقوى تباين وأعلى صوتًا في شاشة أدوات",
-      en: "Preset · highest contrast, loud for a document tool",
+      ar: "المختارة · أقوى تباين، أزرق واضح على أسطح داكنة",
+      en: "Chosen · highest contrast, a clear blue on dark surfaces",
     },
-    isDefault: false,
+    isDefault: true,
     schemes: {
       dark: {
         bg: "#05080B",
