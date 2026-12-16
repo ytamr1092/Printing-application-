@@ -1,3 +1,4 @@
+import React from "react";
 import { Pressable, View } from "react-native";
 import { Text, TextInput } from "@/components/app-text";
 import { useColors } from "@/hooks/use-colors";
