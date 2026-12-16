@@ -21,8 +21,9 @@ import { paperOptions, paperPresetById, supportedPaperWeights } from "@/shared/p
 import { printProfiles, printProfileById } from "@/shared/print-profiles";
 import { hasBothIdFaces, isValidIpv4 } from "@/shared/device-operations";
 import { moveWorkflowItem, normalizeRotation, rotateSelectedFiles, rotateWorkflowFile, toggleSelected } from "@/shared/workflow-files";
-import { selectPrintPages, type PrintParity } from "@/shared/pdf-impose";
+import type { PrintParity } from "@/shared/pdf-impose";
 import { needsPrintPreparation, preparePrintPdf } from "@/shared/print-pdf";
+import { renderPdfPagesToImages } from "@/shared/pdf-page-images";
 import { canApplyPageOrder, createPageEdits, deleteSelectedPages, keepSelectedPages, movePage, rotatePage, rotateSelectedPages, synchronizePageOrder, togglePageOrientation, type PdfPageEdit } from "@/shared/pdf-pages";
 import { esclPageExtension } from "@/shared/escl";
 import { classifyScanAttempt, createScanTrace, formatScanReport, scanReportFileName, type ScanAttemptInput, type ScanEnvironment, type ScanSaveResult, type ScanTrace } from "@/shared/scan-diagnostics";
@@ -2526,34 +2527,28 @@ export default function HomeScreen() {
       updateProgress(t.progressProcessing, 2);
       const sourceBytes = base64ToBytes(sourceBase64);
       if (extractMode === "pages") {
-        const { PDFDocument } = await loadPdfLib();
-        const total = (await PDFDocument.load(sourceBytes, { ignoreEncryption: true })).getPageCount();
-        const wanted = selectPrintPages(total, extractPages);
-        if (!wanted || !wanted.length) {
+        const pages = await renderPdfPagesToImages({
+          lib: await loadPdfLib(),
+          pdfBytes: sourceBytes,
+          sourceUri: extractFile.uri,
+          range: extractPages,
+          directory: FileSystem.documentDirectory ?? FileSystem.cacheDirectory ?? "",
+          stamp: Date.now(),
+          renderPage: (uri, pageIndex) =>
+            generatePdfPageThumbnail(uri, pageIndex, { quality: 100, maxWidth: 2000, maxHeight: 2800 }),
+          copyFile: (from, to) => FileSystem.copyAsync({ from, to }),
+          onEach: () => updateProgress(t.progressSaving, 3),
+        });
+        if (!pages.ok) {
           setOperationProgress(null);
           showError(
             isArabic ? "نطاق الصفحات غير صالح" : "Invalid page range",
-            isArabic ? `اكتب نطاقًا داخل ${total} صفحة، مثل 1-3, 5.` : `Enter a range within ${total} pages, such as 1-3, 5.`,
+            isArabic ? `اكتب نطاقًا داخل ${pages.total} صفحة، مثل 1-3, 5.` : `Enter a range within ${pages.total} pages, such as 1-3, 5.`,
           );
           return;
         }
-        const stamp = Date.now();
-        const pageUris: string[] = [];
-        let pageMime = "image/png";
-        for (const [order, pageIndex] of wanted.entries()) {
-          updateProgress(t.progressSaving, 3);
-          const rendered = await generatePdfPageThumbnail(extractFile.uri, pageIndex, {
-            quality: 100,
-            maxWidth: 2000,
-            maxHeight: 2800,
-          });
-          if (!rendered) throw new Error("PDF page rendering is unavailable");
-          const extension = /\.jpe?g$/i.test(rendered.uri) ? "jpg" : "png";
-          pageMime = extension === "jpg" ? "image/jpeg" : "image/png";
-          const outputUri = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory}PrintPilot-Page-${stamp}-${String(wanted[order] + 1).padStart(3, "0")}.${extension}`;
-          await FileSystem.copyAsync({ from: rendered.uri, to: outputUri });
-          pageUris.push(outputUri);
-        }
+        const pageUris = pages.uris;
+        const pageMime = pages.mimeType;
         setSelectedFiles([extractFile.name]);
         setTasks((current) => [`${t.extractSuccess}: ${pageUris.length}`, ...current].slice(0, 4));
         setErrorMessage(null);
