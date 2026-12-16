@@ -35,6 +35,12 @@ export const ESCL_CREATE_RETRY_DELAY_MS = 3000;
 /** Closing the job gets a second chance: a job left open is what makes the next scan fail. */
 export const ESCL_DELETE_ATTEMPTS = 2;
 export const ESCL_DELETE_RETRY_DELAY_MS = 500;
+/**
+ * How long the person waits for the job to be closed. A printer that has already dropped a
+ * finished job can leave DELETE unanswered for its whole 5 s timeout, twice; closing then
+ * carries on in the background instead of holding the scanned pages back.
+ */
+export const ESCL_CLEANUP_WAIT_MS = 2500;
 /** The first page should start arriving quickly; an empty feeder otherwise looks like a hang. */
 export const ESCL_FIRST_PAGE_DEADLINE_MS = 60000;
 
@@ -63,6 +69,7 @@ export type EsclScanOptions = {
   createAttempts?: number;
   createRetryDelayMs?: number;
   firstPageDeadlineMs?: number;
+  cleanupWaitMs?: number;
   /** When given, every request, page and decision is recorded into the scan report. */
   trace?: ScanTrace;
 };
@@ -252,7 +259,7 @@ export async function preflightEscl(options: {
   return { baseUrl, capabilities, status };
 }
 
-export type JobCleanup = "deleted" | "gone" | "failed";
+export type JobCleanup = "deleted" | "gone" | "failed" | "pending";
 
 /**
  * Closes the job. Tries the preferred address first, then the other candidates, each up to
@@ -290,7 +297,19 @@ async function deleteJob(candidates: string[], preferred: string, fetchImpl: Fet
   return outcome;
 }
 
+/** Resolves with the promise's value, or with the fallback once `ms` have passed. */
+function settleWithin<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    void promise.then((value) => {
+      clearTimeout(timer);
+      resolve(value);
+    });
+  });
+}
+
 const CLEANUP_NOTE: Record<JobCleanup, string> = {
+  pending: "The printer was still closing the scan job in the background when this finished.",
   deleted: "The scan job was closed on the printer, so the next scan is not blocked.",
   gone: "The printer reports the job is gone, so it is not blocking the next scan.",
   failed: "The scan job could not be closed and may still be open on the printer: restart the printer if the next scan is refused.",
@@ -511,7 +530,12 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
     failure = error;
   } finally {
     // Always release the job: a job left behind is what makes the next scan fail.
-    cleanup = await deleteJob(jobCandidates, jobUrl, fetchImpl, trace);
+    cleanup = await settleWithin(
+      deleteJob(jobCandidates, jobUrl, fetchImpl, trace),
+      options.cleanupWaitMs ?? ESCL_CLEANUP_WAIT_MS,
+      "pending" as JobCleanup,
+    );
+    if (cleanup === "pending" && trace) traceNote(trace, "job cleanup still running in the background; the pages were not held back");
   }
   if (failure) throw failure instanceof Error ? withCleanupNote(failure, cleanup) : failure;
   if (!pages.length) {
