@@ -43,8 +43,6 @@ vi.mock("../components/home/home-parts", async () => {
     Icon: ({ name }: { name: string }) => ReactApi.createElement("i", { "data-icon": name }),
     WorkspaceTile: ({ title, hint, onPress }: { title: string; hint: string; onPress: () => void }) =>
       ReactApi.createElement("button", { "data-tile": title, onClick: onPress }, `${title}|${hint}`),
-    WorkspaceTile: ({ title, hint, onPress }: { title: string; hint: string; onPress: () => void }) =>
-      ReactApi.createElement("button", { "data-tile": title, onClick: onPress }, `${title}|${hint}`),
     SettingPills: ({ values, selected, onSelect }: { values: { value: string; label: string }[]; selected: string; onSelect: (value: string) => void }) =>
       ReactApi.createElement(
         "div",
