@@ -3,7 +3,6 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -16,6 +15,7 @@ import { LINE_HEIGHT, FONT_SIZE } from "@/constants/typography";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 
 import { CropEditor } from "@/components/crop-editor";
+import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { PdfDocumentPreview } from "@/components/pdf-document-preview";
 import { useDragReorder } from "@/components/use-drag-reorder";
 import { useColors } from "@/hooks/use-colors";
@@ -1252,7 +1252,7 @@ export function ToolWorkflowScreen({
   }
 
   return (
-    <KeyboardAvoidingView testID="tool-workflow-screen" style={[styles.screen, { backgroundColor: colors.background }]} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+    <View testID="tool-workflow-screen" style={[styles.screen, { backgroundColor: colors.background }]}>
       <View testID="tool-workflow-header" style={[styles.header, { borderBottomColor: colors.border, flexDirection: direction }]}>
         <Pressable accessibilityRole="button" accessibilityLabel={tr(isArabic, "رجوع", "Back")} onPress={onBack} style={[styles.backButton, { borderColor: colors.border, flexDirection: direction }]}>
           <MaterialIcons name={isArabic ? "arrow-forward" : "arrow-back"} color={colors.foreground} size={20} />
@@ -1291,7 +1291,7 @@ export function ToolWorkflowScreen({
         </View>
       ) : null}
 
-      <ScrollView style={styles.workflowScroll} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, isWideLayout ? styles.contentWide : null]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"} automaticallyAdjustKeyboardInsets>
+      <KeyboardScrollView style={styles.workflowScroll} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, isWideLayout ? styles.contentWide : null]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"} automaticallyAdjustKeyboardInsets>
         <View
           testID="workflow-columns"
           style={[styles.workspaceColumns, { flexDirection: isWideLayout ? (isArabic ? "row-reverse" : "row") : "column" }]}
@@ -1356,7 +1356,7 @@ export function ToolWorkflowScreen({
             ) : null}
           </View>
         ) : null}
-      </ScrollView>
+      </KeyboardScrollView>
 
       <View style={[styles.footer, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
         <Pressable disabled={!canRun || processing || idBusy} onPress={onRun} style={[styles.runButton, { backgroundColor: canRun && !processing && !idBusy ? colors.primaryFill : colors.border, flexDirection: direction }]}>
@@ -1364,7 +1364,7 @@ export function ToolWorkflowScreen({
           <Text style={styles.pickButtonText}>{processing || idBusy ? tr(isArabic, "جارٍ التنفيذ…", "Working…") : runLabel}</Text>
         </Pressable>
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
