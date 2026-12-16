@@ -65,6 +65,7 @@ import { HomeBottomNav } from "@/components/home/home-bottom-nav";
 import { ResultsPanel, SmartPanel } from "@/components/home/workspace-panels";
 import { IdCardPanel } from "@/components/home/id-card-panel";
 import { PrintPanel } from "@/components/home/print-panel";
+import { ScanPanel } from "@/components/home/scan-panel";
 import { HeaderAvatar, useShellLanguage } from "@/components/printpilot-shell";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 
@@ -5649,277 +5650,98 @@ export default function HomeScreen() {
               />
             )}
             {workspace === "scan" && (
-              <View style={styles.workspacePanel}>
-                <NetworkDeviceSelector
-                  devices={networkDevices}
-                  mode="scan"
-                  selectedPrintAddress={selectedPrintDevice?.address ?? null}
-                  selectedScanKey={scanTargetKey(selectedScanTarget)}
-                  discovering={wsdDiscovering}
-                  searched={wsdHasSearched}
-                  error={wsdDiscoveryError}
-                  colors={colors}
-                  isArabic={isArabic}
-                  onDiscover={() => { void searchNetworkDevices(); }}
-                  onSelectPrint={selectPrintDevice}
-                  onSelectScan={selectScanDevice}
-                />
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={discovering}
-                  onPress={() => { void runFullDiagnosis(); }}
-                  style={[
-                    styles.workspacePrimary,
-                    { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, opacity: discovering ? 0.6 : 1 },
-                  ]}
-                >
-                  <Icon name="search" color={colors.foreground} size={18} />
-                  <Text style={[styles.printButtonText, { color: colors.foreground }]}>
-                    {t.diagnosisTitle}
-                  </Text>
-                </Pressable>
-                {diagnosisReportUri && (
-                  <>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => { void shareDiagnosisReport(); }}
-                      style={[styles.workspacePrimary, { backgroundColor: colors.surface, borderColor: colors.success, borderWidth: 1 }]}
-                    >
-                      <Icon name="share" color={colors.success} size={18} />
-                      <Text style={[styles.printButtonText, { color: colors.success }]}>
-                        {t.diagnosisReportShare}
-                      </Text>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => { void copyDiagnosisReport(); }}
-                      style={[styles.workspacePrimary, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}
-                    >
-                      <Icon name="content-copy" color={colors.foreground} size={18} />
-                      <Text style={[styles.printButtonText, { color: colors.foreground }]}>
-                        {t.diagnosisReportCopy}
-                      </Text>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={clearDiagnosticHistory}
-                      style={[styles.workspacePrimary, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}
-                    >
-                      <Icon name="delete-outline" color={colors.muted} size={18} />
-                      <Text style={[styles.printButtonText, { color: colors.muted }]}>
-                        {t.diagnosisHistoryClear}
-                      </Text>
-                    </Pressable>
-                  </>
-                )}
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={processing}
-                  onPress={() => { void importScanImages(); }}
-                  style={[
-                    styles.workspacePrimary,
-                    { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, opacity: processing ? 0.6 : 1 },
-                  ]}
-                >
-                  <Icon name="search" color={colors.foreground} size={18} />
-                  <Text style={[styles.printButtonText, { color: colors.foreground }]}>
-                    {t.importScans}
-                  </Text>
-                </Pressable>
-                <View
-                  style={[
-                    styles.advancedCard,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[styles.advancedTitle, { color: colors.foreground }]}
-                  >
-                    {t.advanced}
-                  </Text>
-                  <Text style={[styles.settingLabel, { color: colors.muted }]}>
-                    {t.scanSource}
-                  </Text>
-                  <SettingPills
-                    values={[
-                      { value: "glass", label: t.glass },
-                      { value: "adf", label: t.adf },
-                    ]}
-                    selected={scannerSource}
-                    colors={colors}
-                    onSelect={(value) => {
-                      const source = value as "glass" | "adf";
-                      setScannerSource(source);
-                      setScannerAdf(source === "adf");
-                    }}
-                  />
-                  <Text style={[styles.settingLabel, { color: colors.muted }]}>
-                    {t.outputFormat}
-                  </Text>
-                  <SettingPills
-                    values={[
-                      { value: "pdf", label: "PDF" },
-                      { value: "jpg", label: "JPG" },
-                      { value: "png", label: "PNG" },
-                    ]}
-                    selected={scannerFormat}
-                    colors={colors}
-                    onSelect={(value) =>
-                      setScannerFormat(value as typeof scannerFormat)
-                    }
-                  />
-                  <Pressable
-                    onPress={() => setScannerDuplex((value) => !value)}
-                    style={[
-                      styles.settingToggle,
-                      { borderColor: colors.border },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: scannerDuplex ? colors.primary : colors.muted,
-                        fontWeight: "800",
-                        fontSize: FONT_SIZE.secondary,
-                      }}
-                    >
-                      {t.scanDuplex}: {scannerDuplex ? t.enabled : t.disabled}
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => setScannerDeskew((value) => !value)}
-                    style={[
-                      styles.settingToggle,
-                      { borderColor: colors.border },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: scannerDeskew ? colors.primary : colors.muted,
-                        fontWeight: "800",
-                        fontSize: FONT_SIZE.secondary,
-                      }}
-                    >
-                      {t.deskew}: {scannerDeskew ? t.enabled : t.disabled}
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => setScannerBlankPages((value) => !value)}
-                    style={[
-                      styles.settingToggle,
-                      { borderColor: colors.border },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: scannerBlankPages
-                          ? colors.primary
-                          : colors.muted,
-                        fontWeight: "800",
-                        fontSize: FONT_SIZE.secondary,
-                      }}
-                    >
-                      {t.removeBlanks}: {scannerBlankPages ? t.enabled : t.disabled}
-                    </Text>
-                  </Pressable>
-                </View>
-                <View
-                  style={[
-                    styles.workspacePreviewCard,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                    },
-                  ]}
-                >
-                  <Icon
-                    name="document-scanner"
-                    color={colors.success}
-                    size={26}
-                  />
-                  <Text
-                    style={[
-                      styles.workspacePreviewTitle,
-                      { color: colors.foreground },
-                    ]}
-                  >
-                    {t.scannerSettings}
-                  </Text>
-                  <Text style={[styles.workspaceHint, { color: colors.muted }]}>
-                    {t.dpi}: {scannerDpi} ·{" "}
-                    {scannerColor === "color" ? t.scanColor : t.scanBw} ·{" "}
-                    {t.adf}: {scannerAdf ? t.enabled : t.disabled}
-                  </Text>
-                </View>
-                {scanPages.length > 0 && !scanReviewOpen ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => setScanReviewOpen(true)}
-                    style={[styles.workspacePrimary, { backgroundColor: colors.surface, borderColor: colors.primary, borderWidth: 1 }]}
-                  >
-                    <Icon name="grid-view" color={colors.primary} size={18} />
-                    <Text style={[styles.printButtonText, { color: colors.primary }]}>{t.scanReviewOpen} ({scanPages.length})</Text>
-                  </Pressable>
-                ) : null}
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={processing || !selectedScanTarget}
-                  onPress={() => { void startScan(); }}
-                  style={[styles.workspacePrimary, { backgroundColor: colors.success, opacity: processing || !selectedScanTarget ? 0.6 : 1 }]}
-                >
-                  <Icon name="document-scanner" color="#fff" size={18} />
-                  <Text style={styles.printButtonText}>{t.startScan}</Text>
-                </Pressable>
-                {scanReport ? (
-                  <ScanReportCard
-                    report={scanReport}
-                    observations={scanReport.input.observations ?? {}}
-                    onObservationsChange={(next) => updateScanReport((input) => ({ ...input, observations: next }))}
-                    onCopy={() => { void copyScanReport(); }}
-                    onShare={() => { void shareScanReport(); }}
+              <ScanPanel
+                labels={{
+                  diagnosisTitle: t.diagnosisTitle,
+                  diagnosisReportShare: t.diagnosisReportShare,
+                  diagnosisReportCopy: t.diagnosisReportCopy,
+                  diagnosisHistoryClear: t.diagnosisHistoryClear,
+                  importScans: t.importScans,
+                  advanced: t.advanced,
+                  scanSource: t.scanSource,
+                  glass: t.glass,
+                  adf: t.adf,
+                  outputFormat: t.outputFormat,
+                  scanDuplex: t.scanDuplex,
+                  deskew: t.deskew,
+                  removeBlanks: t.removeBlanks,
+                  enabled: t.enabled,
+                  disabled: t.disabled,
+                  scannerSettings: t.scannerSettings,
+                  dpi: t.dpi,
+                  scanColor: t.scanColor,
+                  scanBw: t.scanBw,
+                  scanReviewOpen: t.scanReviewOpen,
+                  startScan: t.startScan,
+                  fileNameLabel: t.fileNameLabel,
+                  saveToDevice: t.saveToDevice,
+                  shareFile: t.shareFile,
+                }}
+                isArabic={isArabic}
+                deviceSelector={
+                  <NetworkDeviceSelector
+                    devices={networkDevices}
+                    mode="scan"
+                    selectedPrintAddress={selectedPrintDevice?.address ?? null}
+                    selectedScanKey={scanTargetKey(selectedScanTarget)}
+                    discovering={wsdDiscovering}
+                    searched={wsdHasSearched}
+                    error={wsdDiscoveryError}
                     colors={colors}
                     isArabic={isArabic}
+                    onDiscover={() => { void searchNetworkDevices(); }}
+                    onSelectPrint={selectPrintDevice}
+                    onSelectScan={selectScanDevice}
                   />
-                ) : null}
-                {scanResult ? (
-                  <View style={[styles.advancedCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                    <Text style={[styles.workspacePreviewTitle, { color: colors.success }]}>{scanResult.title}</Text>
-                    {scanResult.detail ? <Text style={[styles.workspaceHint, { color: colors.muted }]}>{scanResult.detail}</Text> : null}
-                    <TextInput
-                      testID="scan-file-name"
-                      accessibilityLabel={t.fileNameLabel}
-                      value={scanName}
-                      onChangeText={setScanName}
-                      placeholder={t.fileNameLabel}
-                      placeholderTextColor={colors.muted}
-                      autoCorrect={false}
-                      style={[styles.workspaceInput, { color: colors.foreground, backgroundColor: colors.background, borderColor: colors.border }]}
+                }
+                reportCard={
+                  scanReport ? (
+                    <ScanReportCard
+                      report={scanReport}
+                      observations={scanReport.input.observations ?? {}}
+                      onObservationsChange={(next) => updateScanReport((input) => ({ ...input, observations: next }))}
+                      onCopy={() => { void copyScanReport(); }}
+                      onShare={() => { void shareScanReport(); }}
+                      colors={colors}
+                      isArabic={isArabic}
                     />
-                    <View style={{ flexDirection: isArabic ? "row-reverse" : "row", gap: 10 }}>
-                      <Pressable
-                        accessibilityRole="button"
-                        onPress={() => { void saveResultFile(scanResult, scanName); }}
-                        style={[styles.workspacePrimary, { flex: 1, backgroundColor: colors.primaryFill }]}
-                      >
-                        <Icon name="save-alt" color="#fff" size={18} />
-                        <Text style={styles.printButtonText}>{t.saveToDevice}</Text>
-                      </Pressable>
-                      {(scanResult.uris?.length ?? 0) > 1 ? null : (
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() => shareResultFile(scanResult, scanName)}
-                          style={[styles.workspacePrimary, { flex: 1, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}
-                        >
-                          <Icon name="share" color={colors.primary} size={18} />
-                          <Text style={[styles.printButtonText, { color: colors.primary }]}>{t.shareFile}</Text>
-                        </Pressable>
-                      )}
-                    </View>
-                  </View>
-                ) : null}
-              </View>
+                  ) : null
+                }
+                discovering={discovering}
+                onRunDiagnosis={() => { void runFullDiagnosis(); }}
+                hasDiagnosisReport={Boolean(diagnosisReportUri)}
+                onShareDiagnosis={() => { void shareDiagnosisReport(); }}
+                onCopyDiagnosis={() => { void copyDiagnosisReport(); }}
+                onClearDiagnosisHistory={clearDiagnosticHistory}
+                processing={processing}
+                onImportScans={() => { void importScanImages(); }}
+                source={scannerSource}
+                onSelectSource={(source) => {
+                  setScannerSource(source);
+                  setScannerAdf(source === "adf");
+                }}
+                format={scannerFormat}
+                onChangeFormat={setScannerFormat}
+                duplex={scannerDuplex}
+                onToggleDuplex={() => setScannerDuplex((value) => !value)}
+                deskew={scannerDeskew}
+                onToggleDeskew={() => setScannerDeskew((value) => !value)}
+                removeBlanks={scannerBlankPages}
+                onToggleRemoveBlanks={() => setScannerBlankPages((value) => !value)}
+                dpi={scannerDpi}
+                color={scannerColor}
+                adf={scannerAdf}
+                pageCount={scanPages.length}
+                reviewOpen={scanReviewOpen}
+                onOpenReview={() => setScanReviewOpen(true)}
+                hasTarget={Boolean(selectedScanTarget)}
+                onStartScan={() => { void startScan(); }}
+                result={scanResult}
+                fileName={scanName}
+                onChangeFileName={setScanName}
+                onSave={() => { if (scanResult) void saveResultFile(scanResult, scanName); }}
+                onShare={() => { if (scanResult) shareResultFile(scanResult, scanName); }}
+              />
             )}
             {workspace === "id" && (
               <IdCardPanel
