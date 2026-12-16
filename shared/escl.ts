@@ -136,6 +136,24 @@ export function parseEsclScannerStatus(xml: string): EsclScannerStatus {
   };
 }
 
+/**
+ * One line describing a ScannerStatus document, for the scan report: state, feeder state,
+ * job states and image counts when the device publishes them. Observation only.
+ */
+export function summarizeEsclStatusXml(xml: string): string {
+  const parts = [`state=${elementText(xml, "State") ?? "?"}`];
+  const adf = elementText(xml, "AdfState");
+  if (adf) parts.push(`adf=${adf}`);
+  const reasons = elementTexts(xml, "StateReason").filter((reason) => reason.toLowerCase() !== "none");
+  if (reasons.length) parts.push(`reasons=${reasons.join(",")}`);
+  const jobs = elementTexts(xml, "JobState");
+  if (jobs.length) parts.push(`jobs=${jobs.join(",")}`);
+  const completed = elementText(xml, "ImagesCompleted");
+  const toTransfer = elementText(xml, "ImagesToTransfer");
+  if (completed !== null || toTransfer !== null) parts.push(`images=${completed ?? "?"} completed/${toTransfer ?? "?"} to transfer`);
+  return parts.join(", ");
+}
+
 function nearestResolution(requested: number, supported: number[]): number {
   if (!supported.length) return requested;
   let best = supported[0];

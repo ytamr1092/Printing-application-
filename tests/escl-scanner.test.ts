@@ -7,6 +7,7 @@ import {
   esclJobUrlCandidates,
   parseEsclCapabilities,
   parseEsclScannerStatus,
+  summarizeEsclStatusXml,
   resolveEsclJobUrl,
   resolveEsclSettings,
 } from "../shared/escl";
@@ -155,6 +156,13 @@ describe("eSCL capabilities", () => {
     expect(adjustments).toContain("format");
     expect(adjustments).not.toContain("source");
     expect(adjustments).not.toContain("duplex");
+  });
+
+  it("summarises a ScannerStatus document for the report", () => {
+    expect(summarizeEsclStatusXml(statusXml)).toBe("state=Idle");
+    const busy = `<scan:ScannerStatus xmlns:scan="s" xmlns:pwg="p"><pwg:State>Processing</pwg:State><scan:AdfState>ScannerAdfEmpty</scan:AdfState>
+      <scan:Jobs><scan:JobInfo><pwg:JobState>Processing</pwg:JobState><pwg:ImagesCompleted>2</pwg:ImagesCompleted><pwg:ImagesToTransfer>0</pwg:ImagesToTransfer></scan:JobInfo></scan:Jobs></scan:ScannerStatus>`;
+    expect(summarizeEsclStatusXml(busy)).toBe("state=Processing, adf=ScannerAdfEmpty, jobs=Processing, images=2 completed/0 to transfer");
   });
 
   it("reports a duplex request the feeder cannot do, and a glass request on a feeder-only device", () => {

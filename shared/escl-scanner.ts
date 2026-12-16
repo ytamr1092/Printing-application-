@@ -4,6 +4,7 @@ import {
   esclPageExtension,
   parseEsclCapabilities,
   parseEsclScannerStatus,
+  summarizeEsclStatusXml,
   esclJobUrlCandidates,
   resolveEsclJobUrl,
   resolveEsclSettings,
@@ -257,6 +258,25 @@ export async function preflightEscl(options: {
   }
   logEvent("scan", `eSCL preflight ok: ${baseUrl}, ${capabilities.makeAndModel ?? "unknown model"}, ${describeEsclStatus(status)}`);
   return { baseUrl, capabilities, status };
+}
+
+/**
+ * Feeder jobs end only when the printer answers 404 to "next page", which can take many
+ * seconds after the last sheet. One short status read after each page records what the
+ * printer says at that moment (state, feeder, job counts) so the report shows whether it
+ * already knows the job is finished. Observation only: it never changes what is scanned
+ * and never throws.
+ */
+async function noteStatusAfterPage(baseUrl: string, index: number, fetchImpl: FetchLike, trace?: ScanTrace): Promise<void> {
+  try {
+    const response = await request(`${baseUrl}/ScannerStatus`, { headers: { Accept: "application/xml, text/xml, */*" } }, 1500, fetchImpl);
+    if (!response.ok) return;
+    const summary = summarizeEsclStatusXml(await response.text());
+    logEvent("scan", `eSCL status after page ${index}: ${summary}`);
+    if (trace) traceNote(trace, `status after page ${index}: ${summary}`);
+  } catch {
+    // Advisory only.
+  }
 }
 
 export type JobCleanup = "deleted" | "gone" | "failed" | "pending";
@@ -525,6 +545,7 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
       if (trace) trace.pages.push({ index, mimeType, bytes: bytes.length });
       options.onStatus?.({ state: "in-progress" });
       if (ticket.inputSource === "Platen") break;
+      await noteStatusAfterPage(baseUrl, index, fetchImpl, trace);
     }
   } catch (error) {
     failure = error;
