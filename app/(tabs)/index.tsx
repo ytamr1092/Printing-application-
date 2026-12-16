@@ -17,7 +17,7 @@ import { ToolWorkflowScreen, type WorkflowResult } from "@/components/tool-workf
 import { ScreenContainer } from "@/components/screen-container";
 import { useColors } from "@/hooks/use-colors";
 import { canMergePdfs, hasAtLeastFiles } from "@/shared/file-operations";
-import { paperOptions, paperPresetById } from "@/shared/print-options";
+import { paperOptions, paperPresetById, supportedPaperWeights } from "@/shared/print-options";
 import { printProfiles, printProfileById } from "@/shared/print-profiles";
 import { hasBothIdFaces, isValidIpv4 } from "@/shared/device-operations";
 import { moveWorkflowItem, normalizeRotation, rotateSelectedFiles, rotateWorkflowFile, toggleSelected } from "@/shared/workflow-files";
@@ -64,6 +64,7 @@ import { HomeQuickActions } from "@/components/home/home-quick-actions";
 import { HomeBottomNav } from "@/components/home/home-bottom-nav";
 import { ResultsPanel, SmartPanel } from "@/components/home/workspace-panels";
 import { IdCardPanel } from "@/components/home/id-card-panel";
+import { PrintPanel } from "@/components/home/print-panel";
 import { HeaderAvatar, useShellLanguage } from "@/components/printpilot-shell";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 
@@ -5576,294 +5577,76 @@ export default function HomeScreen() {
               </View>
             )}
             {workspace === "print" && (
-              <View style={styles.workspacePanel}>
-                <WorkspaceTile
-                  icon="folder-open"
-                  title={t.chooseFile}
-                  hint={t.printHint}
-                  color={colors.primary}
-                  onPress={() => startTool("print")}
-                  colors={colors}
-                />
-                <NetworkDeviceSelector
-                  devices={networkDevices}
-                  mode="print"
-                  selectedPrintAddress={selectedPrintDevice?.address ?? null}
-                  selectedScanKey={scanTargetKey(selectedScanTarget)}
-                  discovering={wsdDiscovering}
-                  searched={wsdHasSearched}
-                  error={null}
-                  colors={colors}
-                  isArabic={isArabic}
-                  onDiscover={() => { void searchNetworkDevices(); }}
-                  onSelectPrint={selectPrintDevice}
-                  onSelectScan={selectScanDevice}
-                />
-                <Text
-                  style={[
-                    styles.workspacePreviewTitle,
-                    { color: colors.foreground },
-                  ]}
-                >
-                  {t.paper}
-                </Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: 7 }}
-                >
-                  {paperOptions.map((option) => (
-                    <Pressable
-                      key={option.id}
-                      onPress={() => setSelectedPaper(option.id)}
-                      style={[
-                        styles.workspaceSegment,
-                        {
-                          backgroundColor:
-                            selectedPaper === option.id
-                              ? colors.primaryFill
-                              : colors.surface,
-                          borderColor: colors.border,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          color:
-                            selectedPaper === option.id
-                              ? "#fff"
-                              : colors.foreground,
-                          fontSize: FONT_SIZE.secondary,
-                          fontWeight: "800",
-                        }}
-                      >
-                        {isArabic ? option.ar : option.en}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
-                <View style={styles.workspaceSegmentRow}>
-                  {["70 g/m²", "80 g/m²", "120 g/m²", "200 g/m²"].map(
-                    (value) => (
-                      <Pressable
-                        key={value}
-                        onPress={() => setSelectedWeight(value)}
-                        style={[
-                          styles.workspaceSegment,
-                          {
-                            backgroundColor:
-                              selectedWeight === value
-                                ? colors.primaryFill
-                                : colors.surface,
-                            borderColor: colors.border,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={{
-                            color:
-                              selectedWeight === value
-                                ? "#fff"
-                                : colors.foreground,
-                            fontSize: FONT_SIZE.secondary,
-                            fontWeight: "800",
-                          }}
-                        >
-                          {value}
-                        </Text>
-                      </Pressable>
-                    ),
-                  )}
-                </View>
-                <View style={styles.workspaceSegmentRow}>
-                  {(["portrait", "landscape"] as const).map((value) => (
-                    <Pressable
-                      key={value}
-                      onPress={() => setOrientation(value)}
-                      style={[
-                        styles.workspaceSegment,
-                        {
-                          backgroundColor:
-                            orientation === value
-                              ? colors.primaryFill
-                              : colors.surface,
-                          borderColor: colors.border,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          color:
-                            orientation === value ? "#fff" : colors.foreground,
-                          fontSize: FONT_SIZE.secondary,
-                          fontWeight: "800",
-                        }}
-                      >
-                        {value === "portrait" ? t.portrait : t.landscape}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-                <Pressable
-                  onPress={() => setDuplex((value) => !value)}
-                  style={[
-                    styles.workspaceSegment,
-                    {
-                      backgroundColor: duplex ? colors.primaryFill : colors.surface,
-                      borderColor: colors.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={{
-                      color: duplex ? "#fff" : colors.foreground,
-                      fontSize: FONT_SIZE.secondary,
-                      fontWeight: "800",
-                      textAlign: "center",
-                    }}
-                  >
-                    {duplex ? t.duplex : t.oneSided}
-                  </Text>
-                </Pressable>
-                <View
-                  style={[
-                    styles.advancedCard,
-                    {
-                      backgroundColor: colors.background,
-                      borderColor: colors.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[styles.advancedTitle, { color: colors.foreground }]}
-                  >
-                    {t.advanced}
-                  </Text>
-                  <TextInput
-                    value={copies}
-                    onChangeText={setCopies}
-                    keyboardType="number-pad"
-                    placeholder={t.copies}
-                    placeholderTextColor={colors.muted}
-                    style={[
-                      styles.workspaceInput,
-                      { color: colors.foreground, borderColor: colors.border },
-                    ]}
-                  />
-                  <TextInput
-                    value={printPages}
-                    onChangeText={setPrintPages}
-                    placeholder={`${t.pageRange} — 1-3,5`}
-                    placeholderTextColor={colors.muted}
-                    style={[
-                      styles.workspaceInput,
-                      { color: colors.foreground, borderColor: colors.border },
-                    ]}
-                  />
-                  <Text style={[styles.settingLabel, { color: colors.muted }]}>
-                    {t.colorMode}
-                  </Text>
-                  <SettingPills
-                    values={[
-                      { value: "color", label: t.color },
-                      { value: "bw", label: t.bw },
-                    ]}
-                    selected={colorMode}
+              <PrintPanel
+                labels={{
+                  chooseFile: t.chooseFile,
+                  printHint: t.printHint,
+                  paper: t.paper,
+                  portrait: t.portrait,
+                  landscape: t.landscape,
+                  duplex: t.duplex,
+                  oneSided: t.oneSided,
+                  advanced: t.advanced,
+                  copies: t.copies,
+                  pageRange: t.pageRange,
+                  colorMode: t.colorMode,
+                  color: t.color,
+                  bw: t.bw,
+                  scale: t.scale,
+                  fitPage: t.fitPage,
+                  actualSize: t.actualSize,
+                  fillPage: t.fillPage,
+                  duplexEdge: t.duplexEdge,
+                  longEdge: t.longEdge,
+                  shortEdge: t.shortEdge,
+                  margins: t.margins,
+                  collate: t.collate,
+                  previewPrint: t.previewPrint,
+                }}
+                isArabic={isArabic}
+                deviceSelector={
+                  <NetworkDeviceSelector
+                    devices={networkDevices}
+                    mode="print"
+                    selectedPrintAddress={selectedPrintDevice?.address ?? null}
+                    selectedScanKey={scanTargetKey(selectedScanTarget)}
+                    discovering={wsdDiscovering}
+                    searched={wsdHasSearched}
+                    error={null}
                     colors={colors}
-                    onSelect={(value) => setColorMode(value as "color" | "bw")}
+                    isArabic={isArabic}
+                    onDiscover={() => { void searchNetworkDevices(); }}
+                    onSelectPrint={selectPrintDevice}
+                    onSelectScan={selectScanDevice}
                   />
-                  <Text style={[styles.settingLabel, { color: colors.muted }]}>
-                    {t.scale}
-                  </Text>
-                  <SettingPills
-                    values={[
-                      { value: "fit", label: t.fitPage },
-                      { value: "actual", label: t.actualSize },
-                      { value: "fill", label: t.fillPage },
-                    ]}
-                    selected={printScale}
-                    colors={colors}
-                    onSelect={(value) =>
-                      setPrintScale(value as typeof printScale)
-                    }
-                  />
-                  <Text style={[styles.settingLabel, { color: colors.muted }]}>
-                    {t.duplexEdge}
-                  </Text>
-                  <SettingPills
-                    values={[
-                      { value: "long", label: t.longEdge },
-                      { value: "short", label: t.shortEdge },
-                    ]}
-                    selected={duplexEdge}
-                    colors={colors}
-                    onSelect={(value) =>
-                      setDuplexEdge(value as "long" | "short")
-                    }
-                  />
-                  <TextInput
-                    value={printMargins}
-                    onChangeText={setPrintMargins}
-                    keyboardType="decimal-pad"
-                    placeholder={t.margins}
-                    placeholderTextColor={colors.muted}
-                    style={[
-                      styles.workspaceInput,
-                      { color: colors.foreground, borderColor: colors.border },
-                    ]}
-                  />
-                  <Pressable
-                    onPress={() => setPrintCollate((value) => !value)}
-                    style={[
-                      styles.settingToggle,
-                      { borderColor: colors.border },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: printCollate ? colors.primary : colors.muted,
-                        fontWeight: "800",
-                        fontSize: FONT_SIZE.secondary,
-                      }}
-                    >
-                      {t.collate}: {printCollate ? "ON" : "OFF"}
-                    </Text>
-                  </Pressable>
-                </View>
-                <View
-                  style={[
-                    styles.workspacePreviewCard,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                    },
-                  ]}
-                >
-                  <Icon name="visibility" color={colors.primary} size={24} />
-                  <Text
-                    style={[
-                      styles.workspacePreviewTitle,
-                      { color: colors.foreground },
-                    ]}
-                  >
-                    {t.previewPrint}
-                  </Text>
-                  <Text style={[styles.workspaceHint, { color: colors.muted }]}>
-                    {paper.ar} · {selectedWeight} ·{" "}
-                    {colorMode === "color" ? t.color : t.bw} ·{" "}
-                    {duplex ? t.duplex : t.oneSided}
-                  </Text>
-                  <Pressable
-                    onPress={() => startTool("print")}
-                    style={[
-                      styles.workspacePrimary,
-                      { backgroundColor: colors.primaryFill },
-                    ]}
-                  >
-                    <Text style={styles.printButtonText}>{t.previewPrint}</Text>
-                  </Pressable>
-                </View>
-              </View>
+                }
+                paperOptions={paperOptions}
+                selectedPaper={selectedPaper}
+                onSelectPaper={setSelectedPaper}
+                paperName={paper.ar}
+                weights={supportedPaperWeights}
+                selectedWeight={selectedWeight}
+                onSelectWeight={setSelectedWeight}
+                orientation={orientation}
+                onSelectOrientation={setOrientation}
+                duplex={duplex}
+                onToggleDuplex={() => setDuplex((value) => !value)}
+                duplexEdge={duplexEdge}
+                onChangeDuplexEdge={setDuplexEdge}
+                copies={copies}
+                onChangeCopies={setCopies}
+                pages={printPages}
+                onChangePages={setPrintPages}
+                colorMode={colorMode}
+                onChangeColorMode={setColorMode}
+                scale={printScale}
+                onChangeScale={setPrintScale}
+                margins={printMargins}
+                onChangeMargins={setPrintMargins}
+                collate={printCollate}
+                onToggleCollate={() => setPrintCollate((value) => !value)}
+                onOpenTool={() => startTool("print")}
+              />
             )}
             {workspace === "scan" && (
               <View style={styles.workspacePanel}>
