@@ -1,0 +1,86 @@
+import React from "react";
+import { act, create, type ReactTestInstance } from "react-test-renderer";
+import { describe, expect, it, vi } from "vitest";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+vi.mock("react-native", async () => {
+  const reactModule = await import("react");
+  const ReactApi = reactModule.default ?? reactModule;
+  const host =
+    (tag: string) =>
+    ({ children, onPress, ...props }: Record<string, any>) =>
+      ReactApi.createElement(tag, { ...props, ...(onPress ? { onClick: onPress } : {}) }, children);
+  return {
+    Platform: { OS: "android" },
+    Pressable: host("button"),
+    ScrollView: host("div"),
+    StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
+    Text: host("span"),
+    TextInput: host("input"),
+    View: host("div"),
+  };
+});
+
+vi.mock("@/hooks/use-colors", () => ({
+  useColors: () => ({
+    primaryFill: "#2563EB",
+    background: "#FFFFFF",
+    surface: "#F8FAFC",
+    foreground: "#111111",
+    muted: "#5F5F5F",
+    border: "#D8E0E8",
+  }),
+}));
+
+import { ResultsPanel, SmartPanel } from "../components/home/workspace-panels";
+
+function nodeText(node: ReactTestInstance | string): string {
+  return typeof node === "string" ? node : node.children.map(nodeText).join("");
+}
+
+function render(element: React.ReactElement) {
+  let renderer!: ReturnType<typeof create>;
+  act(() => {
+    renderer = create(element);
+  });
+  return renderer;
+}
+
+describe("workspace panels", () => {
+  it("lists every finished task in order", () => {
+    const renderer = render(React.createElement(ResultsPanel, { tasks: ["Merged 2 files", "Saved scan"], emptyLabel: "Nothing yet" }));
+    const lines = renderer.root.findAllByType("span").map(nodeText);
+    expect(lines).toEqual(["Merged 2 files", "Saved scan"]);
+  });
+
+  it("shows the hint when there are no tasks", () => {
+    const renderer = render(React.createElement(ResultsPanel, { tasks: [], emptyLabel: "Nothing yet" }));
+    expect(renderer.root.findAllByType("span").map(nodeText)).toEqual(["Nothing yet"]);
+  });
+
+  it("passes typed text and the run press on to the caller", () => {
+    const onChangeCommand = vi.fn();
+    const onExecute = vi.fn();
+    const renderer = render(
+      React.createElement(SmartPanel, {
+        title: "Smart",
+        hint: "Type a command",
+        placeholder: "e.g. print 2 copies",
+        executeLabel: "Run",
+        command: "print",
+        onChangeCommand,
+        onExecute,
+      }),
+    );
+    const field = renderer.root.findByType("input");
+    expect(field.props.value).toBe("print");
+    expect(field.props.placeholder).toBe("e.g. print 2 copies");
+    act(() => field.props.onChangeText("print 2 copies"));
+    expect(onChangeCommand).toHaveBeenCalledWith("print 2 copies");
+    const button = renderer.root.findByType("button");
+    expect(nodeText(button)).toBe("Run");
+    act(() => button.props.onClick());
+    expect(onExecute).toHaveBeenCalledTimes(1);
+  });
+});
