@@ -62,6 +62,7 @@ import { MediaToolsScreen, type MediaTool } from "@/components/home/media-tools-
 import { WorkspaceHeader } from "@/components/home/workspace-header";
 import { HomeQuickActions } from "@/components/home/home-quick-actions";
 import { HomeBottomNav } from "@/components/home/home-bottom-nav";
+import { ResultsPanel, SmartPanel } from "@/components/home/workspace-panels";
 import { HeaderAvatar, useShellLanguage } from "@/components/printpilot-shell";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 
@@ -6309,77 +6310,17 @@ export default function HomeScreen() {
                 </Pressable>
               </View>
             )}
-            {workspace === "results" && (
-              <View
-                style={[
-                  styles.workspacePreviewCard,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: colors.border,
-                  },
-                ]}
-              >
-                {tasks.length ? (
-                  tasks.map((task) => (
-                    <Text
-                      key={task}
-                      style={[styles.resultText, { color: colors.foreground }]}
-                    >
-                      {task}
-                    </Text>
-                  ))
-                ) : (
-                  <Text style={[styles.workspaceHint, { color: colors.muted }]}>
-                    {t.noResults}
-                  </Text>
-                )}
-              </View>
-            )}
+            {workspace === "results" && <ResultsPanel tasks={tasks} emptyLabel={t.noResults} />}
             {workspace === "ai" && (
-              <View
-                style={[
-                  styles.workspacePreviewCard,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: colors.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.workspacePreviewTitle,
-                    { color: colors.foreground },
-                  ]}
-                >
-                  {t.smart}
-                </Text>
-                <Text style={[styles.workspaceHint, { color: colors.muted }]}>
-                  {t.smartHint}
-                </Text>
-                <TextInput
-                  value={command}
-                  onChangeText={setCommand}
-                  placeholder={t.placeholder}
-                  placeholderTextColor={colors.muted}
-                  style={[
-                    styles.workspaceInput,
-                    {
-                      color: colors.foreground,
-                      backgroundColor: colors.background,
-                      borderColor: colors.border,
-                    },
-                  ]}
-                />
-                <Pressable
-                  onPress={actionComing}
-                  style={[
-                    styles.workspacePrimary,
-                    { backgroundColor: colors.primaryFill },
-                  ]}
-                >
-                  <Text style={styles.printButtonText}>{t.execute}</Text>
-                </Pressable>
-              </View>
+              <SmartPanel
+                title={t.smart}
+                hint={t.smartHint}
+                placeholder={t.placeholder}
+                executeLabel={t.execute}
+                command={command}
+                onChangeCommand={setCommand}
+                onExecute={actionComing}
+              />
             )}
           </View>
         )}
