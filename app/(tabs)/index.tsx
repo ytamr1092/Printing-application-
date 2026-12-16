@@ -63,6 +63,7 @@ import { WorkspaceHeader } from "@/components/home/workspace-header";
 import { HomeQuickActions } from "@/components/home/home-quick-actions";
 import { HomeBottomNav } from "@/components/home/home-bottom-nav";
 import { ResultsPanel, SmartPanel } from "@/components/home/workspace-panels";
+import { IdCardPanel } from "@/components/home/id-card-panel";
 import { HeaderAvatar, useShellLanguage } from "@/components/printpilot-shell";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 
@@ -6138,177 +6139,36 @@ export default function HomeScreen() {
               </View>
             )}
             {workspace === "id" && (
-              <View style={styles.workspacePanel}>
-                <View
-                  style={[
-                    styles.workspacePreviewCard,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                    },
-                  ]}
-                >
-                  <Icon name="badge" color={colors.warning} size={28} />
-                  <Text
-                    style={[
-                      styles.workspacePreviewTitle,
-                      { color: colors.foreground },
-                    ]}
-                  >
-                    {t.idWizard}
-                  </Text>
-                  <Text style={[styles.workspaceHint, { color: colors.muted }]}>
-                    {t.idWizardHint}
-                  </Text>
-                </View>
-                <View style={styles.workspaceSegmentRow}>
-                  <Pressable
-                    onPress={() => startTool("id")}
-                    style={[
-                      styles.workspacePrimary,
-                      {
-                        backgroundColor: colors.surface,
-                        borderColor: colors.border,
-                        borderWidth: 1,
-                      },
-                    ]}
-                  >
-                    <Icon
-                      name="photo-library"
-                      color={colors.primary}
-                      size={18}
-                    />
-                    <Text
-                      style={[
-                        styles.backButtonText,
-                        { color: colors.foreground },
-                      ]}
-                    >
-                      {t.idFront}
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => startTool("id")}
-                    style={[
-                      styles.workspacePrimary,
-                      {
-                        backgroundColor: colors.surface,
-                        borderColor: colors.border,
-                        borderWidth: 1,
-                      },
-                    ]}
-                  >
-                    <Icon
-                      name="photo-library"
-                      color={colors.primary}
-                      size={18}
-                    />
-                    <Text
-                      style={[
-                        styles.backButtonText,
-                        { color: colors.foreground },
-                      ]}
-                    >
-                      {t.idBack}
-                    </Text>
-                  </Pressable>
-                </View>
-                <View
-                  style={[
-                    styles.advancedCard,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[styles.advancedTitle, { color: colors.foreground }]}
-                  >
-                    {t.advanced}
-                  </Text>
-                  <Text style={[styles.settingLabel, { color: colors.muted }]}>
-                    {t.idSize}
-                  </Text>
-                  <SettingPills
-                    values={[
-                      { value: "fit", label: t.idFit },
-                      { value: "actual", label: t.idActual },
-                    ]}
-                    selected={idSize}
-                    colors={colors}
-                    onSelect={(value) => setIdSize(value as typeof idSize)}
-                  />
-                  <Text style={[styles.settingLabel, { color: colors.muted }]}>
-                    {t.idMargin}
-                  </Text>
-                  <TextInput
-                    value={idMargin}
-                    onChangeText={setIdMargin}
-                    keyboardType="decimal-pad"
-                    placeholder={t.idMargin}
-                    placeholderTextColor={colors.muted}
-                    style={[
-                      styles.workspaceInput,
-                      { color: colors.foreground, borderColor: colors.border },
-                    ]}
-                  />
-                  <Text style={[styles.settingLabel, { color: colors.muted }]}>
-                    {t.copies}
-                  </Text>
-                  <TextInput
-                    value={idCopies}
-                    onChangeText={(value) => setIdCopies(value.replace(/\D/g, ""))}
-                    keyboardType="number-pad"
-                    placeholder={t.copies}
-                    placeholderTextColor={colors.muted}
-                    style={[
-                      styles.workspaceInput,
-                      { color: colors.foreground, borderColor: colors.border },
-                    ]}
-                  />
-                  <Text style={[styles.settingLabel, { color: colors.muted }]}> 
-                    {t.quality}
-                  </Text>
-                  <SettingPills
-                    values={[
-                      { value: "standard", label: t.standard },
-                      { value: "high", label: t.high },
-                    ]}
-                    selected={idQuality}
-                    colors={colors}
-                    onSelect={(value) =>
-                      setIdQuality(value as typeof idQuality)
-                    }
-                  />
-                </View>
-                <Pressable
-                  onPress={() => startTool("id")}
-                  style={[
-                    styles.workspacePrimary,
-                    { backgroundColor: colors.primaryFill },
-                  ]}
-                >
-                  <Icon name="visibility" color="#fff" size={18} />
-                  <Text style={styles.printButtonText}>{t.previewId}</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => startTool("id")}
-                  disabled={!idFrontUri || !idBackUri}
-                  style={[
-                    styles.workspacePrimary,
-                    {
-                      backgroundColor:
-                        idFrontUri && idBackUri
-                          ? colors.primaryFill
-                          : colors.border,
-                    },
-                  ]}
-                >
-                  <Icon name="picture-as-pdf" color="#fff" size={18} />
-                  <Text style={styles.printButtonText}>{t.makeIdPdf}</Text>
-                </Pressable>
-              </View>
+              <IdCardPanel
+                labels={{
+                  wizard: t.idWizard,
+                  wizardHint: t.idWizardHint,
+                  front: t.idFront,
+                  back: t.idBack,
+                  advanced: t.advanced,
+                  size: t.idSize,
+                  fit: t.idFit,
+                  actual: t.idActual,
+                  margin: t.idMargin,
+                  copies: t.copies,
+                  quality: t.quality,
+                  standard: t.standard,
+                  high: t.high,
+                  preview: t.previewId,
+                  makePdf: t.makeIdPdf,
+                }}
+                size={idSize}
+                onChangeSize={setIdSize}
+                margin={idMargin}
+                onChangeMargin={setIdMargin}
+                copies={idCopies}
+                onChangeCopies={setIdCopies}
+                quality={idQuality}
+                onChangeQuality={setIdQuality}
+                frontUri={idFrontUri}
+                backUri={idBackUri}
+                onOpenTool={() => startTool("id")}
+              />
             )}
             {workspace === "results" && <ResultsPanel tasks={tasks} emptyLabel={t.noResults} />}
             {workspace === "ai" && (
