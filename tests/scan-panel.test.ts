@@ -130,12 +130,13 @@ describe("Scan panel", () => {
   });
 
   it("lets the person choose the resolution and the colour mode", () => {
-    const { renderer, props } = setup();
+    const onChangeDpi = vi.fn();
+    const { renderer, props } = setup({ onChangeDpi });
     expect(pill(renderer, "300").parent!.props["data-selected"]).toBe("300");
     act(() => pill(renderer, "200").props.onClick());
     act(() => pill(renderer, "600").props.onClick());
     act(() => pill(renderer, "bw").props.onClick());
-    expect(props.onChangeDpi.mock.calls).toEqual([["200"], ["600"]]);
+    expect(onChangeDpi.mock.calls).toEqual([["200"], ["600"]]);
     expect(props.onChangeColor).toHaveBeenCalledWith("bw");
     expect(texts(renderer)).toContain("Colour mode");
   });
