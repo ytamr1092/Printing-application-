@@ -3130,7 +3130,7 @@ export default function HomeScreen() {
                 { alignItems: isArabic ? "flex-end" : "flex-start" },
               ]}
             >
-              <InlineGreeting height={54} color={colors.primary} />
+              {isArabic ? <InlineGreeting height={54} color={colors.primary} /> : null}
               <Text style={[styles.eyebrow, { color: colors.muted }]}> 
                 {t.greeting}
               </Text>

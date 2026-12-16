@@ -1,7 +1,8 @@
 import { useColors } from "@/hooks/use-colors";
+import { useShellState } from "@/components/printpilot-shell/theme/store";
 import * as SplashScreen from "expo-splash-screen";
 import { memo, useEffect, useRef, useState } from "react";
-import { Animated, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Animated, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
 import { APP_FONT_FAMILY } from "@/components/app-text";
@@ -68,6 +69,8 @@ function Greeting({ progress, ink, glow }: { progress: number; ink: string; glow
 
 export function AnimatedSplash() {
   const colors = useColors();
+  // The drawn greeting is Arabic calligraphy, so the English app shows its name instead.
+  const arabic = useShellState().language === "ar";
   const [visible, setVisible] = useState(true);
   const [progress, setProgress] = useState(0);
   const subtitleOpacity = useRef(new Animated.Value(0)).current;
@@ -108,11 +111,17 @@ export function AnimatedSplash() {
 
   return (
     <Animated.View style={[styles.overlay, { opacity: overlayOpacity, backgroundColor: colors.background }]} pointerEvents="none">
-      <View style={styles.writingBlock} accessible accessibilityLabel="أهلا د.يوسف">
-        <Greeting progress={progress} ink={colors.foreground} glow={colors.primary} />
-      </View>
+      {arabic ? (
+        <View style={styles.writingBlock} accessible accessibilityLabel="أهلا د.يوسف">
+          <Greeting progress={progress} ink={colors.foreground} glow={colors.primary} />
+        </View>
+      ) : (
+        <View style={styles.writingBlock}>
+          <Text style={{ color: colors.foreground, fontSize: 36, fontWeight: "700", textAlign: "center" }}>PrintPilot Smart</Text>
+        </View>
+      )}
       <Animated.Text style={[styles.subtitle, { opacity: subtitleOpacity, color: colors.muted }]}>
-        مركزك الذكي للطباعة والمستندات
+        {arabic ? "مركزك الذكي للطباعة والمستندات" : "Your smart hub for printing and documents"}
       </Animated.Text>
     </Animated.View>
   );
