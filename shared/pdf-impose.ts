@@ -127,6 +127,11 @@ export async function imposePdf(
   const sourcePages = source.getPages();
   const usable = options.pages.filter((i) => i >= 0 && i < sourcePages.length);
   if (!usable.length) throw new Error("No pages to print");
+  // pdf-lib refuses to embed a page that has no content stream (a truly blank page); give it an empty one.
+  for (const index of usable) {
+    const page = sourcePages[index];
+    if (!page.node.Contents()) page.getContentStream();
+  }
   const embedded = await output.embedPages(usable.map((i: number) => sourcePages[i]));
 
   const first = sourcePages[usable[0]].getSize();
