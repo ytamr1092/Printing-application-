@@ -66,6 +66,7 @@ import { ResultsPanel, SmartPanel } from "@/components/home/workspace-panels";
 import { IdCardPanel } from "@/components/home/id-card-panel";
 import { PrintPanel } from "@/components/home/print-panel";
 import { ScanPanel } from "@/components/home/scan-panel";
+import { PdfNumberingCard, PdfToolsPanel } from "@/components/home/pdf-panels";
 import { HeaderAvatar, useShellLanguage } from "@/components/printpilot-shell";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 
@@ -5195,387 +5196,94 @@ export default function HomeScreen() {
               {t.workspaceActions}
             </Text>
             {workspace === "pdf" && (
-              <View style={styles.workspaceGrid}>
-                <WorkspaceTile
-                  icon="merge-type"
-                  title={t.merge}
-                  hint={t.mergeHint}
-                  color={colors.primary}
-                  onPress={() => startTool("merge")}
-                  colors={colors}
-                />
-                <WorkspaceTile
-                  icon="photo-library"
-                  title={t.images}
-                  hint={t.imagesHint}
-                  color={colors.accent}
-                  onPress={() => startTool("images")}
-                  colors={colors}
-                />
-                <WorkspaceTile
-                  icon="photo-filter"
-                  title={t.extract}
-                  hint={t.extractHint}
-                  color={colors.warning}
-                  onPress={() => startTool("extract")}
-                  colors={colors}
-                />
-                <WorkspaceTile
-                  icon="format-list-numbered"
-                  title={t.numbering}
-                  hint={t.numberingHint}
-                  color={colors.accentBright}
-                  onPress={() => startTool("numbering")}
-                  colors={colors}
-                />
-                <WorkspaceTile
-                  icon="view-list"
-                  title={t.pageEditor}
-                  hint={t.pageEditorHint}
-                  color={colors.primary}
-                  onPress={() => startTool("pages")}
-                  colors={colors}
-                />
-                <WorkspaceTile
-                  icon="compress"
-                  title={isArabic ? "ضغط PDF" : "Compress PDF"}
-                  hint={isArabic ? "تصغير حجم الملف" : "Make the file smaller"}
-                  color={colors.warning}
-                  onPress={() => setMediaTool("compress")}
-                  colors={colors}
-                />
-                <WorkspaceTile
-                  icon="transform"
-                  title={isArabic ? "تحويل الصور" : "Convert images"}
-                  hint={isArabic ? "PNG و JPG وتصغير الأبعاد" : "PNG, JPG and resizing"}
-                  color={colors.accent}
-                  onPress={() => setMediaTool("convert")}
-                  colors={colors}
-                />
-                <WorkspaceTile
-                  icon="description"
-                  title={isArabic ? "PDF إلى Word" : "PDF to Word"}
-                  hint={isArabic ? "ملف docx بنفس الشكل" : "A .docx that looks the same"}
-                  color={colors.primary}
-                  onPress={() => setMediaTool("toword")}
-                  colors={colors}
-                />
-                <WorkspaceTile
-                  icon="slideshow"
-                  title={isArabic ? "PDF إلى PowerPoint" : "PDF to PowerPoint"}
-                  hint={isArabic ? "شريحة لكل صفحة" : "One slide per page"}
-                  color={colors.accent}
-                  onPress={() => setMediaTool("topptx")}
-                  colors={colors}
-                />
-              </View>
-            )}
-            {workspace === "pdf" && (
-              <View
-                style={[
-                  styles.advancedCard,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: colors.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={[styles.advancedTitle, { color: colors.foreground }]}
-                >
-                  {t.advanced}
-                </Text>
-                <Text style={[styles.settingLabel, { color: colors.muted }]}>
-                  {t.imageFit}
-                </Text>
-                <SettingPills
-                  values={[
-                    { value: "contain", label: t.contain },
-                    { value: "fill", label: t.fill },
-                  ]}
-                  selected={imageFit}
-                  colors={colors}
-                  onSelect={(value) => setImageFit(value as typeof imageFit)}
-                />
-                <Text style={[styles.settingLabel, { color: colors.muted }]}>
-                  {t.extractFormat}
-                </Text>
-                <SettingPills
-                  values={[
-                    { value: "jpg", label: "JPG" },
-                    { value: "png", label: "PNG" },
-                  ]}
-                  selected={extractFormat}
-                  colors={colors}
-                  onSelect={(value) =>
-                    setExtractFormat(value as typeof extractFormat)
-                  }
-                />
-              </View>
+              <PdfToolsPanel
+                labels={{
+                  merge: t.merge,
+                  mergeHint: t.mergeHint,
+                  images: t.images,
+                  imagesHint: t.imagesHint,
+                  extract: t.extract,
+                  extractHint: t.extractHint,
+                  numbering: t.numbering,
+                  numberingHint: t.numberingHint,
+                  pageEditor: t.pageEditor,
+                  pageEditorHint: t.pageEditorHint,
+                  advanced: t.advanced,
+                  imageFit: t.imageFit,
+                  contain: t.contain,
+                  fill: t.fill,
+                  extractFormat: t.extractFormat,
+                }}
+                isArabic={isArabic}
+                onStartTool={startTool}
+                onOpenMediaTool={setMediaTool}
+                imageFit={imageFit}
+                onChangeImageFit={setImageFit}
+                extractFormat={extractFormat}
+                onChangeExtractFormat={setExtractFormat}
+              />
             )}
             {workspace === "pdf" && numberingFile && (
-              <View
-                style={[
-                  styles.workspacePreviewCard,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: colors.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.workspacePreviewTitle,
-                    { color: colors.foreground },
-                  ]}
-                >
-                  {t.numberingSettings}
-                </Text>
-                <Text style={[styles.workspaceHint, { color: colors.muted }]}>
-                  {numberingFile.name} · {numberingFile.pages}{" "}
-                  {isArabic ? "صفحة" : "pages"}
-                </Text>
-                <TextInput
-                  value={numberFormat}
-                  onChangeText={setNumberFormat}
-                  style={[
-                    styles.workspaceInput,
-                    {
-                      color: colors.foreground,
-                      backgroundColor: colors.background,
-                      borderColor: colors.border,
-                    },
-                  ]}
-                />
-                <View style={styles.workspaceSegmentRow}>
-                  {(["left", "center", "right"] as NumberPosition[]).map(
-                    (value) => (
-                      <Pressable
-                        key={value}
-                        onPress={() => setNumberPosition(value)}
-                        style={[
-                          styles.workspaceSegment,
-                          {
-                            backgroundColor:
-                              numberPosition === value
-                                ? colors.primaryFill
-                                : colors.background,
-                            borderColor: colors.border,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={{
-                            color:
-                              numberPosition === value
-                                ? "#fff"
-                                : colors.foreground,
-                            fontSize: FONT_SIZE.secondary,
-                            fontWeight: "800",
-                          }}
-                        >
-                          {value === "left"
-                            ? t.numberLeft
-                            : value === "center"
-                              ? t.numberCenter
-                              : t.numberRight}
-                        </Text>
-                      </Pressable>
-                    ),
-                  )}
-                </View>
-                <View
-                  style={[
-                    styles.advancedCard,
-                    {
-                      backgroundColor: colors.background,
-                      borderColor: colors.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[styles.advancedTitle, { color: colors.foreground }]}
-                  >
-                    {t.advanced}
-                  </Text>
-                  <Text style={[styles.settingLabel, { color: colors.muted }]}>
-                    {t.orientation}
-                  </Text>
-                  <SettingPills
-                    values={[
-                      { value: "top", label: t.numberTop },
-                      { value: "middle", label: t.numberMiddle },
-                      { value: "bottom", label: t.numberBottom },
-                    ]}
-                    selected={numberVertical}
-                    colors={colors}
-                    onSelect={(value) =>
-                      setNumberVertical(value as NumberVertical)
-                    }
-                  />
-                  <View style={styles.settingsInputRow}>
-                    <TextInput
-                      value={numberMargin}
-                      onChangeText={setNumberMargin}
-                      keyboardType="decimal-pad"
-                      placeholder={t.numberMargin}
-                      placeholderTextColor={colors.muted}
-                      style={[
-                        styles.workspaceInput,
-                        styles.settingsInputHalf,
-                        {
-                          color: colors.foreground,
-                          borderColor: colors.border,
-                        },
-                      ]}
-                    />
-                    <TextInput
-                      value={numberSize}
-                      onChangeText={setNumberSize}
-                      keyboardType="decimal-pad"
-                      placeholder={t.numberSize}
-                      placeholderTextColor={colors.muted}
-                      style={[
-                        styles.workspaceInput,
-                        styles.settingsInputHalf,
-                        {
-                          color: colors.foreground,
-                          borderColor: colors.border,
-                        },
-                      ]}
-                    />
-                  </View>
-                  <View style={styles.settingsInputRow}>
-                    <TextInput
-                      value={numberFrom}
-                      onChangeText={setNumberFrom}
-                      keyboardType="number-pad"
-                      placeholder={t.numberFrom}
-                      placeholderTextColor={colors.muted}
-                      style={[
-                        styles.workspaceInput,
-                        styles.settingsInputHalf,
-                        {
-                          color: colors.foreground,
-                          borderColor: colors.border,
-                        },
-                      ]}
-                    />
-                    <TextInput
-                      value={numberTo}
-                      onChangeText={setNumberTo}
-                      keyboardType="number-pad"
-                      placeholder={t.numberTo}
-                      placeholderTextColor={colors.muted}
-                      style={[
-                        styles.workspaceInput,
-                        styles.settingsInputHalf,
-                        {
-                          color: colors.foreground,
-                          borderColor: colors.border,
-                        },
-                      ]}
-                    />
-                  </View>
-                  <TextInput
-                    value={numberStart}
-                    onChangeText={setNumberStart}
-                    keyboardType="number-pad"
-                    placeholder={t.numberStart}
-                    placeholderTextColor={colors.muted}
-                    style={[
-                      styles.workspaceInput,
-                      { color: colors.foreground, borderColor: colors.border },
-                    ]}
-                  />
-                  <Text style={[styles.settingLabel, { color: colors.muted }]}>
-                    {t.numberWhich}
-                  </Text>
-                  <SettingPills
-                    values={[
-                      { value: "all", label: t.numberAll },
-                      { value: "odd", label: t.numberOdd },
-                      { value: "even", label: t.numberEven },
-                    ]}
-                    selected={numberWhich}
-                    colors={colors}
-                    onSelect={(value) => setNumberWhich(value as NumberWhich)}
-                  />
-                  <Text style={[styles.settingLabel, { color: colors.muted }]}>
-                    {t.numberNumerals}
-                  </Text>
-                  <SettingPills
-                    values={[
-                      { value: "latin", label: "123" },
-                      { value: "indic", label: "١٢٣" },
-                      { value: "roman-u", label: "I II" },
-                      { value: "roman-l", label: "i ii" },
-                    ]}
-                    selected={numberNumerals}
-                    colors={colors}
-                    onSelect={(value) =>
-                      setNumberNumerals(value as NumberNumerals)
-                    }
-                  />
-                  <Text style={[styles.settingLabel, { color: colors.muted }]}>
-                    {t.numberFont}
-                  </Text>
-                  <SettingPills
-                    values={[
-                      { value: "helvetica", label: "Helvetica" },
-                      { value: "times", label: "Times" },
-                      { value: "courier", label: "Courier" },
-                    ]}
-                    selected={numberFont}
-                    colors={colors}
-                    onSelect={(value) => setNumberFont(value as NumberFont)}
-                  />
-                  <Pressable
-                    onPress={() => setNumberBold((value) => !value)}
-                    style={[
-                      styles.settingToggle,
-                      { borderColor: colors.border },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: numberBold ? colors.primary : colors.muted,
-                        fontWeight: "800",
-                        fontSize: FONT_SIZE.secondary,
-                      }}
-                    >
-                      {t.numberBold}: {numberBold ? "ON" : "OFF"}
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => setNumberMirror((value) => !value)}
-                    style={[
-                      styles.settingToggle,
-                      { borderColor: colors.border },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: numberMirror ? colors.primary : colors.muted,
-                        fontWeight: "800",
-                        fontSize: FONT_SIZE.secondary,
-                      }}
-                    >
-                      {t.numberMirror}: {numberMirror ? "ON" : "OFF"}
-                    </Text>
-                  </Pressable>
-                </View>
-                <Pressable
-                  onPress={numberPdf}
-                  style={[
-                    styles.workspacePrimary,
-                    { backgroundColor: colors.primaryFill },
-                  ]}
-                >
-                  <Icon name="format-list-numbered" color="#fff" size={18} />
-                  <Text style={styles.printButtonText}>{t.runNumbering}</Text>
-                </Pressable>
-              </View>
+              <PdfNumberingCard
+                labels={{
+                  numberingSettings: t.numberingSettings,
+                  numberLeft: t.numberLeft,
+                  numberCenter: t.numberCenter,
+                  numberRight: t.numberRight,
+                  advanced: t.advanced,
+                  orientation: t.orientation,
+                  numberTop: t.numberTop,
+                  numberMiddle: t.numberMiddle,
+                  numberBottom: t.numberBottom,
+                  numberMargin: t.numberMargin,
+                  numberSize: t.numberSize,
+                  numberFrom: t.numberFrom,
+                  numberTo: t.numberTo,
+                  numberStart: t.numberStart,
+                  numberWhich: t.numberWhich,
+                  numberAll: t.numberAll,
+                  numberOdd: t.numberOdd,
+                  numberEven: t.numberEven,
+                  numberNumerals: t.numberNumerals,
+                  numberFont: t.numberFont,
+                  numberBold: t.numberBold,
+                  numberMirror: t.numberMirror,
+                  runNumbering: t.runNumbering,
+                }}
+                isArabic={isArabic}
+                file={numberingFile}
+                values={{
+                  format: numberFormat,
+                  position: numberPosition,
+                  vertical: numberVertical,
+                  margin: numberMargin,
+                  size: numberSize,
+                  from: numberFrom,
+                  to: numberTo,
+                  start: numberStart,
+                  which: numberWhich,
+                  numerals: numberNumerals,
+                  font: numberFont,
+                  bold: numberBold,
+                  mirror: numberMirror,
+                }}
+                onChange={(patch) => {
+                  if (patch.format !== undefined) setNumberFormat(patch.format);
+                  if (patch.position !== undefined) setNumberPosition(patch.position);
+                  if (patch.vertical !== undefined) setNumberVertical(patch.vertical);
+                  if (patch.margin !== undefined) setNumberMargin(patch.margin);
+                  if (patch.size !== undefined) setNumberSize(patch.size);
+                  if (patch.from !== undefined) setNumberFrom(patch.from);
+                  if (patch.to !== undefined) setNumberTo(patch.to);
+                  if (patch.start !== undefined) setNumberStart(patch.start);
+                  if (patch.which !== undefined) setNumberWhich(patch.which);
+                  if (patch.numerals !== undefined) setNumberNumerals(patch.numerals);
+                  if (patch.font !== undefined) setNumberFont(patch.font);
+                  if (patch.bold !== undefined) setNumberBold(patch.bold);
+                  if (patch.mirror !== undefined) setNumberMirror(patch.mirror);
+                }}
+                onRun={numberPdf}
+              />
             )}
             {workspace === "print" && (
               <PrintPanel
