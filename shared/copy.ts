@@ -1,6 +1,7 @@
 export const copy = {
   ar: {
     greeting: "مرحبًا بك في",
+    headerTitle: "طباعة",
     appName: "طباعة",
     subtitle: "مركزك الذكي للطباعة والمستندات",
     offline: "يعمل دون إنترنت",
@@ -377,6 +378,7 @@ export const copy = {
   },
   en: {
     greeting: "Welcome to",
+    headerTitle: "Print",
     appName: "طباعة",
     subtitle: "Your smart printing & document desk",
     offline: "Works offline",

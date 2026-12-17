@@ -8,6 +8,16 @@ export const styles = StyleSheet.create({
     alignItems: "flex-start",
     marginBottom: 15,
   },
+  topBar: { alignItems: "center", gap: 12, marginBottom: 14 },
+  titlePill: {
+    flex: 1,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  titlePillText: { fontFamily: APP_FONT_BOLD_FAMILY, fontSize: 20, lineHeight: 28 },
   brandBlock: { gap: 3 },
   personalGreeting: {
     fontSize: 28,

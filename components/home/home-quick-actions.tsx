@@ -5,7 +5,6 @@ import { useColors } from "@/hooks/use-colors";
 import { styles } from "@/components/home/home-styles";
 
 type Labels = {
-  ready: string;
   quick: string;
   pdf: string;
   pdfHint: string;
@@ -51,56 +50,9 @@ export function HomeQuickActions({
   onOpenResults,
   onOpenAi,
 }: Props) {
-  const heroInk = colors.brandInk;
 
   return (
     <View style={visible ? undefined : { display: "none" }}>
-      <View
-        style={[
-          styles.hero,
-          {
-            backgroundColor: colors.brandMint,
-            flexDirection: isArabic ? "row-reverse" : "row",
-          },
-        ]}
-      >
-        <View
-          style={[
-            styles.heroCopy,
-            { alignItems: isArabic ? "flex-end" : "flex-start" },
-          ]}
-        >
-          <Text style={[styles.heroKicker, { color: heroInk }]}>
-            {labels.ready}
-          </Text>
-          {isArabic ? (
-            <Text style={[styles.heroPhrase, { color: heroInk }]}>
-              {"أنجز مستندك\nبثقة"}
-            </Text>
-          ) : (
-            <Text style={[styles.heroTitle, { color: heroInk }]}>
-              {"Finish your document\nwith confidence"}
-            </Text>
-          )}
-          <Text style={[styles.heroDescription, { color: heroInk }]}>
-            {isArabic
-              ? "طباعة، مسح، تنظيم — في مكان واحد."
-              : "Print, scan, organize — all in one place."}
-          </Text>
-        </View>
-        <View style={[styles.heroArt, { backgroundColor: heroInk + "12" }]}>
-          <Icon name="description" color={heroInk} size={66} />
-          <View
-            style={[
-              styles.heroArtBadge,
-              { backgroundColor: colors.brandCream },
-            ]}
-          >
-            <Icon name="check" color={heroInk} size={17} />
-          </View>
-        </View>
-      </View>
-
       <SectionTitle title={labels.quick} colors={colors} />
       <View style={styles.actionsGrid}>
         <ActionCard

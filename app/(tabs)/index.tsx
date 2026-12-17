@@ -1,4 +1,3 @@
-import { InlineGreeting } from "@/components/inline-greeting";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigation } from "expo-router";
 import { Alert, BackHandler, Keyboard, Linking, Platform, Pressable, ToastAndroid, View } from "react-native";
@@ -2654,11 +2653,9 @@ export default function HomeScreen() {
   const startTool = (kind: PreviewKind) => {
     setErrorMessage(null);
     setPreviewKind(kind);
-    if (kind === "print") void searchNetworkDevices();
   };
   const enterWorkspace = (next: Workspace) => {
     setWorkspace(next);
-    if (next === "print" || next === "scan") void searchNetworkDevices();
   };
 
   const workflowFiles: PickedAsset[] =
@@ -3076,62 +3073,24 @@ export default function HomeScreen() {
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={{ paddingTop: 14, paddingBottom: 56 }}
       >
-        <View
-          style={[
-            styles.header,
-            { flexDirection: isArabic ? "row-reverse" : "row" },
-            ]}
-          >
-            <HeaderAvatar rtl={isArabic} />
-            <View
-              style={[
-                styles.brandBlock,
-                { alignItems: isArabic ? "flex-end" : "flex-start" },
-              ]}
-            >
-              {isArabic ? <InlineGreeting height={54} color={colors.primary} /> : null}
-              <Text style={[styles.eyebrow, { color: colors.muted }]}> 
-                {t.greeting}
-              </Text>
-            <View
-              style={{
-                flexDirection: isArabic ? "row-reverse" : "row",
-                alignItems: "center",
-                gap: 8,
-              }}
-            >
-              <View
-                style={[styles.brandMark, { backgroundColor: colors.primaryFill }]}
-              >
-                <Icon name="print" color="#fff" size={20} />
-              </View>
-              <Text style={[styles.brandName, { color: colors.foreground }]}>
-                {t.appName}
-              </Text>
-            </View>
-            <Text style={[styles.subtitle, { color: colors.muted }]}>
-              {t.subtitle}
-            </Text>
+        <View style={[styles.topBar, { flexDirection: isArabic ? "row-reverse" : "row" }]}>
+          <HeaderAvatar rtl={isArabic} />
+          <View style={[styles.titlePill, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.titlePillText, { color: colors.foreground }]}>{t.headerTitle}</Text>
           </View>
         </View>
 
-        <View
-          style={[
-            styles.offlineBanner,
-            {
-              backgroundColor: colors.success + "14",
-              borderColor: colors.success + "35",
-              flexDirection: isArabic ? "row-reverse" : "row",
-            },
-          ]}
-        >
-          <Icon name="wifi-off" color={colors.success} size={18} />
-          <Text style={[styles.offlineText, { color: colors.success }]}>
-            {t.offline}
-          </Text>
-          <View
-            style={[styles.statusDot, { backgroundColor: colors.success }]}
-          />
+        <View style={[styles.header, { alignItems: isArabic ? "flex-end" : "flex-start" }]}>
+          <View style={[styles.brandBlock, { alignItems: isArabic ? "flex-end" : "flex-start" }]}>
+            <Text style={[styles.eyebrow, { color: colors.muted }]}>{t.greeting}</Text>
+            <View style={{ flexDirection: isArabic ? "row-reverse" : "row", alignItems: "center", gap: 8 }}>
+              <View style={[styles.brandMark, { backgroundColor: colors.primaryFill }]}>
+                <Icon name="print" color="#fff" size={20} />
+              </View>
+              <Text style={[styles.brandName, { color: colors.foreground }]}>{t.appName}</Text>
+            </View>
+            <Text style={[styles.subtitle, { color: colors.muted }]}>{t.subtitle}</Text>
+          </View>
         </View>
 
         {errorMessage && (
@@ -3191,7 +3150,6 @@ export default function HomeScreen() {
           readableText={readableText}
           readableMuted={readableMuted}
           labels={{
-            ready: t.ready,
             quick: t.quick,
             pdf: t.workspacePdf,
             pdfHint: t.workspacePdfHint,
