@@ -59,6 +59,26 @@ describe("workspace panels", () => {
     expect(renderer.root.findAllByType("span").map(nodeText)).toEqual(["Nothing yet"]);
   });
 
+  it("offers saving and restoring a backup only when asked to", () => {
+    const without = render(React.createElement(ResultsPanel, { tasks: [], emptyLabel: "Nothing yet" }));
+    expect(without.root.findAllByType("button")).toHaveLength(0);
+    const onCreate = vi.fn();
+    const onRestore = vi.fn();
+    const withBackup = render(
+      React.createElement(ResultsPanel, {
+        tasks: ["Saved scan"],
+        emptyLabel: "Nothing yet",
+        backup: { createTitle: "Back up", createHint: "Save a copy", onCreate, restoreTitle: "Restore", restoreHint: "From a file", onRestore },
+      }),
+    );
+    const buttons = withBackup.root.findAllByType("button");
+    expect(buttons.map(nodeText)).toEqual(["Back upSave a copy", "RestoreFrom a file"]);
+    act(() => buttons[0].props.onClick());
+    act(() => buttons[1].props.onClick());
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    expect(onRestore).toHaveBeenCalledTimes(1);
+  });
+
   it("passes typed text and the run press on to the caller", () => {
     const onChangeCommand = vi.fn();
     const onExecute = vi.fn();
