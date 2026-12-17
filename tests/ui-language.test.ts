@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// app-text only needs the two native components to exist; the real package is Flow source.
+vi.mock("react-native", () => ({ Text: () => null, TextInput: () => null }));
+
 import { defaultTextDirection, getUiLanguage, setUiLanguage } from "../shared/ui-language";
 import { withAppFont } from "../components/app-text";
 
