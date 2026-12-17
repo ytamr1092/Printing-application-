@@ -443,11 +443,12 @@ describe("network devices", () => {
     expect(copy.en.printStatusHint).toContain("no page totals");
   });
 
-  it("starts discovery on Print/Scan entry, keeps refresh, and exports no raw print bypass", () => {
+  it("searches for devices only when the person presses search, and exports no raw print bypass", () => {
     const printEntry = appSource.match(/const startTool = \(kind: PreviewKind\) => \{([\s\S]*?)\n  \};/)?.[1] ?? "";
     const workspaceEntry = appSource.match(/const enterWorkspace = \(next: Workspace\) => \{([\s\S]*?)\n  \};/)?.[1] ?? "";
-    expect(printEntry).toContain('if (kind === "print") void searchNetworkDevices();');
-    expect(workspaceEntry).toContain('if (next === "print" || next === "scan") void searchNetworkDevices();');
+    // Opening Print or Scan must not start a background sweep; the search button does.
+    expect(printEntry).not.toContain("searchNetworkDevices");
+    expect(workspaceEntry).not.toContain("searchNetworkDevices");
     expect(appSource).toContain('onOpenScan={() => enterWorkspace("scan")}');
     expect(homeQuickActionsSource).toContain("onPress={onOpenScan}");
     expect(appSource).toContain("const searchNetworkDevices = () => runSingleFlight(networkDiscoveryPromise");

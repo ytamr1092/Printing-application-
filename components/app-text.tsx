@@ -6,6 +6,7 @@ import {
   type TextProps,
 } from "react-native";
 
+import { defaultTextDirection } from "@/shared/ui-language";
 
 /**
  * App-wide body font: DG Tebian (regular) for Arabic and English, registered once in
@@ -40,6 +41,8 @@ export function withAppFont(style: unknown) {
   // Body text uses DG Tebian Regular; heading styles name DG Gareeb Bold explicitly.
   // fontWeight is reset so Android adds no second, synthetic bold.
   return {
+    // Arabic reads from the right, English from the left; an explicit style still wins.
+    ...defaultTextDirection(),
     ...flat,
     fontFamily: flat.fontFamily ?? APP_FONT_FAMILY,
     fontWeight: "normal",

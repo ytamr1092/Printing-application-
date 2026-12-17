@@ -15,6 +15,7 @@ import { Appearance } from "react-native";
 import { useSyncExternalStore } from "react";
 
 import { deviceLanguage } from "../i18n/device-language";
+import { setUiLanguage } from "@/shared/ui-language";
 import { defaultPaletteId } from "./palettes";
 import {
   clearLegacySchemeKey,
@@ -56,7 +57,11 @@ let state: ShellState = {
 
 const listeners = new Set<() => void>();
 
+// The app's Text reads the language outside React to align Arabic right and English left.
+setUiLanguage(state.language);
+
 function emit(): void {
+  setUiLanguage(state.language);
   listeners.forEach((listener) => {
     listener();
   });
