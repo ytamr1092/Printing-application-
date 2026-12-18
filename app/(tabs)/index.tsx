@@ -358,8 +358,6 @@ export default function HomeScreen() {
   };
   const completeProgress = () =>
     setOperationProgress({ label: t.progressDone, stage: 3, complete: true });
-  const readableText = colors.foreground;
-  const readableMuted = colors.muted;
   const paper = useMemo(() => paperPresetById(selectedPaper), [selectedPaper]);
   const advancedSettings = useMemo<AdvancedSettings>(
     () => ({
@@ -3102,10 +3100,7 @@ export default function HomeScreen() {
 
         <HomeQuickActions
           visible={workspace === "home"}
-          isArabic={isArabic}
           colors={colors}
-          readableText={readableText}
-          readableMuted={readableMuted}
           labels={{
             quick: t.quick,
             pdf: t.workspacePdf,
