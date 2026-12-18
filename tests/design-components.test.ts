@@ -114,3 +114,19 @@ describe("style builders", () => {
     }
   });
 });
+
+describe("flat cards and compact titles", () => {
+  const t = createDesignTokens("charcoal", "dark", false);
+  it("elevated={false} removes the shadow and nothing else", () => {
+    const on = cardStyle(t);
+    const off = cardStyle(t, { elevated: false });
+    expect(on.elevation).toBeGreaterThan(0);
+    expect((off as Record<string, unknown>).elevation).toBeUndefined();
+    expect(off.borderRadius).toBe(on.borderRadius);
+    expect(off.padding).toBe(on.padding);
+  });
+  it("compact titles drop the bottom margin", () => {
+    expect(sectionTitleStyle(t).marginBottom).toBeGreaterThan(0);
+    expect(sectionTitleStyle(t, { compact: true }).marginBottom).toBe(0);
+  });
+});

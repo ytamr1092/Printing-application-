@@ -32,7 +32,7 @@ export function buttonTextStyle(t: DesignTokens, variant: ButtonVariant) {
   } as const;
 }
 
-export function cardStyle(t: DesignTokens) {
+export function cardStyle(t: DesignTokens, options: { elevated?: boolean } = {}) {
   const c = t.component.card;
   return {
     backgroundColor: c.background,
@@ -41,7 +41,7 @@ export function cardStyle(t: DesignTokens) {
     borderRadius: c.radius,
     padding: c.padding,
     gap: c.gap,
-    ...c.shadow,
+    ...(options.elevated === false ? {} : c.shadow),
   } as const;
 }
 
@@ -71,14 +71,14 @@ export function pillTextStyle(t: DesignTokens, selected: boolean) {
   } as const;
 }
 
-export function sectionTitleStyle(t: DesignTokens) {
+export function sectionTitleStyle(t: DesignTokens, options: { compact?: boolean } = {}) {
   const c = t.component.sectionTitle;
   return {
     color: c.ink,
     fontFamily: t.fonts.strong,
     fontSize: c.text.fontSize,
     lineHeight: c.text.lineHeight,
-    marginBottom: c.marginBottom,
+    marginBottom: options.compact ? 0 : c.marginBottom,
     textAlign: t.dir.textAlign,
     writingDirection: t.dir.writingDirection,
   } as const;

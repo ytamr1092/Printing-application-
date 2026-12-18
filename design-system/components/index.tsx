@@ -41,9 +41,18 @@ export function Button({
   );
 }
 
-export function Card({ children, style }: { children?: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Card({
+  children,
+  style,
+  elevated = true,
+}: {
+  children?: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+  /** Cards that sit on a flat screen (Settings) turn the shadow off. */
+  elevated?: boolean;
+}) {
   const t = useDesignTokens();
-  return <View style={[cardStyle(t), style]}>{children}</View>;
+  return <View style={[cardStyle(t, { elevated }), style]}>{children}</View>;
 }
 
 export function Pill({
@@ -69,10 +78,17 @@ export function Pill({
   );
 }
 
-export function SectionTitle({ children }: { children: React.ReactNode }) {
+export function SectionTitle({
+  children,
+  compact = false,
+}: {
+  children: React.ReactNode;
+  /** Inside a Card the card's own gap spaces the title, so no extra bottom margin. */
+  compact?: boolean;
+}) {
   const t = useDesignTokens();
   return (
-    <Text accessibilityRole="header" style={sectionTitleStyle(t)}>
+    <Text accessibilityRole="header" style={sectionTitleStyle(t, { compact })}>
       {children}
     </Text>
   );
