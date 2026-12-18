@@ -44,6 +44,7 @@ import { generatePdfPageThumbnail } from "@/shared/pdf-thumbnail";
 import { PageGridEditor, type GridItem } from "@/components/page-grid-editor";
 import { ScanReviewScreen } from "@/components/home/scan-review-screen";
 import { createIdCardLayout, normalizeIdCopies } from "@/shared/id-card";
+import { pushActivity } from "@/shared/activity-log";
 import { advancedSettingsStorageKey, normalizeAdvancedSettings, type AdvancedSettings } from "@/shared/advanced-settings";
 import { copy } from "@/shared/copy";
 import { base64ToBytes, bytesToBase64, type NumberFont } from "@/shared/pdf-encoding";
@@ -573,12 +574,7 @@ export default function HomeScreen() {
               backupJson,
               { encoding: FileSystem.EncodingType.UTF8 },
             );
-            setTasks((current) =>
-              [`${t.backupSuccess}: ${uri.split("/").pop()}`, ...current].slice(
-                0,
-                4,
-              ),
-            );
+            setTasks((current) => pushActivity(current, `${t.backupSuccess}: ${uri.split("/").pop()}`));
             Alert.alert(t.backupSuccess, uri, [
               { text: t.dismiss, style: "cancel" },
               {
@@ -781,9 +777,7 @@ export default function HomeScreen() {
       }
       setToolResults((current) => ({ ...current, id: undefined }));
       updateScanTask({ state: "completed" });
-      setTasks((current) =>
-        [`${t.scanIdFace}: ${side === "front" ? t.idFront : t.idBack}`, ...current].slice(0, 4),
-      );
+      setTasks((current) => pushActivity(current, `${t.scanIdFace}: ${side === "front" ? t.idFront : t.idBack}`));
       setErrorMessage(null);
       publishScanReport(scanReportInputFor(startedAt, environment, discovery, trace));
       void rememberDevice(scanDevice);
@@ -839,12 +833,7 @@ export default function HomeScreen() {
       });
       const outputUri = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory}PrintPilot-ID-Card-${Date.now()}.pdf`;
       await FileSystem.copyAsync({ from: generated.uri, to: outputUri });
-      setTasks((current) =>
-        [`${t.idSuccess}: ${layout.copies} · ${outputUri.split("/").pop()}`, ...current].slice(
-          0,
-          4,
-        ),
-      );
+      setTasks((current) => pushActivity(current, `${t.idSuccess}: ${layout.copies} · ${outputUri.split("/").pop()}`));
       setSelectedFiles([t.idWizard]);
       setErrorMessage(null);
       setToolResults((current) => ({
@@ -1285,7 +1274,7 @@ export default function HomeScreen() {
         mimeType,
       });
       setScanName(fileBaseName(uris[0]));
-      setTasks((current) => [`${t.scanDone}: ${pages.length}`, ...current].slice(0, 4));
+      setTasks((current) => pushActivity(current, `${t.scanDone}: ${pages.length}`));
       setScanReviewOpen(false);
       setScanPages([]);
       setScanSelected([]);
@@ -1572,7 +1561,7 @@ export default function HomeScreen() {
         encoding: FileSystem.EncodingType.Base64,
       });
       const outputName = outputUri.split("/").pop() ?? pageEditorFile.name;
-      setTasks((current) => [`${t.pageExtractSuccess}: ${outputName}`, ...current].slice(0, 4));
+      setTasks((current) => pushActivity(current, `${t.pageExtractSuccess}: ${outputName}`));
       setToolResults((current) => ({
         ...current,
         pages: {
@@ -1856,9 +1845,7 @@ export default function HomeScreen() {
           : mode === "canceled"
             ? t.printJobCanceled
             : t.awaitingReliableConfirmation;
-      setTasks((current) =>
-        [`${printStatus}: ${selectedFiles[0] ?? ""}`, ...current].slice(0, 4),
-      );
+      setTasks((current) => pushActivity(current, `${printStatus}: ${selectedFiles[0] ?? ""}`));
       setToolResults((current) => ({
         ...current,
         print: { title: printStatus, detail: selectedFiles[0] },
@@ -2046,9 +2033,7 @@ export default function HomeScreen() {
         { encoding: FileSystem.EncodingType.Base64 },
       );
       const outputName = outputUri.split("/").pop() ?? pageEditorFile.name;
-      setTasks((current) =>
-        [`${t.pageEditSuccess}: ${outputName}`, ...current].slice(0, 4),
-      );
+      setTasks((current) => pushActivity(current, `${t.pageEditSuccess}: ${outputName}`));
       setSelectedFiles([outputName]);
       setToolResults((current) => ({
         ...current,
@@ -2181,7 +2166,7 @@ export default function HomeScreen() {
         onSaving: () => updateProgress(t.progressSaving, 3),
       });
       const outputName = outputs[0].split("/").pop() ?? cutFile.name;
-      setTasks((current) => [`${t.cutSuccess}: ${outputName}`, ...current].slice(0, 4));
+      setTasks((current) => pushActivity(current, `${t.cutSuccess}: ${outputName}`));
       setSelectedFiles([outputName]);
       setToolResults((current) => ({
         ...current,
@@ -2286,9 +2271,7 @@ export default function HomeScreen() {
       await FileSystem.writeAsStringAsync(outputUri, merged.base64, {
         encoding: FileSystem.EncodingType.Base64,
       });
-      setTasks((current) =>
-        [`${t.mergeSuccess}: ${pendingAssets.length}`, ...current].slice(0, 4),
-      );
+      setTasks((current) => pushActivity(current, `${t.mergeSuccess}: ${pendingAssets.length}`));
       setSelectedFiles([outputUri.split("/").pop() ?? t.mergeSuccess]);
       setToolResults((current) => ({
         ...current,
@@ -2330,9 +2313,7 @@ export default function HomeScreen() {
       const outputUri = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory}PrintPilot-Images-${Date.now()}.pdf`;
       updateProgress(t.progressSaving, 3);
       await FileSystem.copyAsync({ from: generated.uri, to: outputUri });
-      setTasks((current) =>
-        [`${t.imagesSuccess}: ${pendingAssets.length}`, ...current].slice(0, 4),
-      );
+      setTasks((current) => pushActivity(current, `${t.imagesSuccess}: ${pendingAssets.length}`));
       setSelectedFiles([outputUri.split("/").pop() ?? t.imagesSuccess]);
       setToolResults((current) => ({
         ...current,
@@ -2440,9 +2421,7 @@ export default function HomeScreen() {
         { encoding: FileSystem.EncodingType.Base64 },
       );
       setSelectedFiles([numberingFile.name]);
-      setTasks((current) =>
-        [`${t.numberingSuccess}: ${selectedCount}`, ...current].slice(0, 4),
-      );
+      setTasks((current) => pushActivity(current, `${t.numberingSuccess}: ${selectedCount}`));
       setToolResults((current) => ({
         ...current,
         numbering: {
@@ -2530,7 +2509,7 @@ export default function HomeScreen() {
         const pageUris = pages.uris;
         const pageMime = pages.mimeType;
         setSelectedFiles([extractFile.name]);
-        setTasks((current) => [`${t.extractSuccess}: ${pageUris.length}`, ...current].slice(0, 4));
+        setTasks((current) => pushActivity(current, `${t.extractSuccess}: ${pageUris.length}`));
         setErrorMessage(null);
         setToolResults((current) => ({
           ...current,
@@ -2560,9 +2539,7 @@ export default function HomeScreen() {
         return;
       }
       setSelectedFiles([extractFile.name]);
-      setTasks((current) =>
-        [`${t.extractSuccess}: ${outputUris.length}`, ...current].slice(0, 4),
-      );
+      setTasks((current) => pushActivity(current, `${t.extractSuccess}: ${outputUris.length}`));
       setErrorMessage(null);
       const outputType = extractFormat.toUpperCase();
       setToolResults((current) => ({
