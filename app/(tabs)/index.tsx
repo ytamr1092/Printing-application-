@@ -44,6 +44,7 @@ import { generatePdfPageThumbnail } from "@/shared/pdf-thumbnail";
 import { PageGridEditor, type GridItem } from "@/components/page-grid-editor";
 import { ScanReviewScreen } from "@/components/home/scan-review-screen";
 import { createIdCardLayout, normalizeIdCopies } from "@/shared/id-card";
+import { toolOutputUri } from "@/shared/tool-output";
 import { pushActivity } from "@/shared/activity-log";
 import { advancedSettingsStorageKey, normalizeAdvancedSettings, type AdvancedSettings } from "@/shared/advanced-settings";
 import { copy } from "@/shared/copy";
@@ -568,7 +569,7 @@ export default function HomeScreen() {
               },
               tasks,
             );
-            const uri = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory}PrintPilot-Backup-${Date.now()}.json`;
+            const uri = toolOutputUri(FileSystem.documentDirectory ?? FileSystem.cacheDirectory, "Backup", Date.now(), "json");
             await FileSystem.writeAsStringAsync(
               uri,
               backupJson,
@@ -831,7 +832,7 @@ export default function HomeScreen() {
         width: idQuality === "high" ? 1588 : 794,
         height: idQuality === "high" ? 2246 : 1123,
       });
-      const outputUri = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory}PrintPilot-ID-Card-${Date.now()}.pdf`;
+      const outputUri = toolOutputUri(FileSystem.documentDirectory ?? FileSystem.cacheDirectory, "ID-Card", Date.now(), "pdf");
       await FileSystem.copyAsync({ from: generated.uri, to: outputUri });
       setTasks((current) => pushActivity(current, `${t.idSuccess}: ${layout.copies} · ${outputUri.split("/").pop()}`));
       setSelectedFiles([t.idWizard]);
@@ -994,7 +995,7 @@ export default function HomeScreen() {
         { title: "Other findings", lines: lines.filter((line) => !probeLines.includes(line) && !line.startsWith("Wi-Fi IP") && !line.startsWith("Network")) },
         { title: "Recent print/scan attempts (this session)", lines: getEvents() },
       ]);
-      const reportUri = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory}PrintPilot-diagnosis-${Date.now()}.txt`;
+      const reportUri = toolOutputUri(FileSystem.documentDirectory ?? FileSystem.cacheDirectory, "diagnosis", Date.now(), "txt");
       setDiagnosisReportText(report);
       await FileSystem.writeAsStringAsync(reportUri, report, { encoding: FileSystem.EncodingType.UTF8 });
       setDiagnosisReportUri(reportUri);
@@ -1555,7 +1556,7 @@ export default function HomeScreen() {
         if (edits[index]?.rotation) page.setRotation({ angle: edits[index].rotation });
         output.addPage(page);
       });
-      const outputUri = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory}PrintPilot-Extract-${Date.now()}.pdf`;
+      const outputUri = toolOutputUri(FileSystem.documentDirectory ?? FileSystem.cacheDirectory, "Extract", Date.now(), "pdf");
       updateProgress(t.progressSaving, 3);
       await FileSystem.writeAsStringAsync(outputUri, bytesToBase64(await output.save()), {
         encoding: FileSystem.EncodingType.Base64,
@@ -2025,7 +2026,7 @@ export default function HomeScreen() {
         if (edit?.rotation) page.setRotation({ angle: edit.rotation });
         output.addPage(page);
       });
-      const outputUri = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory}PrintPilot-Pages-${Date.now()}.pdf`;
+      const outputUri = toolOutputUri(FileSystem.documentDirectory ?? FileSystem.cacheDirectory, "Pages", Date.now(), "pdf");
       updateProgress(t.progressSaving, 3);
       await FileSystem.writeAsStringAsync(
         outputUri,
@@ -2266,7 +2267,7 @@ export default function HomeScreen() {
         readBase64: (index) =>
           FileSystem.readAsStringAsync(pendingAssets[index].uri, { encoding: FileSystem.EncodingType.Base64 }),
       });
-      const outputUri = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory}PrintPilot-Merged-${Date.now()}.pdf`;
+      const outputUri = toolOutputUri(FileSystem.documentDirectory ?? FileSystem.cacheDirectory, "Merged", Date.now(), "pdf");
       updateProgress(t.progressSaving, 3);
       await FileSystem.writeAsStringAsync(outputUri, merged.base64, {
         encoding: FileSystem.EncodingType.Base64,
@@ -2310,7 +2311,7 @@ export default function HomeScreen() {
       const html = imagesToPdfHtml(images, imageFit);
       updateProgress(t.progressProcessing, 2);
       const generated = await Print.printToFileAsync({ html, width: 794, height: 1123 });
-      const outputUri = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory}PrintPilot-Images-${Date.now()}.pdf`;
+      const outputUri = toolOutputUri(FileSystem.documentDirectory ?? FileSystem.cacheDirectory, "Images", Date.now(), "pdf");
       updateProgress(t.progressSaving, 3);
       await FileSystem.copyAsync({ from: generated.uri, to: outputUri });
       setTasks((current) => pushActivity(current, `${t.imagesSuccess}: ${pendingAssets.length}`));
@@ -2413,7 +2414,7 @@ export default function HomeScreen() {
       const document = await PDFDocument.load(base64ToBytes(sourceBase64));
       updateProgress(t.progressProcessing, 2);
       const selectedCount = await applyNumbering(document, StandardFonts, rgb);
-      const outputUri = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory}PrintPilot-Numbered-${Date.now()}.pdf`;
+      const outputUri = toolOutputUri(FileSystem.documentDirectory ?? FileSystem.cacheDirectory, "Numbered", Date.now(), "pdf");
       updateProgress(t.progressSaving, 3);
       await FileSystem.writeAsStringAsync(
         outputUri,
