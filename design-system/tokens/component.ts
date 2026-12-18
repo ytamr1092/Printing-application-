@@ -50,6 +50,21 @@ export function componentTokens(colors: SemanticColors) {
       border: colors.border.default,
       placeholder: colors.text.muted,
     },
+    segmented: {
+      radius: radii.chip,
+      padding: spacing.xs,
+      gap: spacing.xs,
+      background: colors.surface.raised,
+      border: colors.border.default,
+      segment: {
+        minHeight: touch.compact,
+        radius: radii.control,
+        paddingHorizontal: spacing.sm,
+        text: typeScale.caption,
+        selected: { background: colors.action.fill, ink: colors.action.ink },
+        idle: { background: "transparent", ink: colors.text.muted },
+      },
+    },
     sectionTitle: { text: typeScale.title, ink: colors.text.primary, marginBottom: spacing.md },
     nav: {
       radius: radii.pill,

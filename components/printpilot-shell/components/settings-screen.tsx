@@ -18,8 +18,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 
-import { Text, TextInput } from "@/components/app-text";
-import { Button, Card, SectionTitle } from "@/design-system/components";
+import { Text } from "@/components/app-text";
+import { Button, Card, Field, SectionTitle, Segmented } from "@/design-system/components";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 
 import { HeaderAvatar } from "./header-avatar";
@@ -59,62 +59,6 @@ async function discardPhoto(uri: string | null): Promise<void> {
 }
 
 type SegmentOption<T extends string> = { value: T; label: string };
-
-function Segmented<T extends string>({
-  options,
-  value,
-  onChange,
-  colors,
-  row,
-  label,
-}: {
-  options: SegmentOption<T>[];
-  value: T;
-  onChange: (value: T) => void;
-  colors: ShellColors;
-  row: "row" | "row-reverse";
-  label: string;
-}) {
-  return (
-    <View
-      accessibilityRole="radiogroup"
-      accessibilityLabel={label}
-      style={[
-        styles.segmented,
-        { flexDirection: row, backgroundColor: colors.surfaceRaised, borderColor: colors.border },
-      ]}
-    >
-      {options.map((option) => {
-        const selected = option.value === value;
-        return (
-          <Pressable
-            key={option.value}
-            accessibilityRole="radio"
-            accessibilityState={{ selected }}
-            onPress={() => onChange(option.value)}
-            style={[
-              styles.segment,
-              {
-                backgroundColor: selected ? colors.primaryFill : "transparent",
-                borderColor: selected ? colors.primaryFill : "transparent",
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.segmentText,
-                { color: selected ? colors.onPrimaryFill : colors.muted },
-              ]}
-              numberOfLines={1}
-            >
-              {option.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
 
 function Hint({
   children,
@@ -323,8 +267,6 @@ export function SettingsScreen() {
             options={modeOptions}
             value={state.mode}
             onChange={setThemeMode}
-            colors={colors}
-            row={direction.row}
             label={t.themeModeLabel}
           />
           <Hint colors={colors} textAlign={direction.textAlign}>
@@ -435,8 +377,6 @@ export function SettingsScreen() {
             options={languageOptions}
             value={state.language}
             onChange={setLanguage}
-            colors={colors}
-            row={direction.row}
             label={t.languageLabel}
           />
           <Hint colors={colors} textAlign={direction.textAlign}>
@@ -455,22 +395,11 @@ export function SettingsScreen() {
               <Text style={[styles.fieldLabel, { color: colors.muted, textAlign: direction.textAlign }]}>
                 {t.nameLabel}
               </Text>
-              <TextInput
+              <Field
                 value={state.name}
                 onChangeText={(value) => setProfile({ name: value })}
                 placeholder={t.namePlaceholder}
-                placeholderTextColor={colors.muted}
                 returnKeyType="done"
-                style={[
-                  styles.input,
-                  {
-                    color: colors.foreground,
-                    backgroundColor: colors.surfaceRaised,
-                    borderColor: colors.border,
-                    textAlign: direction.textAlign,
-                    writingDirection: direction.writingDirection,
-                  },
-                ]}
               />
             </View>
           </View>
@@ -517,17 +446,6 @@ const styles = StyleSheet.create({
   fieldLabel: { fontSize: 13, fontWeight: "600" },
   hint: { fontSize: 13, lineHeight: 19 },
   divider: { height: 1, marginVertical: 4 },
-  segmented: { borderRadius: 12, borderWidth: 1, padding: 3, gap: 3 },
-  segment: {
-    flex: 1,
-    minHeight: 36,
-    borderRadius: 9,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 8,
-  },
-  segmentText: { fontSize: 13, fontWeight: "700" },
   paletteCard: { borderRadius: 13, borderWidth: 1.5, padding: 11, gap: 6 },
   paletteTop: { alignItems: "center", gap: 8 },
   swatches: { gap: 4 },
@@ -551,12 +469,5 @@ const styles = StyleSheet.create({
   tokenValue: { fontSize: 11, marginStart: "auto" },
   profileRow: { alignItems: "center", gap: 12 },
   profileFields: { flex: 1, gap: 5 },
-  input: {
-    minHeight: 44,
-    borderRadius: 11,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    fontSize: 15,
-  },
   photoActions: { gap: 8, alignItems: "center" },
 });

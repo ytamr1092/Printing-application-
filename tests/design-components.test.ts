@@ -25,8 +25,8 @@ vi.mock("react-native", async () => {
 let current = createDesignTokens("charcoal", "dark", false);
 vi.mock("@/design-system/use-design-tokens", () => ({ useDesignTokens: () => current }));
 
-import { Button, Card, Pill, SectionTitle } from "@/design-system/components";
-import { buttonStyle, buttonTextStyle, cardStyle, pillStyle, sectionTitleStyle } from "@/design-system/components/styles";
+import { Button, Card, Field, Pill, SectionTitle, Segmented } from "@/design-system/components";
+import { fieldStyle, segmentStyle, segmentedStyle, buttonStyle, buttonTextStyle, cardStyle, pillStyle, sectionTitleStyle } from "@/design-system/components/styles";
 
 function nodeText(node: ReactTestInstance | string): string {
   return typeof node === "string" ? node : node.children.map(nodeText).join("");
@@ -128,5 +128,47 @@ describe("flat cards and compact titles", () => {
   it("compact titles drop the bottom margin", () => {
     expect(sectionTitleStyle(t).marginBottom).toBeGreaterThan(0);
     expect(sectionTitleStyle(t, { compact: true }).marginBottom).toBe(0);
+  });
+});
+
+describe("Field and Segmented", () => {
+  it("Segmented marks the selected option and reports a change", () => {
+    const onChange = vi.fn();
+    const r = render(
+      React.createElement(Segmented, {
+        label: "Language",
+        value: "ar",
+        onChange,
+        options: [
+          { value: "ar", label: "AR" },
+          { value: "en", label: "EN" },
+        ],
+      }),
+    );
+    expect(r.root.findByProps({ accessibilityRole: "radiogroup" }).props.accessibilityLabel).toBe("Language");
+    const buttons = r.root.findAllByType("button");
+    expect(buttons.map((b) => b.props.accessibilityState.selected)).toEqual([true, false]);
+    act(() => buttons[1].props.onClick());
+    expect(onChange).toHaveBeenCalledWith("en");
+  });
+
+  it("Field passes input props through and keeps the 44 touch height", () => {
+    const r = render(React.createElement(Field, { value: "Sara", placeholder: "Name" }));
+    const input = r.root.findByType("input");
+    expect(input.props.value).toBe("Sara");
+    expect(input.props.placeholder).toBe("Name");
+    const t = createDesignTokens("violet", "dark", true);
+    expect(fieldStyle(t).minHeight).toBeGreaterThanOrEqual(44);
+    expect(fieldStyle(t).textAlign).toBe("right");
+    expect(fieldStyle(createDesignTokens("violet", "dark", false)).textAlign).toBe("left");
+  });
+
+  it("segment colours and order follow theme and direction", () => {
+    const en = createDesignTokens("charcoal", "dark", false);
+    const ar = createDesignTokens("charcoal", "dark", true);
+    expect(segmentedStyle(en).flexDirection).toBe("row");
+    expect(segmentedStyle(ar).flexDirection).toBe("row-reverse");
+    expect(segmentStyle(en, true).backgroundColor).toBe(en.color.action.fill);
+    expect(segmentStyle(en, false).backgroundColor).toBe("transparent");
   });
 });
