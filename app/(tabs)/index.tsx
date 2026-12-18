@@ -545,6 +545,19 @@ export default function HomeScreen() {
     setPageOrder(pageEdits.map((page) => String(page.sourcePage)).join(", "));
   }, [pageEdits]);
 
+  const recordToolResult = (
+    kind: PreviewKind,
+    activity: string,
+    fileNames: string[],
+    result: WorkflowResult,
+  ) => {
+    setTasks((current) => pushActivity(current, activity));
+    setSelectedFiles(fileNames);
+    setToolResults((current) => ({ ...current, [kind]: result }));
+    setErrorMessage(null);
+    completeProgress();
+  };
+
   const showError = (title: string, hint: string) =>
     setErrorMessage({ title, hint });
 
@@ -2167,20 +2180,13 @@ export default function HomeScreen() {
         onSaving: () => updateProgress(t.progressSaving, 3),
       });
       const outputName = outputs[0].split("/").pop() ?? cutFile.name;
-      setTasks((current) => pushActivity(current, `${t.cutSuccess}: ${outputName}`));
-      setSelectedFiles([outputName]);
-      setToolResults((current) => ({
-        ...current,
-        cut: {
-          title: t.cutSuccess,
-          detail: outputs.length > 1 ? `${outputs.length} ${isArabic ? "ملفات" : "files"}` : outputName,
-          uri: outputs[0],
-          uris: outputs,
-          mimeType: "application/pdf",
-        },
-      }));
-      setErrorMessage(null);
-      completeProgress();
+      recordToolResult("cut", `${t.cutSuccess}: ${outputName}`, [outputName], {
+        title: t.cutSuccess,
+        detail: outputs.length > 1 ? `${outputs.length} ${isArabic ? "ملفات" : "files"}` : outputName,
+        uri: outputs[0],
+        uris: outputs,
+        mimeType: "application/pdf",
+      });
     } catch {
       setOperationProgress(null);
       showError(t.cutFailed, t.cutHint);
@@ -2272,19 +2278,12 @@ export default function HomeScreen() {
       await FileSystem.writeAsStringAsync(outputUri, merged.base64, {
         encoding: FileSystem.EncodingType.Base64,
       });
-      setTasks((current) => pushActivity(current, `${t.mergeSuccess}: ${pendingAssets.length}`));
-      setSelectedFiles([outputUri.split("/").pop() ?? t.mergeSuccess]);
-      setToolResults((current) => ({
-        ...current,
-        merge: {
-          title: t.mergeSuccess,
-          detail: `${pendingAssets.length} ${isArabic ? "ملفات" : "files"}`,
-          uri: outputUri,
-          mimeType: "application/pdf",
-        },
-      }));
-      setErrorMessage(null);
-      completeProgress();
+      recordToolResult("merge", `${t.mergeSuccess}: ${pendingAssets.length}`, [outputUri.split("/").pop() ?? t.mergeSuccess], {
+        title: t.mergeSuccess,
+        detail: `${pendingAssets.length} ${isArabic ? "ملفات" : "files"}`,
+        uri: outputUri,
+        mimeType: "application/pdf",
+      });
     } catch {
       setOperationProgress(null);
       showError(t.mergeFailed, t.coming);
@@ -2314,19 +2313,12 @@ export default function HomeScreen() {
       const outputUri = toolOutputUri(FileSystem.documentDirectory ?? FileSystem.cacheDirectory, "Images", Date.now(), "pdf");
       updateProgress(t.progressSaving, 3);
       await FileSystem.copyAsync({ from: generated.uri, to: outputUri });
-      setTasks((current) => pushActivity(current, `${t.imagesSuccess}: ${pendingAssets.length}`));
-      setSelectedFiles([outputUri.split("/").pop() ?? t.imagesSuccess]);
-      setToolResults((current) => ({
-        ...current,
-        images: {
-          title: t.imagesSuccess,
-          detail: `${pendingAssets.length} ${isArabic ? "صور" : "images"}`,
-          uri: outputUri,
-          mimeType: "application/pdf",
-        },
-      }));
-      setErrorMessage(null);
-      completeProgress();
+      recordToolResult("images", `${t.imagesSuccess}: ${pendingAssets.length}`, [outputUri.split("/").pop() ?? t.imagesSuccess], {
+        title: t.imagesSuccess,
+        detail: `${pendingAssets.length} ${isArabic ? "صور" : "images"}`,
+        uri: outputUri,
+        mimeType: "application/pdf",
+      });
     } catch {
       setOperationProgress(null);
       showError(t.imagesFailed, t.coming);
@@ -2421,19 +2413,12 @@ export default function HomeScreen() {
         bytesToBase64(await document.save()),
         { encoding: FileSystem.EncodingType.Base64 },
       );
-      setSelectedFiles([numberingFile.name]);
-      setTasks((current) => pushActivity(current, `${t.numberingSuccess}: ${selectedCount}`));
-      setToolResults((current) => ({
-        ...current,
-        numbering: {
-          title: t.numberingSuccess,
-          detail: `${selectedCount} ${isArabic ? "صفحات" : "pages"}`,
-          uri: outputUri,
-          mimeType: "application/pdf",
-        },
-      }));
-      setErrorMessage(null);
-      completeProgress();
+      recordToolResult("numbering", `${t.numberingSuccess}: ${selectedCount}`, [numberingFile.name], {
+        title: t.numberingSuccess,
+        detail: `${selectedCount} ${isArabic ? "صفحات" : "pages"}`,
+        uri: outputUri,
+        mimeType: "application/pdf",
+      });
     } catch {
       setOperationProgress(null);
       showError(t.numberingFailed, t.coming);
@@ -2509,20 +2494,13 @@ export default function HomeScreen() {
         }
         const pageUris = pages.uris;
         const pageMime = pages.mimeType;
-        setSelectedFiles([extractFile.name]);
-        setTasks((current) => pushActivity(current, `${t.extractSuccess}: ${pageUris.length}`));
-        setErrorMessage(null);
-        setToolResults((current) => ({
-          ...current,
-          extract: {
-            title: isArabic ? "تم تحويل الصفحات إلى صور" : "Pages converted to images",
-            detail: `${pageUris.length} ${pageMime === "image/jpeg" ? "JPG" : "PNG"}`,
-            uri: pageUris[0],
-            uris: pageUris,
-            mimeType: pageMime,
-          },
-        }));
-        completeProgress();
+        recordToolResult("extract", `${t.extractSuccess}: ${pageUris.length}`, [extractFile.name], {
+          title: isArabic ? "تم تحويل الصفحات إلى صور" : "Pages converted to images",
+          detail: `${pageUris.length} ${pageMime === "image/jpeg" ? "JPG" : "PNG"}`,
+          uri: pageUris[0],
+          uris: pageUris,
+          mimeType: pageMime,
+        });
         return;
       }
       const isPng = extractFormat === "png";
@@ -2539,21 +2517,14 @@ export default function HomeScreen() {
         showError(t.extractNone, t.extractNone);
         return;
       }
-      setSelectedFiles([extractFile.name]);
-      setTasks((current) => pushActivity(current, `${t.extractSuccess}: ${outputUris.length}`));
-      setErrorMessage(null);
       const outputType = extractFormat.toUpperCase();
-      setToolResults((current) => ({
-        ...current,
-        extract: {
-          title: t.extractSuccess,
-          detail: `${outputUris.length} ${outputType}`,
-          uri: outputUris[0],
-          uris: outputUris,
-          mimeType: isPng ? "image/png" : "image/jpeg",
-        },
-      }));
-      completeProgress();
+      recordToolResult("extract", `${t.extractSuccess}: ${outputUris.length}`, [extractFile.name], {
+        title: t.extractSuccess,
+        detail: `${outputUris.length} ${outputType}`,
+        uri: outputUris[0],
+        uris: outputUris,
+        mimeType: isPng ? "image/png" : "image/jpeg",
+      });
     } catch {
       setOperationProgress(null);
       showError(t.extractFailed, t.coming);
