@@ -1,6 +1,6 @@
 import React from "react";
-import { Pressable, View, type StyleProp, type ViewStyle } from "react-native";
-import { Text } from "@/components/app-text";
+import { Pressable, View, type StyleProp, type TextInputProps, type ViewStyle } from "react-native";
+import { Text, TextInput } from "@/components/app-text";
 import { useDesignTokens } from "../use-design-tokens";
 import {
   buttonStyle,
@@ -8,6 +8,10 @@ import {
   cardStyle,
   pillStyle,
   pillTextStyle,
+  fieldStyle,
+  segmentStyle,
+  segmentTextStyle,
+  segmentedStyle,
   sectionTitleStyle,
   type ButtonVariant,
 } from "./styles";
@@ -91,5 +95,50 @@ export function SectionTitle({
     <Text accessibilityRole="header" style={sectionTitleStyle(t, { compact })}>
       {children}
     </Text>
+  );
+}
+
+export function Field(props: TextInputProps) {
+  const t = useDesignTokens();
+  return (
+    <TextInput
+      placeholderTextColor={t.component.field.placeholder}
+      {...props}
+      style={[fieldStyle(t), props.style]}
+    />
+  );
+}
+
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+  label: string;
+}) {
+  const t = useDesignTokens();
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={segmentedStyle(t)}>
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="radio"
+            accessibilityState={{ selected }}
+            onPress={() => onChange(option.value)}
+            style={segmentStyle(t, selected)}
+          >
+            <Text numberOfLines={1} style={segmentTextStyle(t, selected)}>
+              {option.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }

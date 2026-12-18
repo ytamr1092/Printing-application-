@@ -83,3 +83,56 @@ export function sectionTitleStyle(t: DesignTokens, options: { compact?: boolean 
     writingDirection: t.dir.writingDirection,
   } as const;
 }
+
+export function fieldStyle(t: DesignTokens) {
+  const c = t.component.field;
+  return {
+    minHeight: c.minHeight,
+    borderRadius: c.radius,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.background,
+    paddingHorizontal: c.paddingHorizontal,
+    color: t.color.text.primary,
+    fontSize: c.text.fontSize,
+    textAlign: t.dir.textAlign,
+    writingDirection: t.dir.writingDirection,
+  } as const;
+}
+
+export function segmentedStyle(t: DesignTokens) {
+  const c = t.component.segmented;
+  return {
+    flexDirection: t.dir.row,
+    borderRadius: c.radius,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.background,
+    padding: c.padding,
+    gap: c.gap,
+  } as const;
+}
+
+export function segmentStyle(t: DesignTokens, selected: boolean) {
+  const c = t.component.segmented.segment;
+  const colors = selected ? c.selected : c.idle;
+  return {
+    flex: 1,
+    minHeight: c.minHeight,
+    borderRadius: c.radius,
+    paddingHorizontal: c.paddingHorizontal,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.background,
+  } as const;
+}
+
+export function segmentTextStyle(t: DesignTokens, selected: boolean) {
+  const c = t.component.segmented.segment;
+  return {
+    color: (selected ? c.selected : c.idle).ink,
+    fontFamily: t.fonts.strong,
+    fontSize: c.text.fontSize,
+    lineHeight: c.text.lineHeight,
+  } as const;
+}

@@ -12,6 +12,13 @@ describe("settings screen on the design system", () => {
     expect(src).not.toContain("function SectionLabel(");
   });
 
+  it("uses the shared Field and Segmented instead of local copies", () => {
+    expect(src).toContain("<Field");
+    expect(src).toContain("<Segmented");
+    expect(src).not.toContain("function Segmented");
+    expect(src).not.toContain("<TextInput");
+  });
+
   it("keeps the flat look: cards have no shadow", () => {
     expect(src).toContain("<Card elevated={false}>");
   });
