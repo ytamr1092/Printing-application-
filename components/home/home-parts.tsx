@@ -20,50 +20,6 @@ export function Icon({
   return <MaterialIcons name={name} color={color} size={size} />;
 }
 
-export function ActionCard({
-  icon,
-  title,
-  hint,
-  color,
-  textColor,
-  mutedColor,
-  onPress,
-}: {
-  icon: React.ComponentProps<typeof MaterialIcons>["name"];
-  title: string;
-  hint: string;
-  color: string;
-  textColor: string;
-  mutedColor: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.actionCard,
-        {
-          backgroundColor: color + "14",
-          borderColor: color + "36",
-          borderWidth: 1,
-        },
-        pressed && styles.pressed,
-      ]}
-    >
-      <View style={[styles.actionIcon, { backgroundColor: color + "22" }]}>
-        <Icon name={icon} color={color} size={23} />
-      </View>
-      <Text style={[styles.actionTitle, { color: textColor }]}>{title}</Text>
-      <Text
-        style={[styles.actionHint, { color: mutedColor }]}
-        numberOfLines={1}
-      >
-        {hint}
-      </Text>
-    </Pressable>
-  );
-}
-
 export function FileRow({
   name,
   time,
@@ -371,23 +327,6 @@ export function NetworkDeviceSelector({
   );
 }
 
-
-export function SectionTitle({
-  title,
-  colors,
-}: {
-  title: string;
-  colors: ReturnType<typeof useColors>;
-}) {
-  return (
-    <View style={styles.sectionHeader}>
-      <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
-        {title}
-      </Text>
-      <View style={[styles.titleRule, { backgroundColor: colors.primaryFill }]} />
-    </View>
-  );
-}
 
 export function SettingLabel({
   title,

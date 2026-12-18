@@ -12,7 +12,15 @@ import {
   segmentStyle,
   segmentTextStyle,
   segmentedStyle,
+  sectionHeaderRowStyle,
+  sectionHeaderRuleStyle,
+  sectionHeaderTextStyle,
   sectionTitleStyle,
+  tileGridStyle,
+  tileHintStyle,
+  tileIconStyle,
+  tileStyle,
+  tileTitleStyle,
   type ButtonVariant,
 } from "./styles";
 
@@ -140,5 +148,56 @@ export function Segmented<T extends string>({
         );
       })}
     </View>
+  );
+}
+
+/** Big home-screen heading with the short accent rule beside it. */
+export function SectionHeader({ children }: { children: React.ReactNode }) {
+  const t = useDesignTokens();
+  return (
+    <View style={sectionHeaderRowStyle(t)}>
+      <Text accessibilityRole="header" style={sectionHeaderTextStyle(t)}>
+        {children}
+      </Text>
+      <View style={sectionHeaderRuleStyle(t)} />
+    </View>
+  );
+}
+
+/** Wrapping two-column grid that starts at the reading start. */
+export function TileGrid({ children }: { children: React.ReactNode }) {
+  const t = useDesignTokens();
+  return <View style={tileGridStyle(t)}>{children}</View>;
+}
+
+/** Quick-action tile: tinted card with an icon, a title and a one-line hint. */
+export function Tile({
+  title,
+  hint,
+  tint,
+  icon,
+  onPress,
+}: {
+  title: string;
+  hint: string;
+  /** A #RRGGBB palette colour; the card and icon box are soft tints of it. */
+  tint: string;
+  icon: React.ReactNode;
+  onPress: () => void;
+}) {
+  const t = useDesignTokens();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${hint}`}
+      onPress={onPress}
+      style={({ pressed }) => tileStyle(t, tint, { pressed })}
+    >
+      <View style={tileIconStyle(t, tint)}>{icon}</View>
+      <Text style={tileTitleStyle(t)}>{title}</Text>
+      <Text numberOfLines={1} style={tileHintStyle(t)}>
+        {hint}
+      </Text>
+    </Pressable>
   );
 }

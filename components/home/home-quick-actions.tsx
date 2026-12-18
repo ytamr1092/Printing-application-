@@ -1,8 +1,8 @@
+import React from "react";
 import { View } from "react-native";
-import { Text } from "@/components/app-text";
-import { Icon, ActionCard, SectionTitle } from "@/components/home/home-parts";
+import { Icon } from "@/components/home/home-parts";
+import { SectionHeader, Tile, TileGrid } from "@/design-system/components";
 import { useColors } from "@/hooks/use-colors";
-import { styles } from "@/components/home/home-styles";
 
 type Labels = {
   quick: string;
@@ -22,10 +22,7 @@ type Labels = {
 
 type Props = {
   visible: boolean;
-  isArabic: boolean;
   colors: ReturnType<typeof useColors>;
-  readableText: string;
-  readableMuted: string;
   labels: Labels;
   onOpenPdf: () => void;
   onOpenPrint: () => void;
@@ -38,10 +35,7 @@ type Props = {
 /** Presents the home hero and quick actions; navigation remains owned by HomeScreen. */
 export function HomeQuickActions({
   visible,
-  isArabic,
   colors,
-  readableText,
-  readableMuted,
   labels,
   onOpenPdf,
   onOpenPrint,
@@ -53,63 +47,51 @@ export function HomeQuickActions({
 
   return (
     <View style={visible ? undefined : { display: "none" }}>
-      <SectionTitle title={labels.quick} colors={colors} />
-      <View style={styles.actionsGrid}>
-        <ActionCard
-          icon="picture-as-pdf"
+      <SectionHeader>{labels.quick}</SectionHeader>
+      <TileGrid>
+        <Tile
+          icon={<Icon name="picture-as-pdf" color={colors.primary} size={23} />}
           title={labels.pdf}
           hint={labels.pdfHint}
-          color={colors.primary}
-          textColor={readableText}
-          mutedColor={readableMuted}
+          tint={colors.primary}
           onPress={onOpenPdf}
         />
-        <ActionCard
-          icon="print"
+        <Tile
+          icon={<Icon name="print" color={colors.accent} size={23} />}
           title={labels.print}
           hint={labels.printHint}
-          color={colors.accent}
-          textColor={readableText}
-          mutedColor={readableMuted}
+          tint={colors.accent}
           onPress={onOpenPrint}
         />
-        <ActionCard
-          icon="document-scanner"
+        <Tile
+          icon={<Icon name="document-scanner" color={colors.accentBright} size={23} />}
           title={labels.scan}
           hint={labels.scanHint}
-          color={colors.accentBright}
-          textColor={readableText}
-          mutedColor={readableMuted}
+          tint={colors.accentBright}
           onPress={onOpenScan}
         />
-        <ActionCard
-          icon="badge"
+        <Tile
+          icon={<Icon name="badge" color={colors.success} size={23} />}
           title={labels.id}
           hint={labels.idHint}
-          color={colors.success}
-          textColor={readableText}
-          mutedColor={readableMuted}
+          tint={colors.success}
           onPress={onOpenId}
         />
-        <ActionCard
-          icon="folder-special"
+        <Tile
+          icon={<Icon name="folder-special" color={colors.primary} size={23} />}
           title={labels.results}
           hint={labels.resultsHint}
-          color={colors.primary}
-          textColor={readableText}
-          mutedColor={readableMuted}
+          tint={colors.primary}
           onPress={onOpenResults}
         />
-        <ActionCard
-          icon="auto-awesome"
+        <Tile
+          icon={<Icon name="auto-awesome" color={colors.accentBright} size={23} />}
           title={labels.ai}
           hint={labels.aiHint}
-          color={colors.accentBright}
-          textColor={readableText}
-          mutedColor={readableMuted}
+          tint={colors.accentBright}
           onPress={onOpenAi}
         />
-      </View>
+      </TileGrid>
     </View>
   );
 }

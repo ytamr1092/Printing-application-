@@ -25,8 +25,8 @@ vi.mock("react-native", async () => {
 let current = createDesignTokens("charcoal", "dark", false);
 vi.mock("@/design-system/use-design-tokens", () => ({ useDesignTokens: () => current }));
 
-import { Button, Card, Field, Pill, SectionTitle, Segmented } from "@/design-system/components";
-import { fieldStyle, segmentStyle, segmentedStyle, buttonStyle, buttonTextStyle, cardStyle, pillStyle, sectionTitleStyle } from "@/design-system/components/styles";
+import { Button, Card, Field, Pill, SectionHeader, SectionTitle, Segmented, Tile, TileGrid } from "@/design-system/components";
+import { sectionHeaderRowStyle, tileGridStyle, tileStyle, tileTitleStyle, withAlpha, fieldStyle, segmentStyle, segmentedStyle, buttonStyle, buttonTextStyle, cardStyle, pillStyle, sectionTitleStyle } from "@/design-system/components/styles";
 
 function nodeText(node: ReactTestInstance | string): string {
   return typeof node === "string" ? node : node.children.map(nodeText).join("");
@@ -170,5 +170,55 @@ describe("Field and Segmented", () => {
     expect(segmentedStyle(ar).flexDirection).toBe("row-reverse");
     expect(segmentStyle(en, true).backgroundColor).toBe(en.color.action.fill);
     expect(segmentStyle(en, false).backgroundColor).toBe("transparent");
+  });
+});
+
+describe("Tile, TileGrid and SectionHeader", () => {
+  it("Tile is one button labelled with title and hint, and fires onPress", () => {
+    const onPress = vi.fn();
+    const r = render(
+      React.createElement(Tile, { title: "Print", hint: "Send to printer", tint: "#1F6B47", icon: null, onPress }),
+    );
+    const button = r.root.findByType("button");
+    expect(button.props.accessibilityLabel).toBe("Print. Send to printer");
+    act(() => button.props.onClick());
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it("SectionHeader is a header; TileGrid renders its tiles", () => {
+    const r = render(
+      React.createElement(
+        React.Fragment,
+        null,
+        React.createElement(SectionHeader, null, "Tools"),
+        React.createElement(TileGrid, null, React.createElement(Tile, { title: "A", hint: "a", tint: "#06B4F0", icon: null, onPress: () => {} })),
+      ),
+    );
+    expect(r.root.findAllByProps({ accessibilityRole: "header" }).length).toBeGreaterThan(0);
+    expect(r.root.findAllByType("button")).toHaveLength(1);
+  });
+
+  it("the grid and header start at the reading start in each language", () => {
+    const en = createDesignTokens("charcoal", "dark", false);
+    const ar = createDesignTokens("charcoal", "dark", true);
+    expect(tileGridStyle(en).flexDirection).toBe("row");
+    expect(tileGridStyle(ar).flexDirection).toBe("row-reverse");
+    expect(sectionHeaderRowStyle(ar).flexDirection).toBe("row-reverse");
+    expect(tileStyle(ar, "#1F6B47", {}).alignItems).toBe("flex-end");
+    expect(tileStyle(en, "#1F6B47", {}).alignItems).toBe("flex-start");
+    expect(tileTitleStyle(ar).textAlign).toBe("right");
+  });
+
+  it("tints a palette colour and leaves non-hex colours alone", () => {
+    expect(withAlpha("#1F6B47", "14")).toBe("#1F6B4714");
+    expect(withAlpha("rgba(0,0,0,0.5)", "14")).toBe("rgba(0,0,0,0.5)");
+  });
+
+  it("pressing only changes scale and opacity", () => {
+    const t = createDesignTokens("gymrise", "dark", false);
+    const rest = tileStyle(t, "#06B4F0", {});
+    const pressed = tileStyle(t, "#06B4F0", { pressed: true });
+    expect(pressed.opacity).toBeLessThan(rest.opacity);
+    expect({ ...pressed, transform: [], opacity: 1 }).toEqual({ ...rest, transform: [], opacity: 1 });
   });
 });

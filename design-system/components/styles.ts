@@ -136,3 +136,97 @@ export function segmentTextStyle(t: DesignTokens, selected: boolean) {
     lineHeight: c.text.lineHeight,
   } as const;
 }
+
+/** Adds an alpha channel to a #RRGGBB palette colour (alpha is two hex digits). */
+export function withAlpha(color: string, alphaHex: string) {
+  return /^#[0-9a-fA-F]{6}$/.test(color) ? `${color}${alphaHex}` : color;
+}
+
+export function tileStyle(t: DesignTokens, tint: string, state: { pressed?: boolean }) {
+  const c = t.component.tile;
+  return {
+    width: c.width,
+    borderRadius: c.radius,
+    padding: c.padding,
+    alignItems: t.dir.alignStart,
+    backgroundColor: withAlpha(tint, "14"),
+    borderColor: withAlpha(tint, "36"),
+    borderWidth: 1,
+    transform: state.pressed ? [{ scale: 0.97 }] : [],
+    opacity: state.pressed ? 0.88 : 1,
+  } as const;
+}
+
+export function tileIconStyle(t: DesignTokens, tint: string) {
+  const c = t.component.tile.iconBox;
+  return {
+    width: c.size,
+    height: c.size,
+    borderRadius: c.radius,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: c.gap,
+    backgroundColor: withAlpha(tint, "22"),
+  } as const;
+}
+
+export function tileTitleStyle(t: DesignTokens) {
+  const c = t.component.tile;
+  return {
+    color: c.ink,
+    fontFamily: t.fonts.strong,
+    fontSize: c.title.fontSize,
+    lineHeight: c.title.lineHeight,
+    textAlign: t.dir.textAlign,
+    alignSelf: "stretch",
+  } as const;
+}
+
+export function tileHintStyle(t: DesignTokens) {
+  const c = t.component.tile;
+  return {
+    color: c.mutedInk,
+    fontSize: c.hint.fontSize,
+    lineHeight: c.hint.lineHeight,
+    marginTop: c.gap,
+    textAlign: t.dir.textAlign,
+    alignSelf: "stretch",
+  } as const;
+}
+
+export function tileGridStyle(t: DesignTokens) {
+  return {
+    flexDirection: t.dir.row,
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    rowGap: t.spacing.cozy,
+    marginBottom: t.spacing.xl,
+  } as const;
+}
+
+export function sectionHeaderRowStyle(t: DesignTokens) {
+  const c = t.component.sectionHeader;
+  return {
+    flexDirection: t.dir.row,
+    alignItems: "center",
+    gap: c.rule.gap,
+    marginBottom: c.marginBottom,
+  } as const;
+}
+
+export function sectionHeaderTextStyle(t: DesignTokens) {
+  const c = t.component.sectionHeader;
+  return {
+    color: c.ink,
+    fontFamily: t.fonts.display,
+    fontSize: c.text.fontSize,
+    lineHeight: c.text.lineHeight,
+    textAlign: t.dir.textAlign,
+    writingDirection: t.dir.writingDirection,
+  } as const;
+}
+
+export function sectionHeaderRuleStyle(t: DesignTokens) {
+  const r = t.component.sectionHeader.rule;
+  return { height: r.height, width: r.width, borderRadius: r.radius, backgroundColor: r.color } as const;
+}

@@ -13,7 +13,7 @@
 import { shellColors } from "@/components/printpilot-shell/theme/tokens";
 import type { PaletteId, SchemeName } from "@/components/printpilot-shell/theme/types";
 import { FONT_SIZE, LINE_HEIGHT } from "@/constants/typography";
-import { elevation, fontFamily, radius, shadow, size, space } from "./primitives";
+import { elevation, fontFamily, fontSize, lineHeight, radius, shadow, size, space } from "./primitives";
 
 export type TextAlign = "left" | "right";
 
@@ -62,6 +62,9 @@ export const spacing = {
   card: space[14],
 } as const;
 
+/** Thin accent rule drawn next to big headings. */
+export const accentRule = { height: space[3], width: size[32] } as const;
+
 export const radii = {
   control: radius[11],
   card: radius[17],
@@ -85,6 +88,8 @@ export const typeScale = {
   title: { fontSize: FONT_SIZE.title, lineHeight: LINE_HEIGHT.title },
   heading: { fontSize: FONT_SIZE.heading, lineHeight: LINE_HEIGHT.heading },
   display: { fontSize: FONT_SIZE.display, lineHeight: LINE_HEIGHT.display },
+  /** Big home-screen section headings (display font). */
+  headline: { fontSize: fontSize[32], lineHeight: lineHeight[44] },
 } as const;
 
 export const fonts = {

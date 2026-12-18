@@ -5,6 +5,7 @@
  */
 
 import {
+  accentRule,
   elevations,
   radii,
   semanticColors,
@@ -64,6 +65,23 @@ export function componentTokens(colors: SemanticColors) {
         selected: { background: colors.action.fill, ink: colors.action.ink },
         idle: { background: "transparent", ink: colors.text.muted },
       },
+    },
+    tile: {
+      width: "48%",
+      radius: radii.card,
+      padding: spacing.card,
+      gap: spacing.xs,
+      iconBox: { size: touch.compact, radius: radii.control, gap: spacing.cozy },
+      title: typeScale.body,
+      hint: typeScale.secondary,
+      ink: colors.text.primary,
+      mutedInk: colors.text.muted,
+    },
+    sectionHeader: {
+      text: typeScale.headline,
+      ink: colors.text.primary,
+      rule: { color: colors.action.fill, height: accentRule.height, width: accentRule.width, radius: accentRule.height, gap: spacing.sm },
+      marginBottom: spacing.cozy,
     },
     sectionTitle: { text: typeScale.title, ink: colors.text.primary, marginBottom: spacing.md },
     nav: {

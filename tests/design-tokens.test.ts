@@ -24,8 +24,13 @@ const code = ["app", "components", "constants"]
   .map((f) => readFileSync(f, "utf8"))
   .join("\n");
 
+// Once a screen is migrated its literal disappears from the screens, so a primitive is also
+// justified when the semantic layer references it by key (e.g. `fontSize[32]`).
+const semanticSource = readFileSync(path.join(root, "design-system/tokens/semantic.ts"), "utf8");
+const referenced = new Set([...semanticSource.matchAll(/\w+\[(\d+)\]/g)].map((m) => Number(m[1])));
+
 function usedValues(props: string[]): Set<number> {
-  const found = new Set<number>();
+  const found = new Set<number>(referenced);
   const re = new RegExp(`\\b(?:${props.join("|")}): (\\d+(?:\\.\\d+)?)`, "g");
   for (const m of code.matchAll(re)) found.add(Number(m[1]));
   return found;
