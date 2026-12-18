@@ -41,7 +41,6 @@ export function cardStyle(t: DesignTokens) {
     borderRadius: c.radius,
     padding: c.padding,
     gap: c.gap,
-    alignItems: t.dir.alignStart === "flex-end" ? "stretch" : "stretch",
     ...c.shadow,
   } as const;
 }
