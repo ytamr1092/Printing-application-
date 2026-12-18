@@ -13,14 +13,13 @@ import {
   Pressable,
   StyleSheet,
   View,
-  type StyleProp,
-  type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 
 import { Text, TextInput } from "@/components/app-text";
+import { Button, Card, SectionTitle } from "@/design-system/components";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 
 import { HeaderAvatar } from "./header-avatar";
@@ -114,44 +113,6 @@ function Segmented<T extends string>({
         );
       })}
     </View>
-  );
-}
-
-function Card({
-  children,
-  colors,
-  style,
-}: {
-  children: React.ReactNode;
-  colors: ShellColors;
-  style?: StyleProp<ViewStyle>;
-}) {
-  return (
-    <View
-      style={[
-        styles.card,
-        { backgroundColor: colors.surface, borderColor: colors.border },
-        style,
-      ]}
-    >
-      {children}
-    </View>
-  );
-}
-
-function SectionLabel({
-  children,
-  colors,
-  textAlign,
-}: {
-  children: React.ReactNode;
-  colors: ShellColors;
-  textAlign: "right" | "left";
-}) {
-  return (
-    <Text style={[styles.sectionLabel, { color: colors.foreground, textAlign }]}>
-      {children}
-    </Text>
   );
 }
 
@@ -309,7 +270,7 @@ export function SettingsScreen() {
   };
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background, direction: direction.dir }]}>
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <KeyboardScrollView
         contentContainerStyle={[
           styles.content,
@@ -350,10 +311,10 @@ export function SettingsScreen() {
         </View>
 
         {/* Appearance */}
-        <Card colors={colors}>
-          <SectionLabel colors={colors} textAlign={direction.textAlign}>
+        <Card elevated={false}>
+          <SectionTitle compact>
             {t.appearanceSection}
-          </SectionLabel>
+          </SectionTitle>
 
           <Text style={[styles.fieldLabel, { color: colors.muted, textAlign: direction.textAlign }]}>
             {t.themeModeLabel}
@@ -463,10 +424,10 @@ export function SettingsScreen() {
         </Card>
 
         {/* Language */}
-        <Card colors={colors}>
-          <SectionLabel colors={colors} textAlign={direction.textAlign}>
+        <Card elevated={false}>
+          <SectionTitle compact>
             {t.languageSection}
-          </SectionLabel>
+          </SectionTitle>
           <Text style={[styles.fieldLabel, { color: colors.muted, textAlign: direction.textAlign }]}>
             {t.languageLabel}
           </Text>
@@ -484,10 +445,10 @@ export function SettingsScreen() {
         </Card>
 
         {/* Profile */}
-        <Card colors={colors}>
-          <SectionLabel colors={colors} textAlign={direction.textAlign}>
+        <Card elevated={false}>
+          <SectionTitle compact>
             {t.profileSection}
-          </SectionLabel>
+          </SectionTitle>
           <View style={[styles.profileRow, { flexDirection: direction.row }]}>
             <HeaderAvatar size={64} />
             <View style={styles.profileFields}>
@@ -515,33 +476,12 @@ export function SettingsScreen() {
           </View>
 
           <View style={[styles.photoActions, { flexDirection: direction.row }]}>
-            <Pressable
-              accessibilityRole="button"
+            <Button
+              title={t.choosePhoto}
               onPress={pickPhoto}
-              style={({ pressed }) => [
-                styles.primaryButton,
-                { backgroundColor: colors.primaryFill, opacity: pressed ? 0.85 : 1 },
-              ]}
-            >
-              <MaterialIcons name="photo-camera" size={18} color={colors.onPrimaryFill} />
-              <Text style={[styles.primaryButtonText, { color: colors.onPrimaryFill }]}>
-                {t.choosePhoto}
-              </Text>
-            </Pressable>
-            {state.photoUri ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={clearPhoto}
-                style={({ pressed }) => [
-                  styles.outlineButton,
-                  { borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
-                ]}
-              >
-                <Text style={[styles.outlineButtonText, { color: colors.foreground }]}>
-                  {t.removePhoto}
-                </Text>
-              </Pressable>
-            ) : null}
+              icon={<MaterialIcons name="photo-camera" size={18} color={colors.onPrimaryFill} />}
+            />
+            {state.photoUri ? <Button title={t.removePhoto} onPress={clearPhoto} variant="quiet" /> : null}
           </View>
           <Hint colors={colors} textAlign={direction.textAlign}>
             {t.photoHint}
@@ -574,8 +514,6 @@ const styles = StyleSheet.create({
   backText: { fontSize: 14, fontWeight: "700" },
   title: { fontSize: 22, fontWeight: "700" },
   subtitle: { fontSize: 13 },
-  card: { borderRadius: 17, borderWidth: 1, padding: 14, gap: 9 },
-  sectionLabel: { fontSize: 19, fontWeight: "700" },
   fieldLabel: { fontSize: 13, fontWeight: "600" },
   hint: { fontSize: 13, lineHeight: 19 },
   divider: { height: 1, marginVertical: 4 },
@@ -621,23 +559,4 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   photoActions: { gap: 8, alignItems: "center" },
-  primaryButton: {
-    minHeight: 44,
-    borderRadius: 11,
-    paddingHorizontal: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 7,
-  },
-  primaryButtonText: { fontSize: 14, fontWeight: "700" },
-  outlineButton: {
-    minHeight: 44,
-    borderRadius: 11,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  outlineButtonText: { fontSize: 14, fontWeight: "700" },
 });
