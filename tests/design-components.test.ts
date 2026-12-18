@@ -1,0 +1,116 @@
+import React from "react";
+import { act, create, type ReactTestInstance } from "react-test-renderer";
+import { describe, expect, it, vi } from "vitest";
+import { createDesignTokens } from "@/design-system";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+vi.mock("react-native", async () => {
+  const reactModule = await import("react");
+  const ReactApi = reactModule.default ?? reactModule;
+  const host =
+    (tag: string) =>
+    ({ children, onPress, ...props }: Record<string, any>) =>
+      ReactApi.createElement(tag, { ...props, ...(onPress ? { onClick: onPress } : {}) }, children);
+  return {
+    Platform: { OS: "android" },
+    Pressable: host("button"),
+    StyleSheet: { create: (s: unknown) => s },
+    Text: host("span"),
+    TextInput: host("input"),
+    View: host("div"),
+  };
+});
+
+let current = createDesignTokens("charcoal", "dark", false);
+vi.mock("@/design-system/use-design-tokens", () => ({ useDesignTokens: () => current }));
+
+import { Button, Card, Pill, SectionTitle } from "@/design-system/components";
+import { buttonStyle, buttonTextStyle, cardStyle, pillStyle, sectionTitleStyle } from "@/design-system/components/styles";
+
+function nodeText(node: ReactTestInstance | string): string {
+  return typeof node === "string" ? node : node.children.map(nodeText).join("");
+}
+function render(el: React.ReactElement) {
+  let r!: ReturnType<typeof create>;
+  act(() => {
+    r = create(el);
+  });
+  return r;
+}
+
+describe("design components", () => {
+  it("Button renders its title, is a button for screen readers and fires onPress", () => {
+    const onPress = vi.fn();
+    const r = render(React.createElement(Button, { title: "Print", onPress }));
+    const button = r.root.findByType("button");
+    expect(nodeText(button)).toBe("Print");
+    expect(button.props.accessibilityRole).toBe("button");
+    act(() => button.props.onClick());
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it("disabled Button reports its state and never looks pressable", () => {
+    const r = render(React.createElement(Button, { title: "Print", disabled: true }));
+    const button = r.root.findByType("button");
+    expect(button.props.accessibilityState).toEqual({ disabled: true });
+    expect(button.props.disabled).toBe(true);
+  });
+
+  it("Pill exposes selected state", () => {
+    const r = render(React.createElement(Pill, { label: "300", selected: true }));
+    expect(r.root.findByType("button").props.accessibilityState).toEqual({ selected: true });
+  });
+
+  it("SectionTitle is a header and Card wraps its children", () => {
+    const r = render(
+      React.createElement(Card, null, React.createElement(SectionTitle, null, "Tools")),
+    );
+    const title = r.root.findByType("span");
+    expect(title.props.accessibilityRole).toBe("header");
+    expect(nodeText(title)).toBe("Tools");
+  });
+});
+
+describe("style builders", () => {
+  const t = createDesignTokens("gymrise", "light", false);
+
+  it("buttons are at least 44 high and use palette colours", () => {
+    const s = buttonStyle(t, "primary", {});
+    expect(s.minHeight).toBeGreaterThanOrEqual(44);
+    expect(s.backgroundColor).toBe(t.color.action.fill);
+    expect(buttonTextStyle(t, "primary").color).toBe(t.color.action.ink);
+  });
+
+  it("interaction states change opacity only", () => {
+    const rest = buttonStyle(t, "primary", {});
+    const pressed = buttonStyle(t, "primary", { pressed: true });
+    const disabled = buttonStyle(t, "primary", { disabled: true });
+    expect(pressed.opacity).toBeLessThan(rest.opacity);
+    expect(disabled.opacity).toBeLessThan(pressed.opacity);
+    expect({ ...pressed, opacity: 1 }).toEqual({ ...rest, opacity: 1 });
+  });
+
+  it("selected and idle pills differ in colour", () => {
+    expect(pillStyle(t, true, {}).backgroundColor).not.toBe(pillStyle(t, false, {}).backgroundColor);
+  });
+
+  it("flips row order and text alignment for Arabic only", () => {
+    const en = createDesignTokens("charcoal", "dark", false);
+    const ar = createDesignTokens("charcoal", "dark", true);
+    expect(buttonStyle(en, "primary", {}).flexDirection).toBe("row");
+    expect(buttonStyle(ar, "primary", {}).flexDirection).toBe("row-reverse");
+    expect(sectionTitleStyle(en).textAlign).toBe("left");
+    expect(sectionTitleStyle(ar).textAlign).toBe("right");
+    expect(sectionTitleStyle(ar).writingDirection).toBe("rtl");
+    expect(cardStyle(ar).borderRadius).toBe(cardStyle(en).borderRadius);
+  });
+
+  it("follows every palette and both schemes", () => {
+    for (const id of ["charcoal", "violet", "gymrise"] as const) {
+      const dark = cardStyle(createDesignTokens(id, "dark", false)).backgroundColor;
+      const light = cardStyle(createDesignTokens(id, "light", false)).backgroundColor;
+      expect(dark).not.toBe(light);
+    }
+  });
+});
