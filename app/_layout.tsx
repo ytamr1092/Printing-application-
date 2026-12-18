@@ -7,7 +7,7 @@ import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "react-native-reanimated";
-import { Platform } from "react-native";
+import { I18nManager, Platform } from "react-native";
 import "@/lib/_core/nativewind-pressable";
 import { ThemeProvider } from "@/lib/theme-provider";
 import {
@@ -37,6 +37,15 @@ const DEFAULT_WEB_FRAME: Rect = { x: 0, y: 0, width: 0, height: 0 };
 // font is ready and the animated greeting is mounted, so the writing starts the
 // instant the app opens instead of after a blank gap.
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+// The screens flip themselves for Arabic (row-reverse / flex-end / textAlign), so the
+// layout base must stay left-to-right even on phones whose system language is Arabic;
+// otherwise native RTL flips everything a second time. The root style above applies at
+// once, allowRTL(false) makes the native side agree from the next launch.
+try {
+  I18nManager.allowRTL(false);
+  I18nManager.forceRTL(false);
+} catch {}
 
 export const unstable_settings = {
   anchor: "(tabs)",
@@ -117,7 +126,7 @@ export default function RootLayout() {
   if (!fontsLoaded && !fontError) return null;
 
   const content = (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1, direction: "ltr" }}>
       <trpc.Provider client={trpcClient} queryClient={queryClient}>
         <QueryClientProvider client={queryClient}>
           {/* Default to hiding native headers so raw route segments don't appear (e.g. "(tabs)", "products/[id]"). */}
