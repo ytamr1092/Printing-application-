@@ -128,13 +128,25 @@ export default function HomeScreen() {
     title: string;
     hint: string;
   } | null>(null);
-  const [deviceChecked, setDeviceChecked] = useState(false);
-  const [deviceMessage, setDeviceMessage] = useState<
-    "unknown" | "not-found" | "connected"
-  >("unknown");
   const [printerIp, setPrinterIp] = useState("");
   const [scannerDpi, setScannerDpi] = useState("300");
   const [scannerColor, setScannerColor] = useState<"color" | "bw">("color");
+  useEffect(() => {
+    AsyncStorage.getItem("printpilot.scan-quality.v1")
+      .then((stored) => {
+        if (!stored) return;
+        const saved = JSON.parse(stored) as { dpi?: string; color?: string };
+        if (saved.dpi && ["200", "300", "600"].includes(saved.dpi)) setScannerDpi(saved.dpi);
+        if (saved.color === "color" || saved.color === "bw") setScannerColor(saved.color);
+      })
+      .catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    AsyncStorage.setItem(
+      "printpilot.scan-quality.v1",
+      JSON.stringify({ dpi: scannerDpi, color: scannerColor }),
+    ).catch(() => undefined);
+  }, [scannerDpi, scannerColor]);
   const [scannerAdf, setScannerAdf] = useState(false);
   const [scannerSource, setScannerSource] = useState<"glass" | "adf">("glass");
   const [scannerDuplex, setScannerDuplex] = useState(false);
@@ -886,13 +898,9 @@ export default function HomeScreen() {
         scanCandidates,
         (candidate, previous) => scanTargetKey(candidate) === scanTargetKey(previous),
       ));
-      setDeviceChecked(true);
-      setDeviceMessage(result.devices.some((device) => device.supportsScan === true) ? "connected" : "not-found");
       setWsdDiscoveryError(result.wsdError ? `${t.wsdSearchError}\n${result.wsdError}` : null);
       setErrorMessage(null);
     } catch (error) {
-      setDeviceChecked(true);
-      setDeviceMessage(knownDevices.some((device) => device.supportsScan === true) ? "connected" : "not-found");
       setNetworkDevices((current) => (current.length ? current : knownDevices));
       const detail = error instanceof Error ? error.message : "";
       setWsdDiscoveryError(detail ? `${t.wsdSearchError}\n${detail}` : t.wsdSearchError);
