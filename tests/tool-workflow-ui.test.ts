@@ -896,7 +896,7 @@ describe("page grid window", () => {
     expect(start).toBeGreaterThan(-1);
     const body = appSource.slice(start, appSource.indexOf("const pageThumbsRef", start));
     expect(body).toContain("keepSelectedPages(pageEdits");
-    expect(body).toContain("PrintPilot-Extract-");
+    expect(body).toContain(`"Extract"`);
     expect(body).toContain("pages: {");
     expect(body).not.toContain("setPageEdits(");
     expect(appSource).toMatch(/onExtractSelected=\{\s*previewKind === "pages"/);
