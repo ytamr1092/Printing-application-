@@ -5,6 +5,7 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useColors } from "@/hooks/use-colors";
 import { devicesForTask, scanTargetKey, type NetworkPrinterDevice } from "@/shared/network-devices";
 import { copy } from "@/shared/copy";
+import { useShellLanguage } from "@/components/printpilot-shell/theme/hooks";
 import { styles } from "./home-styles";
 import type { OperationProgress } from "./home-types";
 
@@ -91,7 +92,7 @@ export function OperationProgressBanner({
         { backgroundColor: colors.surface, borderColor: colors.border },
       ]}
     >
-      <View style={[styles.progressHeader, { flexDirection: isArabic ? "row-reverse" : "row" }]}>
+      <View style={[styles.progressHeader, { flexDirection: "row" }]}>
         {progress.deviceState === "failed" || progress.deviceState === "canceled" ? (
           <Icon name="error-outline" color={colors.error} size={19} />
         ) : progress.deviceState === "awaiting-confirmation" ? (
@@ -114,7 +115,7 @@ export function OperationProgressBanner({
         ) : null}
       </View>
       {!progress.deviceTask ? (
-        <View style={[styles.progressStages, { flexDirection: isArabic ? "row-reverse" : "row" }]}>
+        <View style={[styles.progressStages, { flexDirection: "row" }]}>
           {stages.map((stage, index) => {
             const active = index < progress.stage;
             return (
@@ -268,7 +269,7 @@ export function NetworkDeviceSelector({
               },
             ]}
           >
-            <View style={{ flexDirection: isArabic ? "row-reverse" : "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
               <View style={{ flex: 1, gap: 3 }}>
                 <Text style={{ color: colors.foreground, fontWeight: "800", textAlign: isArabic ? "right" : "left" }}>
                   {device.name || device.model || text.deviceNameUnknown}
@@ -288,7 +289,7 @@ export function NetworkDeviceSelector({
                 )}
               </View>
             </View>
-            <View style={{ flexDirection: isArabic ? "row-reverse" : "row", gap: 8, marginTop: 10 }}>
+            <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
               {mode === "print" ? (
                 <Pressable
                   accessibilityRole="button"
@@ -362,6 +363,7 @@ export function WorkspaceTile({
   onPress: () => void;
   colors: ReturnType<typeof useColors>;
 }) {
+  const { rtl } = useShellLanguage();
   return (
     <Pressable
       onPress={onPress}
@@ -385,7 +387,7 @@ export function WorkspaceTile({
       >
         {hint}
       </Text>
-      <Icon name="chevron-right" color={colors.muted} size={18} />
+      <Icon name={rtl ? "chevron-left" : "chevron-right"} color={colors.muted} size={18} />
     </Pressable>
   );
 }
@@ -403,6 +405,7 @@ export function PrivacyRow({
   colors: ReturnType<typeof useColors>;
   onPress: () => void;
 }) {
+  const { rtl } = useShellLanguage();
   return (
     <Pressable
       onPress={onPress}
@@ -421,7 +424,7 @@ export function PrivacyRow({
           {hint}
         </Text>
       </View>
-      <Icon name="chevron-right" color={colors.muted} size={18} />
+      <Icon name={rtl ? "chevron-left" : "chevron-right"} color={colors.muted} size={18} />
     </Pressable>
   );
 }

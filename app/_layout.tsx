@@ -24,6 +24,7 @@ import {
   subscribeSafeAreaInsets,
 } from "@/lib/_core/manus-runtime";
 import { AnimatedSplash } from "@/components/animated-splash";
+import { useShellLanguage } from "@/components/printpilot-shell/theme/hooks";
 import {
   APP_FONT_FAMILY,
   APP_FONT_BOLD_FAMILY,
@@ -38,10 +39,10 @@ const DEFAULT_WEB_FRAME: Rect = { x: 0, y: 0, width: 0, height: 0 };
 // instant the app opens instead of after a blank gap.
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-// The screens flip themselves for Arabic (row-reverse / flex-end / textAlign), so the
-// layout base must stay left-to-right even on phones whose system language is Arabic;
-// otherwise native RTL flips everything a second time. The root style above applies at
-// once, allowRTL(false) makes the native side agree from the next launch.
+// The layout direction comes from the language chosen inside the app (see RootLayout), not
+// from the phone's system language, so rows, start/end and wrapping flip by themselves
+// when the language changes. Screens must NOT flip rows by hand. allowRTL(false) keeps the
+// phone's own locale from also mirroring the layout natively.
 try {
   I18nManager.allowRTL(false);
   I18nManager.forceRTL(false);
@@ -52,6 +53,7 @@ export const unstable_settings = {
 };
 
 export default function RootLayout() {
+  const { language } = useShellLanguage();
   const [fontsLoaded, fontError] = useFonts({
     [APP_FONT_FAMILY]: require("../assets/fonts/dg-tebian-regular.ttf"),
     [APP_FONT_BOLD_FAMILY]: require("../assets/fonts/dg-gareeb-bold.ttf"),
@@ -126,7 +128,7 @@ export default function RootLayout() {
   if (!fontsLoaded && !fontError) return null;
 
   const content = (
-    <GestureHandlerRootView style={{ flex: 1, direction: "ltr" }}>
+    <GestureHandlerRootView style={{ flex: 1, direction: language === "ar" ? "rtl" : "ltr" }}>
       <trpc.Provider client={trpcClient} queryClient={queryClient}>
         <QueryClientProvider client={queryClient}>
           {/* Default to hiding native headers so raw route segments don't appear (e.g. "(tabs)", "products/[id]"). */}

@@ -137,7 +137,7 @@ type WorkflowFileRowProps = {
   selectable: boolean;
   checked: boolean;
   colors: ReturnType<typeof useColors>;
-  direction: "row" | "row-reverse";
+  direction: "row";
   onSelect: () => void;
   onToggleChecked: () => void;
   onMove: (from: number, to: number) => void;
@@ -271,7 +271,7 @@ type WorkflowPageRowProps = {
   total: number;
   active: boolean;
   isArabic: boolean;
-  direction: "row" | "row-reverse";
+  direction: "row";
   colors: ReturnType<typeof useColors>;
   onSelect: () => void;
   onMove: (sourcePage: number, direction: -1 | 1) => void;
@@ -435,7 +435,7 @@ export function ToolWorkflowScreen({
   const baseWidth = frameWidth || Math.min(width, 900);
   const previewIsImage = kind === "images" ? files.length > 0 : Boolean(previewFile?.mimeType?.startsWith("image/"));
   const previewIndex = previewFile ? files.findIndex((file) => file.uri === previewFile.uri) : -1;
-  const direction = isArabic ? "row-reverse" : "row";
+  const direction = "row";
   const runLabel = useMemo(() => {
     const labels: Record<PreviewKind, [string, string]> = {
       merge: ["دمج الملفات", "Merge files"],
@@ -1294,7 +1294,7 @@ export function ToolWorkflowScreen({
       <KeyboardScrollView style={styles.workflowScroll} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, isWideLayout ? styles.contentWide : null]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"} automaticallyAdjustKeyboardInsets>
         <View
           testID="workflow-columns"
-          style={[styles.workspaceColumns, { flexDirection: isWideLayout ? (isArabic ? "row-reverse" : "row") : "column" }]}
+          style={[styles.workspaceColumns, { flexDirection: isWideLayout ? "row" : "column" }]}
         >
           {editorPane}
           {useWindow ? previewCard : previewPane}

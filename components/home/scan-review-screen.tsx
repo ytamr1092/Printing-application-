@@ -98,7 +98,7 @@ export function ScanReviewScreen({
                   accessibilityRole="switch"
                   accessibilityState={{ checked: removeBlankPages }}
                   onPress={onToggleRemoveBlank}
-                  style={{ flexDirection: isArabic ? "row-reverse" : "row", alignItems: "center", gap: 8 }}
+                  style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
                 >
                   <MaterialIcons
                     name={removeBlankPages ? "check-circle" : "radio-button-unchecked"}
@@ -113,7 +113,7 @@ export function ScanReviewScreen({
                   accessibilityRole="switch"
                   accessibilityState={{ checked: deskew }}
                   onPress={onToggleDeskew}
-                  style={{ flexDirection: isArabic ? "row-reverse" : "row", alignItems: "center", gap: 8 }}
+                  style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
                 >
                   <MaterialIcons
                     name={deskew ? "check-circle" : "radio-button-unchecked"}

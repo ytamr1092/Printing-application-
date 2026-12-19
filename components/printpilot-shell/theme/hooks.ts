@@ -17,8 +17,8 @@ export type ShellDirection = {
   rtl: boolean;
   /** For the `direction` style prop: lets start/end resolve the right way round. */
   dir: "rtl" | "ltr";
-  /** For flex rows: "row" runs left to right, "row-reverse" runs right to left. */
-  row: "row" | "row-reverse";
+  /** Always "row": the root `direction` style (set from the language) already flips rows. */
+  row: "row";
   textAlign: "right" | "left";
   writingDirection: "rtl" | "ltr";
   /** Which edge a start-aligned element sits on: right in Arabic, left in English. */
@@ -32,7 +32,7 @@ export function useShellDirection(): ShellDirection {
   return {
     rtl,
     dir: rtl ? "rtl" : "ltr",
-    row: rtl ? "row-reverse" : "row",
+    row: "row",
     textAlign: rtl ? "right" : "left",
     writingDirection: rtl ? "rtl" : "ltr",
     start: rtl ? "right" : "left",

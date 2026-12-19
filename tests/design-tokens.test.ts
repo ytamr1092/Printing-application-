@@ -107,10 +107,10 @@ describe("direction", () => {
       "row", "flex-start", "left", "ltr", "left",
     ]);
   });
-  it("Arabic mirrors every value", () => {
+  it("Arabic only changes text alignment, writing direction and the physical sides (the root direction flips rows and start/end)", () => {
     const d = direction(true);
     expect([d.row, d.alignStart, d.alignEnd, d.textAlign, d.writingDirection, d.startSide, d.endSide]).toEqual([
-      "row-reverse", "flex-end", "flex-start", "right", "rtl", "right", "left",
+      "row", "flex-start", "flex-end", "right", "rtl", "right", "left",
     ]);
   });
 });
@@ -139,7 +139,7 @@ describe("component tokens", () => {
   });
 
   it("direction flows through without changing sizes", () => {
-    expect(createDesignTokens("charcoal", "dark", true).dir.row).toBe("row-reverse");
+    expect(createDesignTokens("charcoal", "dark", true).dir.row).toBe("row");
     expect(createDesignTokens("charcoal", "dark", false).dir.row).toBe("row");
   });
 });

@@ -95,11 +95,11 @@ describe("style builders", () => {
     expect(pillStyle(t, true, {}).backgroundColor).not.toBe(pillStyle(t, false, {}).backgroundColor);
   });
 
-  it("flips row order and text alignment for Arabic only", () => {
+  it("leaves rows to the root direction and flips text alignment for Arabic only", () => {
     const en = createDesignTokens("charcoal", "dark", false);
     const ar = createDesignTokens("charcoal", "dark", true);
     expect(buttonStyle(en, "primary", {}).flexDirection).toBe("row");
-    expect(buttonStyle(ar, "primary", {}).flexDirection).toBe("row-reverse");
+    expect(buttonStyle(ar, "primary", {}).flexDirection).toBe("row");
     expect(sectionTitleStyle(en).textAlign).toBe("left");
     expect(sectionTitleStyle(ar).textAlign).toBe("right");
     expect(sectionTitleStyle(ar).writingDirection).toBe("rtl");
@@ -167,7 +167,7 @@ describe("Field and Segmented", () => {
     const en = createDesignTokens("charcoal", "dark", false);
     const ar = createDesignTokens("charcoal", "dark", true);
     expect(segmentedStyle(en).flexDirection).toBe("row");
-    expect(segmentedStyle(ar).flexDirection).toBe("row-reverse");
+    expect(segmentedStyle(ar).flexDirection).toBe("row");
     expect(segmentStyle(en, true).backgroundColor).toBe(en.color.action.fill);
     expect(segmentStyle(en, false).backgroundColor).toBe("transparent");
   });
@@ -198,13 +198,13 @@ describe("Tile, TileGrid and SectionHeader", () => {
     expect(r.root.findAllByType("button")).toHaveLength(1);
   });
 
-  it("the grid and header start at the reading start in each language", () => {
+  it("the grid and header are plain rows; the root direction makes them start at the reading start", () => {
     const en = createDesignTokens("charcoal", "dark", false);
     const ar = createDesignTokens("charcoal", "dark", true);
     expect(tileGridStyle(en).flexDirection).toBe("row");
-    expect(tileGridStyle(ar).flexDirection).toBe("row-reverse");
-    expect(sectionHeaderRowStyle(ar).flexDirection).toBe("row-reverse");
-    expect(tileStyle(ar, "#1F6B47", {}).alignItems).toBe("flex-end");
+    expect(tileGridStyle(ar).flexDirection).toBe("row");
+    expect(sectionHeaderRowStyle(ar).flexDirection).toBe("row");
+    expect(tileStyle(ar, "#1F6B47", {}).alignItems).toBe("flex-start");
     expect(tileStyle(en, "#1F6B47", {}).alignItems).toBe("flex-start");
     expect(tileTitleStyle(ar).textAlign).toBe("right");
   });

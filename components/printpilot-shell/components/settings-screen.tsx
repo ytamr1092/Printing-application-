@@ -390,7 +390,7 @@ export function SettingsScreen() {
             {t.profileSection}
           </SectionTitle>
           <View style={[styles.profileRow, { flexDirection: direction.row }]}>
-            <HeaderAvatar size={64} />
+            <HeaderAvatar size={64} onPress={pickPhoto} />
             <View style={styles.profileFields}>
               <Text style={[styles.fieldLabel, { color: colors.muted, textAlign: direction.textAlign }]}>
                 {t.nameLabel}

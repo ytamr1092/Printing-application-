@@ -19,8 +19,8 @@ export type TextAlign = "left" | "right";
 
 export type Direction = {
   rtl: boolean;
-  /** Use for flexDirection of a row that should start at the reading start. */
-  row: "row" | "row-reverse";
+  /** A plain row: the root direction already makes it start at the reading start. */
+  row: "row";
   /** alignItems value that puts a block at the reading start. */
   alignStart: "flex-start" | "flex-end";
   /** alignItems value that puts a block at the reading end. */
@@ -33,15 +33,16 @@ export type Direction = {
 };
 
 /**
- * The layout base is pinned to LTR in app/_layout.tsx, so reading direction is applied
- * by flipping these values, in one place.
+ * app/_layout.tsx sets the native layout direction (the `direction` style) on the root from
+ * the chosen language, so rows, start/end alignment and wrapping already run the right way.
+ * Do NOT flip them again here; only text alignment and the physical sides need the language.
  */
 export function direction(rtl: boolean): Direction {
   return {
     rtl,
-    row: rtl ? "row-reverse" : "row",
-    alignStart: rtl ? "flex-end" : "flex-start",
-    alignEnd: rtl ? "flex-start" : "flex-end",
+    row: "row",
+    alignStart: "flex-start",
+    alignEnd: "flex-end",
     textAlign: rtl ? "right" : "left",
     writingDirection: rtl ? "rtl" : "ltr",
     startSide: rtl ? "right" : "left",

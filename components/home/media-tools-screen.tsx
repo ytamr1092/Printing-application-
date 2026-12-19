@@ -260,7 +260,7 @@ export function MediaToolsScreen({ tool, isArabic, onClose, onSave, onShare, onU
       contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 60 }}
       keyboardShouldPersistTaps="handled"
     >
-      <View style={[styles.workspaceHeader, { flexDirection: isArabic ? "row-reverse" : "row" }]}>
+      <View style={[styles.workspaceHeader, { flexDirection: "row" }]}>
         <Pressable onPress={onClose} style={[styles.backButton, { borderColor: colors.border }]}>
           <Icon name={isArabic ? "arrow-forward" : "arrow-back"} color={colors.foreground} size={19} />
           <Text style={[styles.backButtonText, { color: colors.foreground }]}>
@@ -420,7 +420,7 @@ export function MediaToolsScreen({ tool, isArabic, onClose, onSave, onShare, onU
                 {file.name} — {file.before ? `${formatBytes(file.before)} → ` : ""}
                 {formatBytes(file.after)}
               </Text>
-              <View style={{ flexDirection: isArabic ? "row-reverse" : "row", gap: 8 }}>
+              <View style={{ flexDirection: "row", gap: 8 }}>
                 <Pressable
                   onPress={() => onSave(resultFor(file, outcome.mimeType))}
                   style={[styles.backButton, { borderColor: colors.border }]}
@@ -443,7 +443,7 @@ export function MediaToolsScreen({ tool, isArabic, onClose, onSave, onShare, onU
           {transferTargets(tool, outcome.files.length).length ? (
             <View style={{ gap: 6 }}>
               {label(tr(isArabic, "استخدام النتيجة في أداة أخرى", "Use the result in another tool"))}
-              <View style={{ flexDirection: isArabic ? "row-reverse" : "row", flexWrap: "wrap", gap: 8 }}>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                 {transferTargets(tool, outcome.files.length).map((target) => (
                   <Pressable
                     key={target}

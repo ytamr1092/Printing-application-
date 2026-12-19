@@ -43,7 +43,7 @@ export function ScanReportCard({
     verdict.severity === "success" ? colors.success : verdict.severity === "partial" ? colors.warning : colors.error;
   const headline = isArabic ? verdict.headline.ar : verdict.headline.en;
   const nextStep = isArabic ? verdict.nextStep.ar : verdict.nextStep.en;
-  const rowDirection = isArabic ? "row-reverse" : "row";
+  const rowDirection = "row";
   const align = isArabic ? "right" : "left";
 
   const toggles: { key: keyof ScanUserObservations; label: string }[] = [

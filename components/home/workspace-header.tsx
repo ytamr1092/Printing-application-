@@ -25,7 +25,7 @@ export function WorkspaceHeader({
     <View
       style={[
         styles.workspaceHeader,
-        { flexDirection: isArabic ? "row-reverse" : "row" },
+        { flexDirection: "row" },
       ]}
     >
       <Pressable

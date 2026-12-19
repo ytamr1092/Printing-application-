@@ -3028,17 +3028,17 @@ export default function HomeScreen() {
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={{ paddingTop: 14, paddingBottom: 56 }}
       >
-        <View style={[styles.topBar, { flexDirection: isArabic ? "row-reverse" : "row" }]}>
+        <View style={[styles.topBar, { flexDirection: "row" }]}>
           <HeaderAvatar rtl={isArabic} />
           <View style={[styles.titlePill, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Text style={[styles.titlePillText, { color: colors.foreground }]}>{t.headerTitle}</Text>
           </View>
         </View>
 
-        <View style={[styles.header, { alignItems: isArabic ? "flex-end" : "flex-start" }]}>
-          <View style={[styles.brandBlock, { alignItems: isArabic ? "flex-end" : "flex-start" }]}>
+        <View style={[styles.header, { alignItems: "flex-start" }]}>
+          <View style={[styles.brandBlock, { alignItems: "flex-start" }]}>
             <Text style={[styles.eyebrow, { color: colors.muted }]}>{t.greeting}</Text>
-            <View style={{ flexDirection: isArabic ? "row-reverse" : "row", alignItems: "center", gap: 8 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               <View style={[styles.brandMark, { backgroundColor: colors.primaryFill }]}>
                 <Icon name="print" color="#fff" size={20} />
               </View>
@@ -3055,7 +3055,7 @@ export default function HomeScreen() {
               {
                 backgroundColor: colors.error + "14",
                 borderColor: colors.error + "55",
-                flexDirection: isArabic ? "row-reverse" : "row",
+                flexDirection: "row",
               },
             ]}
           >
