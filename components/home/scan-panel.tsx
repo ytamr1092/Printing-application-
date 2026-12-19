@@ -269,7 +269,7 @@ export function ScanPanel({
             autoCorrect={false}
             style={[styles.workspaceInput, { color: colors.foreground, backgroundColor: colors.background, borderColor: colors.border }]}
           />
-          <View style={{ flexDirection: isArabic ? "row-reverse" : "row", gap: 10 }}>
+          <View style={{ flexDirection: "row", gap: 10 }}>
             <Pressable
               accessibilityRole="button"
               onPress={onSave}

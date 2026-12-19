@@ -21,7 +21,7 @@ export function ScanPagePreview({ visible, pages, isArabic, onClose }: Props) {
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={[styles.screen, { backgroundColor: colors.background }]}>
-        <View style={[styles.bar, { borderBottomColor: colors.border, flexDirection: isArabic ? "row-reverse" : "row" }]}>
+        <View style={[styles.bar, { borderBottomColor: colors.border, flexDirection: "row" }]}>
           <Text style={[styles.title, { color: colors.foreground }]}>
             {isArabic ? `معاينة (${pages.length})` : `Preview (${pages.length})`}
           </Text>

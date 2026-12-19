@@ -183,7 +183,7 @@ describe("tool workflow UI", () => {
   });
 
   it.each([
-    { language: "ar", isArabic: true, direction: "row-reverse", title: "معاينة دمج PDF", width: 320 },
+    { language: "ar", isArabic: true, direction: "row", title: "معاينة دمج PDF", width: 320 },
     { language: "en", isArabic: false, direction: "row", title: "Merge PDF preview", width: 320 },
   ])("renders each language in the correct direction on a narrow 320px viewport", ({ isArabic, direction, title, width }) => {
     (globalThis as any).__workflowWidth = width;
@@ -214,7 +214,8 @@ describe("tool workflow UI", () => {
       renderer = create(React.createElement(ToolWorkflowScreen, workflowProps(true)));
     });
     const columns = renderer.root.findByProps({ testID: "workflow-columns" });
-    expect(JSON.stringify(columns.props.style)).toContain("row-reverse");
+    expect(JSON.stringify(columns.props.style)).toContain("row");
+    expect(JSON.stringify(columns.props.style)).not.toContain("row-reverse");
     expect(columns.findByProps({ testID: "workflow-editor-pane" })).toBeTruthy();
     expect(columns.findByProps({ testID: "workflow-preview-pane" })).toBeTruthy();
     expect(renderer.root.findAllByType("div").filter((node: ReactTestInstance) => node.props.testID === "workflow-preview-pane")).toHaveLength(1);

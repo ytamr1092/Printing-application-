@@ -269,7 +269,7 @@ export function PageGridEditor({
   const cols = available >= 900 ? 4 : available >= 600 ? 3 : 2;
   const cellWidth = Math.floor(available / cols);
   const cellHeight = Math.round((cellWidth - CELL_PADDING * 2) / PAGE_ASPECT) + CELL_PADDING * 2 + LABEL_HEIGHT;
-  const direction = isArabic ? "row-reverse" : "row";
+  const direction = "row";
   const allSelected = items.length > 0 && selected.length === items.length;
   const none = selected.length === 0;
 
