@@ -22,6 +22,12 @@ type StorageActions = {
   onClean: () => void;
 };
 
+type RecentFiles = {
+  title: string;
+  emptyLabel: string;
+  items: { key: string; title: string; detail: string; onPress: () => void }[];
+};
+
 type ResultsPanelProps = {
   /** Lines describing what was done so far, in the order the caller wants them shown. */
   tasks: string[];
@@ -30,10 +36,12 @@ type ResultsPanelProps = {
   backup?: BackupActions;
   /** When given, the panel shows how much space outputs use and offers cleaning old ones. */
   storage?: StorageActions;
+  /** When given, the panel lists the newest output files; tapping one shares it. */
+  recent?: RecentFiles;
 };
 
 /** The "results" workspace: the list of finished tasks, or a hint when there are none. */
-export function ResultsPanel({ tasks, emptyLabel, backup, storage }: ResultsPanelProps) {
+export function ResultsPanel({ tasks, emptyLabel, backup, storage, recent }: ResultsPanelProps) {
   const colors = useColors();
   const backupRow = (title: string, hint: string, onPress: () => void) => (
     <Pressable
@@ -60,6 +68,21 @@ export function ResultsPanel({ tasks, emptyLabel, backup, storage }: ResultsPane
           <Text style={[styles.workspaceHint, { color: colors.muted }]}>{emptyLabel}</Text>
         )}
       </View>
+      {recent ? (
+        <View style={[styles.workspacePreviewCard, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="recent-files">
+          <Text style={[styles.printButtonText, { color: colors.foreground }]}>{recent.title}</Text>
+          {recent.items.length ? (
+            recent.items.map((item) => (
+              <Pressable key={item.key} accessibilityRole="button" accessibilityLabel={`${item.title}. ${item.detail}`} onPress={item.onPress}>
+                <Text style={[styles.resultText, { color: colors.foreground }]}>{item.title}</Text>
+                <Text style={[styles.workspaceHint, { color: colors.muted }]}>{item.detail}</Text>
+              </Pressable>
+            ))
+          ) : (
+            <Text style={[styles.workspaceHint, { color: colors.muted }]}>{recent.emptyLabel}</Text>
+          )}
+        </View>
+      ) : null}
       {storage ? (
         <View style={[styles.workspacePreviewCard, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="storage-card">
           <Text style={[styles.printButtonText, { color: colors.foreground }]}>{storage.title}</Text>

@@ -94,6 +94,34 @@ describe("workspace panels", () => {
     expect(onClean).toHaveBeenCalledTimes(1);
   });
 
+  it("lists recent files and shares the one that is tapped", () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const renderer = render(
+      React.createElement(ResultsPanel, {
+        tasks: [],
+        emptyLabel: "Nothing yet",
+        recent: {
+          title: "Recent files",
+          emptyLabel: "No files",
+          items: [
+            { key: "a", title: "Merged PDF", detail: "2026-12-20 12:00 · 1.0 MB", onPress: first },
+            { key: "b", title: "ID card", detail: "2026-12-19 09:00 · 300 KB", onPress: second },
+          ],
+        },
+      }),
+    );
+    const buttons = renderer.root.findAllByType("button");
+    expect(buttons).toHaveLength(2);
+    act(() => buttons[1].props.onClick());
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(first).not.toHaveBeenCalled();
+    const empty = render(
+      React.createElement(ResultsPanel, { tasks: [], emptyLabel: "x", recent: { title: "Recent files", emptyLabel: "No files", items: [] } }),
+    );
+    expect(nodeText(empty.root.findByProps({ testID: "recent-files" }))).toContain("No files");
+  });
+
   it("passes typed text and the run press on to the caller", () => {
     const onChangeCommand = vi.fn();
     const onExecute = vi.fn();

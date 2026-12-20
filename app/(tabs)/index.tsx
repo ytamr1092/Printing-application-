@@ -44,7 +44,7 @@ import { generatePdfPageThumbnail } from "@/shared/pdf-thumbnail";
 import { PageGridEditor, type GridItem } from "@/components/page-grid-editor";
 import { ScanReviewScreen } from "@/components/home/scan-review-screen";
 import { createIdCardLayout, normalizeIdCopies } from "@/shared/id-card";
-import { formatBytes, selectOldOutputs, summarizeOutputs, type StoredFile } from "@/shared/storage-cleanup";
+import { describeOutput, formatBytes, outputMimeType, recentOutputs, selectOldOutputs, summarizeOutputs, type StoredFile } from "@/shared/storage-cleanup";
 import { toolOutputUri } from "@/shared/tool-output";
 import { pushActivity } from "@/shared/activity-log";
 import { advancedSettingsStorageKey, normalizeAdvancedSettings, type AdvancedSettings } from "@/shared/advanced-settings";
@@ -575,11 +575,26 @@ export default function HomeScreen() {
     }
     return files;
   };
+  const [recentFiles, setRecentFiles] = useState<StoredFile[]>([]);
   const refreshStorage = async () => {
     try {
-      setStorageInfo(summarizeOutputs(await listStoredFiles()));
+      const files = await listStoredFiles();
+      setStorageInfo(summarizeOutputs(files));
+      setRecentFiles(recentOutputs(files));
     } catch {
       setStorageInfo(null);
+      setRecentFiles([]);
+    }
+  };
+  const shareStoredFile = async (name: string) => {
+    try {
+      if (!(await Sharing.isAvailableAsync())) return;
+      await Sharing.shareAsync(`${FileSystem.documentDirectory}${name}`, {
+        mimeType: outputMimeType(name),
+        dialogTitle: t.shareResult,
+      });
+    } catch {
+      showError(t.errorTitle, t.errorTitle);
     }
   };
   useEffect(() => {
@@ -3529,6 +3544,17 @@ export default function HomeScreen() {
               <ResultsPanel
                 tasks={tasks}
                 emptyLabel={t.noResults}
+                recent={{
+                  title: t.recentFilesTitle,
+                  emptyLabel: t.storageEmpty,
+                  items: recentFiles.map((file) => ({
+                    key: file.name,
+                    ...describeOutput(file, isArabic),
+                    onPress: () => {
+                      void shareStoredFile(file.name);
+                    },
+                  })),
+                }}
                 storage={{
                   title: t.storageTitle,
                   summary: storageInfo && storageInfo.count > 0 ? `${storageInfo.count} ${t.storageFiles} · ${formatBytes(storageInfo.bytes)}` : t.storageEmpty,
