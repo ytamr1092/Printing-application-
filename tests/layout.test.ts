@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { contentLayout } from "../shared/layout";
 
@@ -29,9 +30,8 @@ describe("contentLayout", () => {
 });
 
 describe("app configuration", () => {
-  it("does not lock the app to portrait, so tablets and rotation work", async () => {
-    const { readFileSync } = await import("node:fs");
-    const config = readFileSync(new URL("../app.config.ts", import.meta.url), "utf8");
+  it("does not lock the app to portrait, so tablets and rotation work", () => {
+    const config = readFileSync("app.config.ts", "utf8");
     expect(config).toContain('orientation: "default"');
     expect(config).not.toContain('orientation: "portrait"');
     expect(config).toContain("supportsTablet: true");
