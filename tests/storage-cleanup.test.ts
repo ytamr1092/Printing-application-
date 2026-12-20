@@ -99,3 +99,24 @@ describe("recent files", () => {
     expect(outputMimeType("a.txt")).toBe("text/plain");
   });
 });
+
+import { isAppCacheTemp, staleTempEntries, TEMP_MAX_AGE_DAYS } from "@/shared/storage-cleanup";
+
+describe("temporary file cleanup", () => {
+  it("only treats the app's own cache temp names as temporary", () => {
+    expect(isAppCacheTemp(`PrintPilot-Print-${now}.pdf`)).toBe(true);
+    expect(isAppCacheTemp(`PrintPilot-IDScan-front-${now}.jpg`)).toBe(true);
+    expect(isAppCacheTemp(`PrintPilot-Merged-${now}.pdf`)).toBe(false);
+    expect(isAppCacheTemp("scan.pdf")).toBe(false);
+  });
+
+  it("selects only entries older than the limit and keeps unknown times", () => {
+    const entries = [
+      { uri: "old", modifiedMs: now - (TEMP_MAX_AGE_DAYS + 1) * DAY },
+      { uri: "fresh", modifiedMs: now - DAY },
+      { uri: "unknown", modifiedMs: null },
+    ];
+    expect(staleTempEntries(entries, now).map((e) => e.uri)).toEqual(["old"]);
+    expect(staleTempEntries(entries, now, 0.5).map((e) => e.uri)).toEqual(["old", "fresh"]);
+  });
+});

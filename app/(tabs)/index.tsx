@@ -44,7 +44,7 @@ import { generatePdfPageThumbnail } from "@/shared/pdf-thumbnail";
 import { PageGridEditor, type GridItem } from "@/components/page-grid-editor";
 import { ScanReviewScreen } from "@/components/home/scan-review-screen";
 import { createIdCardLayout, normalizeIdCopies } from "@/shared/id-card";
-import { describeOutput, formatBytes, outputMimeType, recentOutputs, selectOldOutputs, summarizeOutputs, type StoredFile } from "@/shared/storage-cleanup";
+import { PICKER_CACHE_FOLDERS, isAppCacheTemp, staleTempEntries, type TempEntry, describeOutput, formatBytes, outputMimeType, recentOutputs, selectOldOutputs, summarizeOutputs, type StoredFile } from "@/shared/storage-cleanup";
 import { toolOutputUri } from "@/shared/tool-output";
 import { pushActivity } from "@/shared/activity-log";
 import { advancedSettingsStorageKey, normalizeAdvancedSettings, type AdvancedSettings } from "@/shared/advanced-settings";
@@ -575,6 +575,36 @@ export default function HomeScreen() {
     }
     return files;
   };
+  // Once per launch, a few seconds in: drop picker copies and print/ID temp files older than two days.
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      try {
+        const cache = FileSystem.cacheDirectory;
+        if (!cache) return;
+        const candidates: string[] = [];
+        for (const folder of PICKER_CACHE_FOLDERS) {
+          const dir = `${cache}${folder}/`;
+          const names = await FileSystem.readDirectoryAsync(dir).catch(() => [] as string[]);
+          for (const name of names) candidates.push(`${dir}${name}`);
+        }
+        const rootNames = await FileSystem.readDirectoryAsync(cache).catch(() => [] as string[]);
+        for (const name of rootNames) if (isAppCacheTemp(name)) candidates.push(`${cache}${name}`);
+        const entries: TempEntry[] = [];
+        for (const uri of candidates) {
+          const info = await FileSystem.getInfoAsync(uri).catch(() => null);
+          if (info && info.exists && !info.isDirectory) {
+            entries.push({ uri, modifiedMs: typeof info.modificationTime === "number" ? info.modificationTime * 1000 : null });
+          }
+        }
+        for (const entry of staleTempEntries(entries, Date.now())) {
+          await FileSystem.deleteAsync(entry.uri, { idempotent: true }).catch(() => undefined);
+        }
+      } catch {
+        // Housekeeping only; never disturb the app.
+      }
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, []);
   const [recentFiles, setRecentFiles] = useState<StoredFile[]>([]);
   const refreshStorage = async () => {
     try {
