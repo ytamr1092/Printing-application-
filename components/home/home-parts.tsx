@@ -3,6 +3,7 @@ import { Text } from "@/components/app-text";
 import { FONT_SIZE } from "@/constants/typography";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useColors } from "@/hooks/use-colors";
+import { useContentLayout } from "@/hooks/use-content-layout";
 import { devicesForTask, scanTargetKey, type NetworkPrinterDevice } from "@/shared/network-devices";
 import { copy } from "@/shared/copy";
 import { useShellLanguage } from "@/components/printpilot-shell/theme/hooks";
@@ -364,11 +365,13 @@ export function WorkspaceTile({
   colors: ReturnType<typeof useColors>;
 }) {
   const { rtl } = useShellLanguage();
+  const { tileWidth } = useContentLayout();
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [
         styles.workspaceTile,
+        { width: tileWidth },
         { backgroundColor: color + "16", borderColor: color + "35" },
         pressed && styles.pressed,
       ]}
