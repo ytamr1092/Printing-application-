@@ -53,6 +53,7 @@ import { base64ToBytes, bytesToBase64, type NumberFont } from "@/shared/pdf-enco
 import { type NumberPosition, type NumberVertical, type NumberWhich, type NumberNumerals, type Workspace, type PickedAsset, type DeviceTaskStatus, type OperationProgress, type CutFile, INITIAL_CROP_RECT } from "@/components/home/home-types";
 import { Icon, OperationProgressBanner, NetworkDeviceSelector } from "@/components/home/home-parts";
 import { styles } from "@/components/home/home-styles";
+import type { TransferTarget } from "@/shared/media-tools";
 import { MediaToolsScreen, type MediaTool } from "@/components/home/media-tools-screen";
 import { WorkspaceHeader } from "@/components/home/workspace-header";
 import { HomeQuickActions } from "@/components/home/home-quick-actions";
@@ -1996,6 +1997,44 @@ export default function HomeScreen() {
     if (previewKind === "id") return createIdCardPdf();
   };
 
+  const loadPageEditorPdf = async (asset: { uri: string; name: string; size?: number; mimeType?: string }) => {
+    updateProgress(t.progressReading, 1);
+    const sourceBase64 = await FileSystem.readAsStringAsync(
+      asset.uri,
+      { encoding: FileSystem.EncodingType.Base64 },
+    );
+    updateProgress(t.progressProcessing, 2);
+    const { PDFDocument } = await loadPdfLib();
+    const document = await PDFDocument.load(base64ToBytes(sourceBase64));
+    const pages = document.getPageCount();
+    setPageEditorFile({
+      uri: asset.uri,
+      name: asset.name,
+      pages,
+    });
+    setPageOrder(
+      Array.from({ length: pages }, (_, index) => String(index + 1)).join(
+        ", ",
+      ),
+    );
+    setPageEdits(createPageEdits(pages));
+    setPageThumbs({});
+    setGridSelected([]);
+    setSelectedPageIndex(null);
+    setSelectedFiles([asset.name]);
+    setToolResults((current) => ({ ...current, pages: undefined }));
+    setWorkspace("pdf");
+    setPreviewAsset({
+      uri: asset.uri,
+      name: asset.name,
+      size: asset.size,
+      mimeType: asset.mimeType,
+    });
+    setPreviewKind("pages");
+    setErrorMessage(null);
+    completeProgress();
+  };
+
   const choosePageEditorPdf = async () => {
     updateProgress(t.progressPreparing, 1);
     try {
@@ -2008,41 +2047,7 @@ export default function HomeScreen() {
         setOperationProgress(null);
         return;
       }
-      updateProgress(t.progressReading, 1);
-      const sourceBase64 = await FileSystem.readAsStringAsync(
-        result.assets[0].uri,
-        { encoding: FileSystem.EncodingType.Base64 },
-      );
-      updateProgress(t.progressProcessing, 2);
-      const { PDFDocument } = await loadPdfLib();
-      const document = await PDFDocument.load(base64ToBytes(sourceBase64));
-      const pages = document.getPageCount();
-      setPageEditorFile({
-        uri: result.assets[0].uri,
-        name: result.assets[0].name,
-        pages,
-      });
-      setPageOrder(
-        Array.from({ length: pages }, (_, index) => String(index + 1)).join(
-          ", ",
-        ),
-      );
-      setPageEdits(createPageEdits(pages));
-      setPageThumbs({});
-      setGridSelected([]);
-      setSelectedPageIndex(null);
-      setSelectedFiles([result.assets[0].name]);
-      setToolResults((current) => ({ ...current, pages: undefined }));
-      setWorkspace("pdf");
-      setPreviewAsset({
-        uri: result.assets[0].uri,
-        name: result.assets[0].name,
-        size: result.assets[0].size,
-        mimeType: result.assets[0].mimeType,
-      });
-      setPreviewKind("pages");
-      setErrorMessage(null);
-      completeProgress();
+      await loadPageEditorPdf(result.assets[0]);
     } catch {
       setOperationProgress(null);
       showError(t.pageEditFailed, t.pickerCancelledHint);
@@ -2116,6 +2121,42 @@ export default function HomeScreen() {
     }
   };
 
+  const loadCutFile = async (asset: { uri: string; name: string; size?: number; mimeType?: string }) => {
+    updateProgress(t.progressReading, 1);
+    const sourceBase64 = await FileSystem.readAsStringAsync(asset.uri, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+    updateProgress(t.progressProcessing, 2);
+    const { PDFDocument } = await loadPdfLib();
+    const document = await PDFDocument.load(base64ToBytes(sourceBase64));
+    const sizes = document.getPages().map((page: any) => {
+      const box = page.getCropBox();
+      return {
+        width: box.width as number,
+        height: box.height as number,
+        rotation: page.getRotation().angle as number,
+      };
+    });
+    const pages = sizes.length;
+    const half = Math.ceil(pages / 2);
+    setCutFile({ uri: asset.uri, name: asset.name, pages, sizes });
+    setCutRanges(pages > 1 ? `1-${half}, ${half + 1}-${pages}` : "1");
+    setCropPageIndex(0);
+    setCropRect(INITIAL_CROP_RECT);
+    setSelectedFiles([asset.name]);
+    setToolResults((current) => ({ ...current, cut: undefined }));
+    setWorkspace("pdf");
+    setPreviewAsset({
+      uri: asset.uri,
+      name: asset.name,
+      size: asset.size,
+      mimeType: asset.mimeType,
+    });
+    setPreviewKind("cut");
+    setErrorMessage(null);
+    completeProgress();
+  };
+
   const chooseCutFile = async () => {
     updateProgress(t.progressPreparing, 1);
     try {
@@ -2128,40 +2169,7 @@ export default function HomeScreen() {
         setOperationProgress(null);
         return;
       }
-      const asset = result.assets[0];
-      updateProgress(t.progressReading, 1);
-      const sourceBase64 = await FileSystem.readAsStringAsync(asset.uri, {
-        encoding: FileSystem.EncodingType.Base64,
-      });
-      updateProgress(t.progressProcessing, 2);
-      const { PDFDocument } = await loadPdfLib();
-      const document = await PDFDocument.load(base64ToBytes(sourceBase64));
-      const sizes = document.getPages().map((page: any) => {
-        const box = page.getCropBox();
-        return {
-          width: box.width as number,
-          height: box.height as number,
-          rotation: page.getRotation().angle as number,
-        };
-      });
-      const pages = sizes.length;
-      const half = Math.ceil(pages / 2);
-      setCutFile({ uri: asset.uri, name: asset.name, pages, sizes });
-      setCutRanges(pages > 1 ? `1-${half}, ${half + 1}-${pages}` : "1");
-      setCropPageIndex(0);
-      setCropRect(INITIAL_CROP_RECT);
-      setSelectedFiles([asset.name]);
-      setToolResults((current) => ({ ...current, cut: undefined }));
-      setWorkspace("pdf");
-      setPreviewAsset({
-        uri: asset.uri,
-        name: asset.name,
-        size: asset.size,
-        mimeType: asset.mimeType,
-      });
-      setPreviewKind("cut");
-      setErrorMessage(null);
-      completeProgress();
+      await loadCutFile(result.assets[0]);
     } catch {
       setOperationProgress(null);
       showError(t.cutFailed, t.pickerCancelledHint);
@@ -2611,7 +2619,7 @@ export default function HomeScreen() {
 
   /** Opens another tool with finished files already loaded (no save and re-pick). */
   const openResultInTool = async (
-    target: "print" | "numbering" | "merge" | "images",
+    target: TransferTarget,
     files: { uri: string; name: string; size?: number; mimeType?: string }[],
   ) => {
     if (!files.length) return;
@@ -2626,7 +2634,17 @@ export default function HomeScreen() {
       }
       setMediaTool(null);
       closeTool();
-      if (target === "print") {
+      if (target === "cut") {
+        await loadCutFile(first);
+      } else if (target === "pages") {
+        await loadPageEditorPdf(first);
+      } else if (target === "extract") {
+        setExtractFile(first);
+        setPreviewAsset(first);
+        setSelectedFiles([first.name]);
+        setToolResults((current) => ({ ...current, extract: undefined }));
+        setPreviewKind("extract");
+      } else if (target === "print") {
         setSelectedFiles([first.name]);
         setPrintUri(first.uri);
         setPrintAsset(first);

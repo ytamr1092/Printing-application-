@@ -6,6 +6,7 @@ import {
   convertedFileName,
   formatBytes,
   savedPercent,
+  TRANSFER_LABELS,
   transferTargets,
   workflowTransferTargets,
   worthKeeping,
@@ -57,9 +58,9 @@ describe("transferTargets", () => {
 describe("workflowTransferTargets", () => {
   it("offers the other PDF tools for a single PDF result, but not the producing tool", () => {
     const pdf = { uri: "file:///a.pdf", mimeType: "application/pdf" };
-    expect(workflowTransferTargets("merge", pdf)).toEqual(["print", "numbering"]);
-    expect(workflowTransferTargets("numbering", pdf)).toEqual(["print", "merge"]);
-    expect(workflowTransferTargets("cut", { uri: "file:///a.pdf" })).toEqual(["print", "numbering", "merge"]);
+    expect(workflowTransferTargets("merge", pdf)).toEqual(["print", "numbering", "cut", "pages", "extract"]);
+    expect(workflowTransferTargets("numbering", pdf)).toEqual(["print", "merge", "cut", "pages", "extract"]);
+    expect(workflowTransferTargets("cut", { uri: "file:///a.pdf" })).toEqual(["print", "numbering", "merge", "pages", "extract"]);
   });
   it("offers images-to-PDF for extracted images", () => {
     expect(workflowTransferTargets("extract", { uri: "file:///1.png", uris: ["file:///1.png", "file:///2.png"], mimeType: "image/png" })).toEqual(["images"]);
@@ -67,7 +68,7 @@ describe("workflowTransferTargets", () => {
   });
   it("supports results that provide only a URI array", () => {
     expect(workflowTransferTargets("extract", { uris: ["file:///1.png", "file:///2.png"], mimeType: "image/png" })).toEqual(["images"]);
-    expect(workflowTransferTargets("merge", { uris: ["file:///result.pdf"], mimeType: "application/pdf" })).toEqual(["print", "numbering"]);
+    expect(workflowTransferTargets("merge", { uris: ["file:///result.pdf"], mimeType: "application/pdf" })).toEqual(["print", "numbering", "cut", "pages", "extract"]);
   });
   it("offers nothing without a file, or for several PDFs", () => {
     expect(workflowTransferTargets("merge", null)).toEqual([]);
@@ -181,5 +182,14 @@ describe("pdfToOffice", () => {
     const all = names(written);
     expect(all).toContain("ppt/slides/slide2.xml");
     expect(all).toContain("ppt/theme/theme1.xml");
+  });
+});
+
+describe("every transfer target has a label in both languages", () => {
+  it("covers all targets a PDF result can offer", () => {
+    for (const target of workflowTransferTargets("images", { uri: "file:///a.pdf", mimeType: "application/pdf" })) {
+      expect(TRANSFER_LABELS[target][0].length).toBeGreaterThan(0);
+      expect(TRANSFER_LABELS[target][1].length).toBeGreaterThan(0);
+    }
   });
 });
