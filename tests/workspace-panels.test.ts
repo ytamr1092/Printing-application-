@@ -79,6 +79,21 @@ describe("workspace panels", () => {
     expect(onRestore).toHaveBeenCalledTimes(1);
   });
 
+  it("shows storage use and cleans only when the button is pressed", () => {
+    const onClean = vi.fn();
+    const renderer = render(
+      React.createElement(ResultsPanel, {
+        tasks: [],
+        emptyLabel: "Nothing yet",
+        storage: { title: "Storage used", summary: "3 files · 1.2 MB", cleanLabel: "Delete old", cleanHint: "Backups are kept", onClean },
+      }),
+    );
+    expect(nodeText(renderer.root.findByProps({ testID: "storage-card" }))).toContain("3 files · 1.2 MB");
+    expect(onClean).not.toHaveBeenCalled();
+    act(() => renderer.root.findByType("button").props.onClick());
+    expect(onClean).toHaveBeenCalledTimes(1);
+  });
+
   it("passes typed text and the run press on to the caller", () => {
     const onChangeCommand = vi.fn();
     const onExecute = vi.fn();

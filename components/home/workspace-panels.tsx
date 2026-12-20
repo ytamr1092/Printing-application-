@@ -13,16 +13,27 @@ type BackupActions = {
   onRestore: () => void;
 };
 
+type StorageActions = {
+  title: string;
+  /** Already formatted, e.g. "12 files · 34.5 MB", or the empty-state text. */
+  summary: string;
+  cleanLabel: string;
+  cleanHint: string;
+  onClean: () => void;
+};
+
 type ResultsPanelProps = {
   /** Lines describing what was done so far, in the order the caller wants them shown. */
   tasks: string[];
   emptyLabel: string;
   /** When given, the panel also offers saving and restoring the app's settings and history. */
   backup?: BackupActions;
+  /** When given, the panel shows how much space outputs use and offers cleaning old ones. */
+  storage?: StorageActions;
 };
 
 /** The "results" workspace: the list of finished tasks, or a hint when there are none. */
-export function ResultsPanel({ tasks, emptyLabel, backup }: ResultsPanelProps) {
+export function ResultsPanel({ tasks, emptyLabel, backup, storage }: ResultsPanelProps) {
   const colors = useColors();
   const backupRow = (title: string, hint: string, onPress: () => void) => (
     <Pressable
@@ -49,6 +60,13 @@ export function ResultsPanel({ tasks, emptyLabel, backup }: ResultsPanelProps) {
           <Text style={[styles.workspaceHint, { color: colors.muted }]}>{emptyLabel}</Text>
         )}
       </View>
+      {storage ? (
+        <View style={[styles.workspacePreviewCard, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="storage-card">
+          <Text style={[styles.printButtonText, { color: colors.foreground }]}>{storage.title}</Text>
+          <Text style={[styles.workspaceHint, { color: colors.muted }]}>{storage.summary}</Text>
+          {backupRow(storage.cleanLabel, storage.cleanHint, storage.onClean)}
+        </View>
+      ) : null}
       {backup ? (
         <>
           {backupRow(backup.createTitle, backup.createHint, backup.onCreate)}
