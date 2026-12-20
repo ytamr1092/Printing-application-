@@ -105,7 +105,7 @@ export async function getMediaToolsBridge(): Promise<MediaToolsBridge | null> {
   return (NativeModules.PrintPilotMediaTools as MediaToolsBridge | undefined) ?? null;
 }
 
-export type TransferTarget = "print" | "numbering" | "merge" | "images";
+export type TransferTarget = "print" | "numbering" | "merge" | "images" | "cut" | "pages" | "extract";
 
 /** Which in-app tools can take a finished result as their input. */
 export function transferTargets(tool: string, fileCount: number): TransferTarget[] {
@@ -120,6 +120,9 @@ export const TRANSFER_LABELS: Record<TransferTarget, [string, string]> = {
   numbering: ["ترقيم الصفحات", "Page numbers"],
   merge: ["دمج مع ملفات", "Merge with files"],
   images: ["صور إلى PDF", "Images to PDF"],
+  cut: ["قص PDF", "Split PDF"],
+  pages: ["ترتيب الصفحات", "Reorder pages"],
+  extract: ["استخراج الصور", "Extract images"],
 };
 
 /** Tools that can take a finished workflow result as input (never the tool that produced it). */
@@ -135,7 +138,7 @@ export function workflowTransferTargets(
   const isPdf = mime.includes("pdf") || uris[0].toLowerCase().endsWith(".pdf");
   const isImage = mime.startsWith("image/") || /\.(jpe?g|png)$/i.test(uris[0]);
   let targets: TransferTarget[] = [];
-  if (isPdf && uris.length === 1) targets = ["print", "numbering", "merge"];
+  if (isPdf && uris.length === 1) targets = ["print", "numbering", "merge", "cut", "pages", "extract"];
   else if (isImage) targets = uris.length === 1 ? ["images", "print"] : ["images"];
   return targets.filter((target) => target !== kind);
 }
