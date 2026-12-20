@@ -95,3 +95,21 @@ export function describeOutput(file: StoredFile, isArabic: boolean): { title: st
       : `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())} ${pad(when.getHours())}:${pad(when.getMinutes())}`;
   return { title, detail: [date, formatBytes(file.size)].filter(Boolean).join(" · ") };
 }
+
+/** Temporary files the app itself leaves in the cache folder (print copies, ID scans). */
+const CACHE_TEMP_NAME = /^PrintPilot-(?:IDScan|Print)-/;
+/** Cache sub-folders that the file and image pickers copy chosen files into. */
+export const PICKER_CACHE_FOLDERS = ["DocumentPicker", "ImagePicker"] as const;
+export const TEMP_MAX_AGE_DAYS = 2;
+
+export function isAppCacheTemp(name: string): boolean {
+  return CACHE_TEMP_NAME.test(name);
+}
+
+export type TempEntry = { uri: string; modifiedMs: number | null };
+
+/** Entries last changed more than `days` days ago. Entries with an unknown time are kept. */
+export function staleTempEntries(entries: readonly TempEntry[], nowMs: number, days = TEMP_MAX_AGE_DAYS): TempEntry[] {
+  const cutoff = nowMs - days * DAY_MS;
+  return entries.filter((entry) => entry.modifiedMs !== null && entry.modifiedMs < cutoff);
+}
