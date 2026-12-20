@@ -353,7 +353,12 @@ export default function HomeScreen() {
       failed: t.deviceTaskFailed,
       "awaiting-confirmation": t.awaitingReliableConfirmation,
     } satisfies Record<WsdScanTaskUpdate["state"], string>;
-    const label = update.failureKind === "result-delivery" ? t.scanResultReadFailed : labels[update.state];
+    const label =
+      update.failureKind === "result-delivery"
+        ? t.scanResultReadFailed
+        : update.state === "in-progress" && update.pagesReceived
+          ? `${t.scanPagesReceived}: ${update.pagesReceived}`
+          : labels[update.state];
     updateDeviceTask(label, update.state, t.scanStatusHint);
   };
   const completeProgress = () =>

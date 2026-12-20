@@ -252,6 +252,21 @@ describe("eSCL scan job", () => {
     expect(statuses).toEqual(["connecting", "in-progress", "in-progress", "completed"]);
   });
 
+  it("reports the number of pages received after each page", async () => {
+    const { fetchImpl } = jobFetch();
+    const received: (number | undefined)[] = [];
+    await runEsclScan({
+      ip: "192.168.1.102",
+      baseUrl: base,
+      settings: { dpi: 300, color: "color", source: "adf", duplex: false, format: "jpg" },
+      onStatus: (update) => {
+        if (update.state === "in-progress") received.push(update.pagesReceived);
+      },
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(received).toEqual([1, 2]);
+  });
+
   it("deletes the job on the error path too, so the next scan is not blocked", async () => {
     const { fetchImpl, calls } = jobFetch({ pageStatus: 500 });
     await expect(runEsclScan({

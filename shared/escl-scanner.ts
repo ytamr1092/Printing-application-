@@ -543,7 +543,7 @@ export async function runEsclScan(options: EsclScanOptions): Promise<EsclScanRes
       const index = pages.length + 1;
       pages.push({ name: `page-${String(index).padStart(2, "0")}.${esclPageExtension(mimeType)}`, mimeType, bytes });
       if (trace) trace.pages.push({ index, mimeType, bytes: bytes.length });
-      options.onStatus?.({ state: "in-progress" });
+      options.onStatus?.({ state: "in-progress", pagesReceived: pages.length });
       if (ticket.inputSource === "Platen") break;
       await noteStatusAfterPage(baseUrl, index, fetchImpl, trace);
     }
