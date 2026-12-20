@@ -10,4 +10,12 @@ describe("toolOutputUri", () => {
   it("does not print the word null when no folder is available", () => {
     expect(toolOutputUri(null, "X", 1, "pdf")).toBe("PrintPilot-X-1.pdf");
   });
+  it("adds the missing slash when the folder does not end with one", () => {
+    expect(toolOutputUri("file:///docs", "Merged", 1, "pdf")).toBe("file:///docs/PrintPilot-Merged-1.pdf");
+    expect(toolOutputUri("file:///docs//", "Merged", 1, "pdf")).toBe("file:///docs//PrintPilot-Merged-1.pdf");
+  });
+  it("treats an empty folder like no folder", () => {
+    expect(toolOutputUri("", "X", 1, "pdf")).toBe("PrintPilot-X-1.pdf");
+    expect(toolOutputUri(undefined, "X", 1, "pdf")).toBe("PrintPilot-X-1.pdf");
+  });
 });
