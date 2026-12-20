@@ -38,7 +38,13 @@ export type WsdScanPageFile = {
 };
 
 export type WsdScanTaskState = "connecting" | "in-progress" | "completed" | "failed" | "awaiting-confirmation";
-export type WsdScanTaskUpdate = { state: WsdScanTaskState; message?: string; failureKind?: "result-delivery" };
+export type WsdScanTaskUpdate = {
+  state: WsdScanTaskState;
+  message?: string;
+  failureKind?: "result-delivery";
+  /** eSCL only: how many pages have been received so far (page-by-page progress). */
+  pagesReceived?: number;
+};
 export type WsdScanStatusEvent = WsdScanTaskUpdate & { requestId: string };
 
 /** Chooses a terminal UI state when a scan workflow throws outside its native status stream. */
