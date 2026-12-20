@@ -50,3 +50,48 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
+
+const KIND_LABELS: Record<string, [string, string]> = {
+  Merged: ["دمج PDF", "Merged PDF"],
+  Images: ["صور إلى PDF", "Images to PDF"],
+  Numbered: ["ترقيم الصفحات", "Numbered pages"],
+  Extract: ["استخراج الصور", "Extracted images"],
+  Pages: ["ترتيب الصفحات", "Reordered pages"],
+  "ID-Card": ["بطاقة الهوية", "ID card"],
+  diagnosis: ["تقرير التشخيص", "Diagnosis report"],
+};
+
+export function outputMimeType(name: string): string {
+  const ext = name.split(".").pop()?.toLowerCase();
+  if (ext === "pdf") return "application/pdf";
+  if (ext === "png") return "image/png";
+  if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
+  if (ext === "txt") return "text/plain";
+  return "application/octet-stream";
+}
+
+/** Newest-first list of the app's output files, capped at `limit`. */
+export function recentOutputs(files: readonly StoredFile[], limit = 8): StoredFile[] {
+  return files
+    .filter((file) => isCleanableOutput(file.name))
+    .sort((a, b) => (outputStamp(b.name) ?? 0) - (outputStamp(a.name) ?? 0))
+    .slice(0, limit);
+}
+
+function pad(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+/** A short readable title and "date · size" line for an output file. */
+export function describeOutput(file: StoredFile, isArabic: boolean): { title: string; detail: string } {
+  const kind = /^PrintPilot-([A-Za-z][A-Za-z-]*)-\d{13}/.exec(file.name)?.[1] ?? "";
+  const label = KIND_LABELS[kind];
+  const title = label ? label[isArabic ? 0 : 1] : file.name;
+  const stamp = outputStamp(file.name);
+  const when = stamp === null ? "" : new Date(stamp);
+  const date =
+    when === ""
+      ? ""
+      : `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())} ${pad(when.getHours())}:${pad(when.getMinutes())}`;
+  return { title, detail: [date, formatBytes(file.size)].filter(Boolean).join(" · ") };
+}

@@ -64,3 +64,38 @@ describe("storage cleanup", () => {
     expect(formatBytes(5 * 1024 * 1024)).toBe("5.0 MB");
   });
 });
+
+import { describeOutput, outputMimeType, recentOutputs } from "@/shared/storage-cleanup";
+
+describe("recent files", () => {
+  it("lists the newest outputs first, only app outputs, capped", () => {
+    const files = [
+      { name: `PrintPilot-Merged-${stamp(10)}.pdf`, size: 1 },
+      { name: `PrintPilot-Images-${stamp(1)}.pdf`, size: 1 },
+      { name: `PrintPilot-Backup-${stamp(0)}.json`, size: 1 },
+      { name: "other.pdf", size: 1 },
+      { name: `PrintPilot-Numbered-${stamp(5)}.pdf`, size: 1 },
+    ];
+    expect(recentOutputs(files).map((f) => f.name.split("-")[1])).toEqual(["Images", "Numbered", "Merged"]);
+    expect(recentOutputs(files, 2)).toHaveLength(2);
+  });
+
+  it("describes a file in both languages without exposing the raw name", () => {
+    const file = { name: `PrintPilot-Merged-${now}.pdf`, size: 2048 };
+    expect(describeOutput(file, true).title).toBe("دمج PDF");
+    expect(describeOutput(file, false).title).toBe("Merged PDF");
+    expect(describeOutput(file, false).detail).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2} · 2\.0 KB$/);
+  });
+
+  it("falls back to the file name for an unknown kind", () => {
+    const name = `PrintPilot-Strange-${now}.pdf`;
+    expect(describeOutput({ name, size: 1 }, false).title).toBe(name);
+  });
+
+  it("gives the right mime type for sharing", () => {
+    expect(outputMimeType("a.pdf")).toBe("application/pdf");
+    expect(outputMimeType("a.PNG")).toBe("image/png");
+    expect(outputMimeType("a.jpeg")).toBe("image/jpeg");
+    expect(outputMimeType("a.txt")).toBe("text/plain");
+  });
+});
