@@ -14,6 +14,7 @@ import * as Sharing from "expo-sharing";
 import { ToolWorkflowScreen, type WorkflowResult } from "@/components/tool-workflow-screen";
 import { ScreenContainer } from "@/components/screen-container";
 import { useColors } from "@/hooks/use-colors";
+import { useContentLayout } from "@/hooks/use-content-layout";
 import { canMergePdfs, hasAtLeastFiles } from "@/shared/file-operations";
 import { paperOptions, paperPresetById, supportedPaperWeights } from "@/shared/print-options";
 import { hasBothIdFaces, isValidIpv4 } from "@/shared/device-operations";
@@ -240,6 +241,7 @@ export default function HomeScreen() {
   const [workspace, setWorkspace] = useState<Workspace>("home");
   const [keyboardShown, setKeyboardShown] = useState(false);
   const colors = useColors();
+  const { maxWidth: contentMaxWidth } = useContentLayout();
   const isArabic = language === "ar";
   const t = copy[language];
   useEffect(() => {
@@ -3139,7 +3141,13 @@ export default function HomeScreen() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
         automaticallyAdjustKeyboardInsets
-        contentContainerStyle={{ paddingTop: 14, paddingBottom: 56 }}
+        contentContainerStyle={{
+          paddingTop: 14,
+          paddingBottom: 56,
+          width: "100%",
+          maxWidth: contentMaxWidth,
+          alignSelf: "center",
+        }}
       >
         <View style={[styles.topBar, { flexDirection: "row" }]}>
           <HeaderAvatar rtl={isArabic} />
