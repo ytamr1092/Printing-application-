@@ -44,6 +44,7 @@ import { generatePdfPageThumbnail } from "@/shared/pdf-thumbnail";
 import { PageGridEditor, type GridItem } from "@/components/page-grid-editor";
 import { ScanReviewScreen } from "@/components/home/scan-review-screen";
 import { createIdCardLayout, normalizeIdCopies } from "@/shared/id-card";
+import { formatBytes, selectOldOutputs, summarizeOutputs, type StoredFile } from "@/shared/storage-cleanup";
 import { toolOutputUri } from "@/shared/tool-output";
 import { pushActivity } from "@/shared/activity-log";
 import { advancedSettingsStorageKey, normalizeAdvancedSettings, type AdvancedSettings } from "@/shared/advanced-settings";
@@ -561,6 +562,53 @@ export default function HomeScreen() {
   const showError = (title: string, hint: string) =>
     setErrorMessage({ title, hint });
 
+  const [storageInfo, setStorageInfo] = useState<{ count: number; bytes: number } | null>(null);
+  const listStoredFiles = async (): Promise<StoredFile[]> => {
+    const folder = FileSystem.documentDirectory;
+    if (!folder) return [];
+    const names = await FileSystem.readDirectoryAsync(folder);
+    const files: StoredFile[] = [];
+    for (const name of names) {
+      const info = await FileSystem.getInfoAsync(`${folder}${name}`);
+      if (info.exists && !info.isDirectory) files.push({ name, size: info.size ?? 0 });
+    }
+    return files;
+  };
+  const refreshStorage = async () => {
+    try {
+      setStorageInfo(summarizeOutputs(await listStoredFiles()));
+    } catch {
+      setStorageInfo(null);
+    }
+  };
+  useEffect(() => {
+    if (workspace === "results") void refreshStorage();
+  }, [workspace]);
+  const cleanOldOutputs = async () => {
+    try {
+      const old = selectOldOutputs(await listStoredFiles(), Date.now());
+      if (!old.length) {
+        Alert.alert(t.storageTitle, t.storageNothing);
+        return;
+      }
+      Alert.alert(t.storageClean, `${t.storageConfirm}\n\n${old.length} ${t.storageFiles} · ${formatBytes(old.reduce((sum, file) => sum + file.size, 0))}`, [
+        { text: t.dismiss, style: "cancel" },
+        {
+          text: t.continueAction,
+          style: "destructive",
+          onPress: async () => {
+            for (const file of old) {
+              await FileSystem.deleteAsync(`${FileSystem.documentDirectory}${file.name}`, { idempotent: true }).catch(() => undefined);
+            }
+            await refreshStorage();
+            Alert.alert(t.storageCleaned, `${old.length} ${t.storageFiles}`);
+          },
+        },
+      ]);
+    } catch {
+      Alert.alert(t.storageTitle, t.storageNothing);
+    }
+  };
   const createLocalBackup = () => {
     Alert.alert(t.backup, t.backupConfirm, [
       { text: t.dismiss, style: "cancel" },
@@ -3463,6 +3511,15 @@ export default function HomeScreen() {
               <ResultsPanel
                 tasks={tasks}
                 emptyLabel={t.noResults}
+                storage={{
+                  title: t.storageTitle,
+                  summary: storageInfo && storageInfo.count > 0 ? `${storageInfo.count} ${t.storageFiles} · ${formatBytes(storageInfo.bytes)}` : t.storageEmpty,
+                  cleanLabel: t.storageClean,
+                  cleanHint: t.storageCleanHint,
+                  onClean: () => {
+                    void cleanOldOutputs();
+                  },
+                }}
                 backup={{
                   createTitle: t.backup,
                   createHint: t.backupHint,
