@@ -19,6 +19,7 @@ vi.mock("react-native", async () => {
     Text: host("span"),
     TextInput: host("input"),
     View: host("div"),
+    useWindowDimensions: () => ({ width: 390, height: 800 }),
   };
 });
 
