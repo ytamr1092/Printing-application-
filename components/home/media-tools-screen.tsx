@@ -25,6 +25,7 @@ import {
   type ImageSizeLimit,
 } from "@/shared/media-tools";
 import { base64ToBytes, bytesToBase64 } from "@/shared/pdf-encoding";
+import { optimizePdf } from "@/shared/pdf-optimize";
 import { Icon, SettingPills } from "./home-parts";
 import { styles } from "./home-styles";
 
@@ -57,6 +58,7 @@ export function MediaToolsScreen({ tool, isArabic, onClose, onSave, onShare, onU
   const [quality, setQuality] = useState("80");
   const [sizeLimit, setSizeLimit] = useState<string>("0");
   const [level, setLevel] = useState<CompressLevel>("medium");
+  const [compressMode, setCompressMode] = useState<"keep" | "flatten">("keep");
   const [officeQuality, setOfficeQuality] = useState<"normal" | "high">("normal");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
@@ -181,6 +183,63 @@ export function MediaToolsScreen({ tool, isArabic, onClose, onSave, onShare, onU
         // @ts-ignore pdf-lib does not publish declarations for this bundled entry.
         const pdfLib: any = await import("pdf-lib/dist/pdf-lib.esm.js");
         const name = source.name.replace(/\.pdf$/i, "") + "-compressed.pdf";
+        if (compressMode === "keep") {
+          const optimized = await optimizePdf({
+            lib: pdfLib,
+            bridge,
+            pdfBytes: base64ToBytes(await FileSystem.readAsStringAsync(source.uri, { encoding: FileSystem.EncodingType.Base64 })),
+            level,
+            isCancelled: () => cancelled.current,
+            onProgress: (done, total) =>
+              setStatus(total ? tr(isArabic, `الصورة ${Math.min(done + 1, total)} من ${total}`, `Image ${Math.min(done + 1, total)} of ${total}`) : ""),
+            io: {
+              writeTemp: async (bytes, extension) => {
+                const target = `${FileSystem.cacheDirectory}PrintPilot-compress-${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`;
+                await FileSystem.writeAsStringAsync(target, bytesToBase64(bytes), { encoding: FileSystem.EncodingType.Base64 });
+                return target;
+              },
+              readBytes: async (uri) => {
+                try {
+                  return base64ToBytes(await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 }));
+                } finally {
+                  await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
+                }
+              },
+              remove: (uri) => FileSystem.deleteAsync(uri, { idempotent: true }),
+            },
+          });
+          if (!worthKeeping(before, optimized.bytes.length)) {
+            setOutcome({
+              files: [],
+              mimeType: "application/pdf",
+              message: optimized.imagesTotal
+                ? tr(
+                    isArabic,
+                    `الملف مضغوط جيدًا بالفعل: أفضل نتيجة (${formatBytes(optimized.bytes.length)}) ليست أصغر بوضوح من الأصل (${formatBytes(before)}). جرّب مستوى أقوى أو «أقصى ضغط». الملف الأصلي كما هو.`,
+                    `This file is already well compressed: the best result (${formatBytes(optimized.bytes.length)}) is not clearly smaller than the original (${formatBytes(before)}). Try a stronger level or "Maximum". Your original is unchanged.`,
+                  )
+                : tr(
+                    isArabic,
+                    "لا توجد صور داخل الملف يمكن تصغيرها (محتواه نص ورسومات). جرّب «أقصى ضغط» إن أردت تصغيره أكثر. الملف الأصلي كما هو.",
+                    "This file has no images to shrink (it is text and drawings). Try \"Maximum\" for more. Your original is unchanged.",
+                  ),
+            });
+          } else {
+            const target = `${directory}PrintPilot-${Date.now()}-${name}`;
+            await FileSystem.writeAsStringAsync(target, bytesToBase64(optimized.bytes), { encoding: FileSystem.EncodingType.Base64 });
+            setOutcome({
+              files: [{ uri: target, name, before, after: optimized.bytes.length }],
+              mimeType: "application/pdf",
+              message: tr(
+                isArabic,
+                `تم الضغط: وُفّر ${savedPercent(before, optimized.bytes.length)}٪ مع بقاء النص قابلًا للتحديد والنسخ (${optimized.imagesReduced} من ${optimized.imagesTotal} صورة صُغّرت).`,
+                `Compressed: saved ${savedPercent(before, optimized.bytes.length)}% and the text is still selectable (${optimized.imagesReduced} of ${optimized.imagesTotal} images shrunk).`,
+              ),
+            });
+          }
+          setStatus("");
+          return;
+        }
         const result = await compressPdf({
           bridge,
           pdfLib,
@@ -238,7 +297,13 @@ export function MediaToolsScreen({ tool, isArabic, onClose, onSave, onShare, onU
     } catch (failure) {
       setStatus("");
       const message = failure instanceof Error ? failure.message : String(failure);
-      setError(message === "Cancelled" ? tr(isArabic, "تم الإيقاف.", "Stopped.") : message);
+      setError(
+        message === "Cancelled"
+          ? tr(isArabic, "تم الإيقاف.", "Stopped.")
+          : message === "ENCRYPTED"
+            ? tr(isArabic, "الملف محمي بكلمة مرور، أزل الحماية أولاً ثم أعد المحاولة.", "The file is password protected: remove the protection first, then try again.")
+            : message,
+      );
     } finally {
       setBusy(false);
     }
@@ -357,6 +422,16 @@ export function MediaToolsScreen({ tool, isArabic, onClose, onSave, onShare, onU
         </View>
       ) : (
         <View style={[styles.advancedCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          {label(tr(isArabic, "طريقة الضغط", "Method"))}
+          <SettingPills
+            values={[
+              { value: "keep", label: tr(isArabic, "الحفاظ على النص", "Keep text") },
+              { value: "flatten", label: tr(isArabic, "أقصى ضغط", "Maximum") },
+            ]}
+            selected={compressMode}
+            colors={colors}
+            onSelect={(value) => setCompressMode(value as "keep" | "flatten")}
+          />
           {label(tr(isArabic, "مستوى الضغط", "Compression level"))}
           <SettingPills
             values={(["light", "medium", "strong"] as CompressLevel[]).map((value) => ({
@@ -373,11 +448,17 @@ export function MediaToolsScreen({ tool, isArabic, onClose, onSave, onShare, onU
             onSelect={(value) => setLevel(value as CompressLevel)}
           />
           <Text style={{ color: colors.muted, fontSize: FONT_SIZE.label, textAlign: align }}>
-            {tr(
-              isArabic,
-              `تُعاد كل صفحة كصورة JPEG بجودة ${COMPRESS_PRESETS[level].quality}٪. يصغر الملف كثيرًا لكن النص لا يعود قابلًا للتحديد، ولا أنصح بها لملفات تحتاج البحث أو النسخ.`,
-              `Each page is re-saved as a JPEG at ${COMPRESS_PRESETS[level].quality}% quality. The file gets much smaller but text is no longer selectable or searchable.`,
-            )}
+            {compressMode === "keep"
+              ? tr(
+                  isArabic,
+                  "تُصغَّر الصور الكبيرة داخل الملف فقط، ويبقى النص والروابط كما هي قابلة للتحديد والبحث.",
+                  "Only the large images inside the file are shrunk. Text and links stay selectable and searchable.",
+                )
+              : tr(
+                  isArabic,
+                  `تُعاد كل صفحة كصورة JPEG بجودة ${COMPRESS_PRESETS[level].quality}٪. يصغر الملف كثيرًا لكن النص لا يعود قابلًا للتحديد.`,
+                  `Each page is re-saved as a JPEG at ${COMPRESS_PRESETS[level].quality}% quality. The file gets much smaller but text is no longer selectable.`,
+                )}
           </Text>
         </View>
       )}
