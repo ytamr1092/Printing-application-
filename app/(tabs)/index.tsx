@@ -35,6 +35,7 @@ import { buildCutFiles } from "@/shared/pdf-cut-output";
 import { applyPageNumbers } from "@/shared/page-numbering";
 import { buildBackupJson, parseBackup } from "@/shared/backup";
 import { idCardHtml, imagesToPdfHtml, mergePdfsToBase64 } from "@/shared/pdf-documents";
+import { buildImagesPdf } from "@/shared/images-to-pdf";
 import { saveReviewedScan, storeScannedPages, type ScanFileIo } from "@/shared/scan-output";
 import { ScanFailure, diagnoseDevice, deviceFromRemembered, deviceRowFromLan, discoverDevices, discoverNetworkDevices, mergeDeviceRows, readIppPrinterDevice, readLanDevice, recallDevice, rememberDevice, scanNetworkDevice, scanTargetFromDevice, scanTargetKey, sendIppPrintJobToDevice, monitorIppPrintJob, requiresDestinationChangeConfirmation, printFailureStatus, runSingleFlight, retainExplicitSelection, type IppPrintMonitorUpdate, type NetworkPrinterDevice, type ScanDeviceTarget } from "@/shared/network-devices";
 import { scanFailureStatus, type WsdScanTaskUpdate } from "@/shared/wsd-scanner";
@@ -2405,19 +2406,27 @@ export default function HomeScreen() {
     setProcessing(true);
     updateProgress(t.progressReading, 1);
     try {
-      const images = await Promise.all(
-        pendingAssets.map(async (asset) => {
-          updateProgress(t.progressProcessing, 2);
-          const base64 = await FileSystem.readAsStringAsync(asset.uri, { encoding: FileSystem.EncodingType.Base64 });
-          return { base64, mimeType: asset.mimeType, rotation: asset.rotation };
-        }),
-      );
-      const html = imagesToPdfHtml(images, imageFit);
-      updateProgress(t.progressProcessing, 2);
-      const generated = await Print.printToFileAsync({ html, width: 794, height: 1123 });
       const outputUri = toolOutputUri(FileSystem.documentDirectory ?? FileSystem.cacheDirectory, "Images", Date.now(), "pdf");
+      // Build the PDF straight from the image files; only unusual formats (WebP, HEIC...) use the slower web-view path.
+      const sources: { bytes: Uint8Array; rotation?: number }[] = [];
+      for (const asset of pendingAssets) {
+        updateProgress(t.progressProcessing, 2);
+        const base64 = await FileSystem.readAsStringAsync(asset.uri, { encoding: FileSystem.EncodingType.Base64 });
+        sources.push({ bytes: base64ToBytes(base64), rotation: asset.rotation });
+      }
+      const nativePdf = await buildImagesPdf(await loadPdfLib(), sources, imageFit === "fill" ? "fill" : "contain");
       updateProgress(t.progressSaving, 3);
-      await FileSystem.copyAsync({ from: generated.uri, to: outputUri });
+      if (nativePdf) {
+        await FileSystem.writeAsStringAsync(outputUri, bytesToBase64(nativePdf), { encoding: FileSystem.EncodingType.Base64 });
+      } else {
+        const images = pendingAssets.map((asset, index) => ({
+          base64: bytesToBase64(sources[index].bytes),
+          mimeType: asset.mimeType,
+          rotation: asset.rotation,
+        }));
+        const generated = await Print.printToFileAsync({ html: imagesToPdfHtml(images, imageFit), width: 794, height: 1123 });
+        await FileSystem.copyAsync({ from: generated.uri, to: outputUri });
+      }
       recordToolResult("images", `${t.imagesSuccess}: ${pendingAssets.length}`, [outputUri.split("/").pop() ?? t.imagesSuccess], {
         title: t.imagesSuccess,
         detail: `${pendingAssets.length} ${isArabic ? "صور" : "images"}`,
