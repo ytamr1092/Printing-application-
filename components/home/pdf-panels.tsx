@@ -17,6 +17,8 @@ export type PdfToolsLabels = {
   imagesHint: string;
   extract: string;
   extractHint: string;
+  pageImages: string;
+  pageImagesHint: string;
   numbering: string;
   numberingHint: string;
   pageEditor: string;
@@ -25,7 +27,6 @@ export type PdfToolsLabels = {
   imageFit: string;
   contain: string;
   fill: string;
-  extractFormat: string;
 };
 
 type PdfToolsPanelProps = {
@@ -35,11 +36,9 @@ type PdfToolsPanelProps = {
   onOpenMediaTool: (tool: MediaTool) => void;
   imageFit: "contain" | "fill";
   onChangeImageFit: (value: "contain" | "fill") => void;
-  extractFormat: "jpg" | "png";
-  onChangeExtractFormat: (value: "jpg" | "png") => void;
 };
 
-/** The "PDF" workspace: one tile per PDF tool, then the image-fit and extract-format defaults. */
+/** The "PDF" workspace: one tile per PDF tool, then the image-fit default. */
 export function PdfToolsPanel({
   labels,
   isArabic,
@@ -47,8 +46,6 @@ export function PdfToolsPanel({
   onOpenMediaTool,
   imageFit,
   onChangeImageFit,
-  extractFormat,
-  onChangeExtractFormat,
 }: PdfToolsPanelProps) {
   const colors = useColors();
   const tr = (ar: string, en: string) => (isArabic ? ar : en);
@@ -58,6 +55,7 @@ export function PdfToolsPanel({
         <WorkspaceTile icon="merge-type" title={labels.merge} hint={labels.mergeHint} color={colors.primary} onPress={() => onStartTool("merge")} colors={colors} />
         <WorkspaceTile icon="photo-library" title={labels.images} hint={labels.imagesHint} color={colors.accent} onPress={() => onStartTool("images")} colors={colors} />
         <WorkspaceTile icon="photo-filter" title={labels.extract} hint={labels.extractHint} color={colors.warning} onPress={() => onStartTool("extract")} colors={colors} />
+        <WorkspaceTile icon="collections" title={labels.pageImages} hint={labels.pageImagesHint} color={colors.accent} onPress={() => onStartTool("pageimages")} colors={colors} />
         <WorkspaceTile icon="format-list-numbered" title={labels.numbering} hint={labels.numberingHint} color={colors.accentBright} onPress={() => onStartTool("numbering")} colors={colors} />
         <WorkspaceTile icon="view-list" title={labels.pageEditor} hint={labels.pageEditorHint} color={colors.primary} onPress={() => onStartTool("pages")} colors={colors} />
         <WorkspaceTile
@@ -103,16 +101,6 @@ export function PdfToolsPanel({
           options={[
             { value: "contain", label: labels.contain },
             { value: "fill", label: labels.fill },
-          ]}
-        />
-        <Text style={[styles.settingLabel, { color: colors.muted }]}>{labels.extractFormat}</Text>
-        <Segmented
-          label={labels.extractFormat}
-          value={extractFormat}
-          onChange={onChangeExtractFormat}
-          options={[
-            { value: "jpg", label: "JPG" },
-            { value: "png", label: "PNG" },
           ]}
         />
       </Card>
