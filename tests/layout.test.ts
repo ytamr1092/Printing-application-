@@ -37,3 +37,12 @@ describe("app configuration", () => {
     expect(config).toContain("supportsTablet: true");
   });
 });
+
+describe("scan page preview", () => {
+  it("reads the live window width (rotation) and caps the page width", () => {
+    const src = readFileSync("components/scan-page-preview.tsx", "utf8");
+    expect(src).toContain("useWindowDimensions()");
+    expect(src).not.toContain("Dimensions.get(");
+    expect(src).toContain("MAX_PAGE_WIDTH");
+  });
+});
