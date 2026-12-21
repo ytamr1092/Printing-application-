@@ -27,8 +27,9 @@ function jpeg(width: number, height: number, orientation?: number, little = fals
 async function placement(pdf: Uint8Array, pageIndex = 0) {
   const doc = await PDFDocument.load(pdf);
   const page = doc.getPages()[pageIndex];
-  const streams = page.node.normalizedEntries ? page.node.Contents() : page.node.Contents();
-  const text = new TextDecoder("latin1").decode(streams.contents ?? streams.getContents());
+  const contents = page.node.Contents();
+  const streams = typeof contents.size === "function" ? Array.from({ length: contents.size() }, (_, i) => contents.lookup(i)) : [contents];
+  const text = streams.map((stream: any) => new TextDecoder("latin1").decode(stream.contents)).join("\n");
   const numbers = [...text.matchAll(/(-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) cm/g)].pop()!.slice(1, 7).map(Number);
   const [a, b, c, d, e, f] = numbers;
   const at = (x: number, y: number) => [a * x + c * y + e, b * x + d * y + f].map((v) => Math.round(v * 100) / 100);
