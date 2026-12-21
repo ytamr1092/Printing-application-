@@ -2606,27 +2606,30 @@ export default function HomeScreen() {
         });
         return;
       }
-      const isPng = extractFormat === "png";
-      const outputUris = await extractEmbeddedImages({
+      const extracted = await extractEmbeddedImages({
+        lib: await loadPdfLib(),
         pdfBytes: sourceBytes,
-        format: isPng ? "png" : "jpg",
         directory: FileSystem.documentDirectory ?? FileSystem.cacheDirectory ?? "",
         stamp: Date.now(),
         writeBase64: (uri, base64) => FileSystem.writeAsStringAsync(uri, base64, { encoding: FileSystem.EncodingType.Base64 }),
         onEach: () => updateProgress(t.progressSaving, 3),
       });
+      const outputUris = extracted.uris;
       if (!outputUris.length) {
         setOperationProgress(null);
-        showError(t.extractNone, t.extractNone);
+        const reason = extracted.encrypted ? t.extractEncrypted : extracted.skipped ? t.extractUnsupported : t.extractNone;
+        showError(t.extractNone, reason);
         return;
       }
-      const outputType = extractFormat.toUpperCase();
+      const jpgCount = outputUris.filter((uri) => /\.jpe?g$/i.test(uri)).length;
+      const pngCount = outputUris.length - jpgCount;
+      const counts = [jpgCount ? `${jpgCount} JPG` : "", pngCount ? `${pngCount} PNG` : ""].filter(Boolean).join(" + ");
       recordToolResult("extract", `${t.extractSuccess}: ${outputUris.length}`, [extractFile.name], {
         title: t.extractSuccess,
-        detail: `${outputUris.length} ${outputType}`,
+        detail: extracted.skipped ? `${counts} · ${t.extractSkipped}: ${extracted.skipped}` : counts,
         uri: outputUris[0],
         uris: outputUris,
-        mimeType: isPng ? "image/png" : "image/jpeg",
+        mimeType: /\.jpe?g$/i.test(outputUris[0]) ? "image/jpeg" : "image/png",
       });
     } catch {
       setOperationProgress(null);

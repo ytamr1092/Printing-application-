@@ -613,13 +613,9 @@ export function ToolWorkflowScreen({
               {field("extractPages", tr(isArabic, "نطاق الصفحات (اختياري)", "Page range (optional)"), "1-3, 5")}
             </>
           ) : (
-            <>
-              {sectionTitle(tr(isArabic, "صيغة الصور الناتجة", "Output image format"), "photo-filter")}
-              {pills("extractFormat", [
-                { value: "jpg", label: "JPG" },
-                { value: "png", label: "PNG" },
-              ])}
-            </>
+            <Text style={[styles.helper, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>
+              {tr(isArabic, "تُحفظ كل صورة داخل الملف بحجمها الأصلي: صور JPEG كما هي، وغيرها بصيغة PNG.", "Every image inside the file is saved at its original size: JPEG images as they are, others as PNG.")}
+            </Text>
           )}
         </>
       );

@@ -1,24 +1,44 @@
-/** Copies the JPEG or PNG images stored inside a PDF out as separate files. */
-import { findJpegByteRanges, findPngByteRanges } from "./file-operations";
+import { findJpegByteRanges } from "./file-operations";
+import { readEmbeddedImages } from "./pdf-embedded-images";
 import { bytesToBase64 } from "./pdf-encoding";
 
-/** Returns the written file URIs; an empty list means the PDF holds no image of that kind. */
+export type ExtractedImages = {
+  /** Files written, in page order. JPEG images keep their original bytes (.jpg); the others are saved as PNG. */
+  uris: string[];
+  /** Images in the file that could not be read (JPEG 2000, fax, JBIG2, spot colours). */
+  skipped: number;
+  /** The PDF is password protected, so its images cannot be read. */
+  encrypted: boolean;
+};
+
+/** Saves every image embedded in a PDF as its own file. An empty `uris` means the PDF holds none. */
 export async function extractEmbeddedImages(options: {
+  lib: Record<string, any>;
   pdfBytes: Uint8Array;
-  format: "jpg" | "png";
   directory: string;
   stamp: number;
   writeBase64: (uri: string, base64: string) => Promise<void>;
   onEach?: () => void;
-}): Promise<string[]> {
-  const isPng = options.format === "png";
-  const ranges = isPng ? findPngByteRanges(options.pdfBytes) : findJpegByteRanges(options.pdfBytes);
+}): Promise<ExtractedImages> {
+  const files: { extension: "jpg" | "png"; bytes: Uint8Array }[] = [];
+  let skipped = 0;
+  try {
+    const read = await readEmbeddedImages(options.lib, options.pdfBytes);
+    if (read.encrypted) return { uris: [], skipped: 0, encrypted: true };
+    files.push(...read.images);
+    skipped = read.skipped;
+  } catch {
+    // The file's structure could not be read: fall back to finding raw JPEG data by its markers.
+    for (const range of findJpegByteRanges(options.pdfBytes)) {
+      files.push({ extension: "jpg", bytes: options.pdfBytes.slice(range.start, range.end) });
+    }
+  }
   const uris: string[] = [];
-  for (const [index, range] of ranges.entries()) {
+  for (const [index, file] of files.entries()) {
     options.onEach?.();
-    const uri = `${options.directory}PrintPilot-Image-${options.stamp}-${String(index + 1).padStart(2, "0")}.${isPng ? "png" : "jpg"}`;
-    await options.writeBase64(uri, bytesToBase64(options.pdfBytes.slice(range.start, range.end)));
+    const uri = `${options.directory}PrintPilot-Image-${options.stamp}-${String(index + 1).padStart(2, "0")}.${file.extension}`;
+    await options.writeBase64(uri, bytesToBase64(file.bytes));
     uris.push(uri);
   }
-  return uris;
+  return { uris, skipped, encrypted: false };
 }

@@ -990,10 +990,10 @@ describe("page grid window", () => {
       return JSON.stringify(renderer.toJSON());
     };
     expect(render({})).toContain("تحويل كل صفحة إلى صورة");
-    expect(render({})).toContain("JPG");
+    expect(render({})).toContain("بحجمها الأصلي");
     expect(render({})).not.toContain("نطاق الصفحات (اختياري)");
     expect(render({ extractMode: "pages" })).toContain("نطاق الصفحات (اختياري)");
-    expect(render({ extractMode: "pages" })).not.toContain("JPG");
+    expect(render({ extractMode: "pages" })).not.toContain("بحجمها الأصلي");
   });
 
   it("print tool offers page layout options for PDFs only", () => {
