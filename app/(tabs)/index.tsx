@@ -3017,7 +3017,7 @@ export default function HomeScreen() {
           progress={operationProgress}
           colors={colors}
           isArabic={isArabic}
-          hint={operationProgress.hint ?? t.progressApprox}
+          hint={operationProgress.hint ?? ""}
           dismissLabel={t.progressDismiss}
           onDismiss={() => setOperationProgress(null)}
         />
