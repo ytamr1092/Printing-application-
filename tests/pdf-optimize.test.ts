@@ -59,7 +59,7 @@ describe("optimizePdf", () => {
   it("replaces a large image with the smaller JPEG and keeps the text", async () => {
     const pdfBytes = await samplePdf();
     const { bridge, io, calls } = fakes(2000);
-    const result = await optimizePdf({ lib, bridge, io, pdfBytes, level: "medium" });
+    const result = await optimizePdf({ lib, bridge, io, pdfBytes, level: "medium", minImageBytes: 1000 });
     expect(calls).toEqual([{ quality: 72, maxSide: 2200 }]);
     expect(result.imagesTotal).toBe(1);
     expect(result.imagesReduced).toBe(1);
@@ -74,7 +74,7 @@ describe("optimizePdf", () => {
   it("keeps the original image when the re-encoded one is not clearly smaller", async () => {
     const pdfBytes = await samplePdf();
     const { bridge, io } = fakes(null);
-    const result = await optimizePdf({ lib, bridge, io, pdfBytes, level: "light" });
+    const result = await optimizePdf({ lib, bridge, io, pdfBytes, level: "light", minImageBytes: 1000 });
     expect(result.imagesReduced).toBe(0);
     const { images } = await readEmbeddedImages(lib, result.bytes);
     expect(images[0].extension).toBe("png");
@@ -82,19 +82,26 @@ describe("optimizePdf", () => {
 
   it("skips an image whose shape changed (EXIF rotation by the converter)", async () => {
     const { bridge, io } = fakes(2000, { width: 60, height: 120 });
-    const result = await optimizePdf({ lib, bridge, io, pdfBytes: await samplePdf(), level: "strong" });
+    const result = await optimizePdf({ lib, bridge, io, pdfBytes: await samplePdf(), level: "strong", minImageBytes: 1000 });
+    expect(result.imagesReduced).toBe(0);
+  });
+
+  it("leaves small images alone by default", async () => {
+    const { bridge, io, calls } = fakes(2000);
+    const result = await optimizePdf({ lib, bridge, io, pdfBytes: await samplePdf(), level: "medium" });
+    expect(calls.length).toBe(0);
     expect(result.imagesReduced).toBe(0);
   });
 
   it("works on a PDF without images", async () => {
     const { bridge, io, calls } = fakes(2000);
-    const result = await optimizePdf({ lib, bridge, io, pdfBytes: await samplePdf(false), level: "light" });
+    const result = await optimizePdf({ lib, bridge, io, pdfBytes: await samplePdf(false), level: "light", minImageBytes: 1000 });
     expect(calls).toEqual([]);
     expect(result.imagesTotal).toBe(0);
   });
 
   it("can be cancelled", async () => {
     const { bridge, io } = fakes(2000);
-    await expect(optimizePdf({ lib, bridge, io, pdfBytes: await samplePdf(), level: "light", isCancelled: () => true })).rejects.toThrow("Cancelled");
+    await expect(optimizePdf({ lib, bridge, io, pdfBytes: await samplePdf(), level: "light", isCancelled: () => true, minImageBytes: 1000 })).rejects.toThrow("Cancelled");
   });
 });

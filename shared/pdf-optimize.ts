@@ -54,6 +54,8 @@ export async function optimizePdf(options: {
   io: OptimizeIo;
   pdfBytes: Uint8Array;
   level: CompressLevel;
+  /** Images with a smaller stream are skipped (default {@link MIN_IMAGE_BYTES}). */
+  minImageBytes?: number;
   onProgress?: (done: number, total: number) => void;
   isCancelled?: () => boolean;
 }): Promise<OptimizeResult> {
@@ -68,7 +70,7 @@ export async function optimizePdf(options: {
     if (isCancelled?.()) throw new Error("Cancelled");
     onProgress?.(index, opened.entries.length);
     const originalSize: number = stream.contents.length;
-    if (originalSize < MIN_IMAGE_BYTES || stream.dict.get(PDFName.of("Decode"))) continue;
+    if (originalSize < (options.minImageBytes ?? MIN_IMAGE_BYTES) || stream.dict.get(PDFName.of("Decode"))) continue;
     let source;
     try {
       source = opened.convert(stream, false);
