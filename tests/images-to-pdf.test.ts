@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import * as lib from "pdf-lib/dist/pdf-lib.esm.js";
 import { A4_HEIGHT, A4_WIDTH, buildImagesPdf, jpegExifRotation, sniffImageKind } from "../shared/images-to-pdf";
 import { encodePng } from "../shared/png-encode";
+import { inflateZlib } from "../shared/zlib-lite";
 
 const { PDFDocument } = lib as any;
 
@@ -29,7 +30,7 @@ async function placement(pdf: Uint8Array, pageIndex = 0) {
   const page = doc.getPages()[pageIndex];
   const contents = page.node.Contents();
   const streams = typeof contents.size === "function" ? Array.from({ length: contents.size() }, (_, i) => contents.lookup(i)) : [contents];
-  const text = streams.map((stream: any) => new TextDecoder("latin1").decode(stream.contents)).join("\n");
+  const text = streams.map((stream: any) => new TextDecoder("latin1").decode(stream.dict.get(lib.PDFName.of("Filter")) ? inflateZlib(stream.contents) : stream.contents)).join("\n");
   // drawImage emits several `cm` operators (translate, rotate, scale): compose them, last one applied first.
   type Matrix = [number, number, number, number, number, number];
   const apply = (first: Matrix, then: Matrix): Matrix => [
