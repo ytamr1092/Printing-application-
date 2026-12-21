@@ -1,6 +1,7 @@
 import React from "react";
 import { Pressable, View, type StyleProp, type TextInputProps, type ViewStyle } from "react-native";
 import { Text, TextInput } from "@/components/app-text";
+import { useContentLayout } from "@/hooks/use-content-layout";
 import { useDesignTokens } from "../use-design-tokens";
 import {
   buttonStyle,
@@ -186,12 +187,13 @@ export function Tile({
   onPress: () => void;
 }) {
   const t = useDesignTokens();
+  const { tileWidth } = useContentLayout();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${hint}`}
       onPress={onPress}
-      style={({ pressed }) => tileStyle(t, tint, { pressed })}
+      style={({ pressed }) => ({ ...tileStyle(t, tint, { pressed }), width: tileWidth })}
     >
       <View style={tileIconStyle(t, tint)}>{icon}</View>
       <Text style={tileTitleStyle(t)}>{title}</Text>
