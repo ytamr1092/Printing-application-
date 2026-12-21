@@ -240,13 +240,14 @@ describe("PrintPilot separate previews", () => {
       "merge",
       "images",
       "extract",
+      "pageimages",
       "numbering",
       "pages",
       "cut",
       "id",
       "print",
     ]);
-    expect(new Set(previewKinds).size).toBe(8);
+    expect(new Set(previewKinds).size).toBe(9);
     expect(hasPreviewContent("print", ["document.pdf"], null, null)).toBe(true);
     expect(hasPreviewContent("id", [], "front.jpg", null)).toBe(true);
     expect(hasPreviewContent("cut", ["document.pdf"], null, null)).toBe(true);

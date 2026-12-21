@@ -232,7 +232,6 @@ export default function HomeScreen() {
   const [numberExclude, setNumberExclude] = useState("");
   const [imageFit, setImageFit] = useState<"contain" | "fill">("contain");
   const [extractFormat, setExtractFormat] = useState<"jpg" | "png">("jpg");
-  const [extractMode, setExtractMode] = useState<"embedded" | "pages">("embedded");
   const [extractPages, setExtractPages] = useState("");
   const [extractFile, setExtractFile] = useState<PickedAsset | null>(null);
   const [mediaTool, setMediaTool] = useState<MediaTool | null>(null);
@@ -1423,6 +1422,7 @@ export default function HomeScreen() {
       merge: t.previewMerge,
       images: t.previewImages,
       extract: t.previewExtract,
+      pageimages: t.previewPageImages,
       numbering: t.previewNumbering,
       pages: t.previewPages,
       cut: t.previewCut,
@@ -1436,6 +1436,7 @@ export default function HomeScreen() {
     merge: "merge-type",
     images: "photo-library",
     extract: "photo-filter",
+    pageimages: "collections",
     numbering: "format-list-numbered",
     pages: "view-list",
     cut: "content-cut",
@@ -1446,6 +1447,7 @@ export default function HomeScreen() {
     merge: t.previewMerge,
     images: t.previewImages,
     extract: t.previewExtract,
+    pageimages: t.previewPageImages,
     numbering: t.previewNumbering,
     pages: t.previewPages,
     cut: t.previewCut,
@@ -1517,7 +1519,7 @@ export default function HomeScreen() {
         ? cutFile
         : previewKind === "numbering"
           ? numberingFile
-          : previewKind === "print" || previewKind === "extract"
+          : previewKind === "print" || previewKind === "extract" || previewKind === "pageimages"
             ? loadedGridPdf
             : null;
   const gridItems: GridItem[] =
@@ -1543,7 +1545,7 @@ export default function HomeScreen() {
           }));
   const openPageGrid = async () => {
     setGridSelected([]);
-    if (previewKind === "print" || previewKind === "extract") {
+    if (previewKind === "print" || previewKind === "extract" || previewKind === "pageimages") {
       const file = previewKind === "print" ? printAsset : extractFile;
       if (!file) return;
       try {
@@ -2036,7 +2038,7 @@ export default function HomeScreen() {
   const continuePreviewAction = async () => {
     if (previewKind === "merge") return executeMergePdfs();
     if (previewKind === "images") return executeImagesToPdf();
-    if (previewKind === "extract") return executeExtractImages();
+    if (previewKind === "extract" || previewKind === "pageimages") return executeExtractImages();
     if (previewKind === "numbering") return numberPdf();
     if (previewKind === "pages") return applyPageEditor();
     if (previewKind === "cut") return executeCut();
@@ -2530,7 +2532,7 @@ export default function HomeScreen() {
     }
   };
 
-  const extractImages = async () => {
+  const extractImages = async (kind: "extract" | "pageimages" = "extract") => {
     updateProgress(t.progressPreparing, 1);
     try {
       const result = await DocumentPicker.getDocumentAsync({
@@ -2551,8 +2553,8 @@ export default function HomeScreen() {
       setExtractFile(asset);
       setPreviewAsset(asset);
       setSelectedFiles([asset.name]);
-      setToolResults((current) => ({ ...current, extract: undefined }));
-      setPreviewKind("extract");
+      setToolResults((current) => ({ ...current, [kind]: undefined }));
+      setPreviewKind(kind);
       setErrorMessage(null);
       completeProgress();
     } catch {
@@ -2574,7 +2576,7 @@ export default function HomeScreen() {
       });
       updateProgress(t.progressProcessing, 2);
       const sourceBytes = base64ToBytes(sourceBase64);
-      if (extractMode === "pages") {
+      if (previewKind === "pageimages") {
         const pages = await renderPdfPagesToImages({
           lib: await loadPdfLib(),
           pdfBytes: sourceBytes,
@@ -2597,7 +2599,7 @@ export default function HomeScreen() {
         }
         const pageUris = pages.uris;
         const pageMime = pages.mimeType;
-        recordToolResult("extract", `${t.extractSuccess}: ${pageUris.length}`, [extractFile.name], {
+        recordToolResult("pageimages", `${t.extractSuccess}: ${pageUris.length}`, [extractFile.name], {
           title: isArabic ? "تم تحويل الصفحات إلى صور" : "Pages converted to images",
           detail: `${pageUris.length} ${pageMime === "image/jpeg" ? "JPG" : "PNG"}`,
           uri: pageUris[0],
@@ -2688,12 +2690,12 @@ export default function HomeScreen() {
         await loadCutFile(first);
       } else if (target === "pages") {
         await loadPageEditorPdf(first);
-      } else if (target === "extract") {
+      } else if (target === "extract" || target === "pageimages") {
         setExtractFile(first);
         setPreviewAsset(first);
         setSelectedFiles([first.name]);
-        setToolResults((current) => ({ ...current, extract: undefined }));
-        setPreviewKind("extract");
+        setToolResults((current) => ({ ...current, [target]: undefined }));
+        setPreviewKind(target);
       } else if (target === "print") {
         setSelectedFiles([first.name]);
         setPrintUri(first.uri);
@@ -2734,7 +2736,7 @@ export default function HomeScreen() {
   const workflowFiles: PickedAsset[] =
     previewKind === "merge" || previewKind === "images"
       ? pendingAssets
-      : previewKind === "extract" && extractFile
+      : (previewKind === "extract" || previewKind === "pageimages") && extractFile
         ? [extractFile]
         : previewKind === "numbering" && numberingFile
           ? [{ ...numberingFile, mimeType: "application/pdf" }]
@@ -2752,7 +2754,6 @@ export default function HomeScreen() {
   const workflowSettings: Record<string, string | boolean> = {
     imageFit,
     extractFormat,
-    extractMode,
     extractPages,
     pageOrder,
     cutMode,
@@ -2798,7 +2799,6 @@ export default function HomeScreen() {
     switch (key) {
       case "imageFit": setImageFit(value as typeof imageFit); break;
       case "extractFormat": setExtractFormat(value as typeof extractFormat); break;
-      case "extractMode": setExtractMode(value as typeof extractMode); break;
       case "extractPages": setExtractPages(String(value)); break;
       case "pageOrder": setPageOrder(String(value)); break;
       case "cutMode": setCutMode(value as typeof cutMode); break;
@@ -2849,7 +2849,7 @@ export default function HomeScreen() {
   const pickWorkflowFiles = (source: "gallery" | "files" = "files") => {
     if (previewKind === "merge" || previewKind === "images")
       return selectFilesFor(previewKind, source);
-    if (previewKind === "extract") return extractImages();
+    if (previewKind === "extract" || previewKind === "pageimages") return extractImages(previewKind);
     if (previewKind === "numbering") return chooseNumberingFile();
     if (previewKind === "pages") return choosePageEditorPdf();
     if (previewKind === "cut") return chooseCutFile();
@@ -2860,7 +2860,7 @@ export default function HomeScreen() {
       ? canMergePdfs(pendingAssets.length)
       : previewKind === "images"
         ? hasAtLeastFiles(pendingAssets.length)
-        : previewKind === "extract"
+        : previewKind === "extract" || previewKind === "pageimages"
           ? Boolean(extractFile)
           : previewKind === "numbering"
             ? Boolean(numberingFile)
@@ -3299,6 +3299,8 @@ export default function HomeScreen() {
                   imagesHint: t.imagesHint,
                   extract: t.extract,
                   extractHint: t.extractHint,
+                  pageImages: t.pageImages,
+                  pageImagesHint: t.pageImagesHint,
                   numbering: t.numbering,
                   numberingHint: t.numberingHint,
                   pageEditor: t.pageEditor,
@@ -3307,15 +3309,12 @@ export default function HomeScreen() {
                   imageFit: t.imageFit,
                   contain: t.contain,
                   fill: t.fill,
-                  extractFormat: t.extractFormat,
                 }}
                 isArabic={isArabic}
                 onStartTool={startTool}
                 onOpenMediaTool={setMediaTool}
                 imageFit={imageFit}
                 onChangeImageFit={setImageFit}
-                extractFormat={extractFormat}
-                onChangeExtractFormat={setExtractFormat}
               />
             )}
             {workspace === "pdf" && numberingFile && (

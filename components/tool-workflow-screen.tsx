@@ -600,23 +600,21 @@ export function ToolWorkflowScreen({
     if (kind === "extract") {
       return (
         <>
-          {sectionTitle(tr(isArabic, "ماذا تريد أن تستخرج؟", "What to extract"), "photo-filter")}
-          {pills("extractMode", [
-            { value: "embedded", label: tr(isArabic, "الصور الموجودة داخل الملف", "Images inside the file") },
-            { value: "pages", label: tr(isArabic, "تحويل كل صفحة إلى صورة", "Convert pages to images") },
-          ])}
-          {value("extractMode", "embedded") === "pages" ? (
-            <>
-              <Text style={[styles.helper, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>
-                {tr(isArabic, `تُحفظ كل صفحة كصورة عالية الدقة. اترك النطاق فارغًا لكل الصفحات${pageCount ? ` (${pageCount})` : ""}.`, `Each page is saved as a high-resolution image. Leave the range empty for all pages${pageCount ? ` (${pageCount})` : ""}.`)}
-              </Text>
-              {field("extractPages", tr(isArabic, "نطاق الصفحات (اختياري)", "Page range (optional)"), "1-3, 5")}
-            </>
-          ) : (
-            <Text style={[styles.helper, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>
-              {tr(isArabic, "تُحفظ كل صورة داخل الملف بحجمها الأصلي: صور JPEG كما هي، وغيرها بصيغة PNG.", "Every image inside the file is saved at its original size: JPEG images as they are, others as PNG.")}
-            </Text>
-          )}
+          {sectionTitle(tr(isArabic, "الصور الموجودة داخل الملف", "Images inside the file"), "photo-filter")}
+          <Text style={[styles.helper, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>
+            {tr(isArabic, "تُحفظ كل صورة مدمجة في الملف بحجمها الأصلي: صور JPEG كما هي، وغيرها بصيغة PNG. النصوص والرسومات لا تُستخرج.", "Every image embedded in the file is saved at its original size: JPEG images as they are, others as PNG. Text and drawings are not extracted.")}
+          </Text>
+        </>
+      );
+    }
+    if (kind === "pageimages") {
+      return (
+        <>
+          {sectionTitle(tr(isArabic, "تحويل الصفحات إلى صور", "Pages to images"), "collections")}
+          <Text style={[styles.helper, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>
+            {tr(isArabic, `تُحفظ كل صفحة كصورة عالية الدقة. اترك النطاق فارغًا لكل الصفحات${pageCount ? ` (${pageCount})` : ""}.`, `Each page is saved as a high-resolution image. Leave the range empty for all pages${pageCount ? ` (${pageCount})` : ""}.`)}
+          </Text>
+          {field("extractPages", tr(isArabic, "نطاق الصفحات (اختياري)", "Page range (optional)"), "1-3, 5")}
         </>
       );
     }
@@ -1029,7 +1027,7 @@ export function ToolWorkflowScreen({
       ? pageEdits.length > 0
       : kind === "images" || kind === "merge"
         ? files.length > 0
-        : kind === "cut" || kind === "numbering" || kind === "extract" || kind === "print"
+        : kind === "cut" || kind === "numbering" || kind === "extract" || kind === "pageimages" || kind === "print"
           ? files.length > 0 && firstIsPdf
           : false;
   const gridTitle =
@@ -1259,7 +1257,7 @@ export function ToolWorkflowScreen({
           <Text style={[styles.headerHint, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>{tr(isArabic, "مساحة العمل · ملفاتك تبقى على جهازك", "Workspace · your files stay on this device")}</Text>
         </View>
         <View style={[styles.headerIcon, { backgroundColor: `${colors.primary}14` }]}>
-          <MaterialIcons name={kind === "print" ? "print" : kind === "id" ? "badge" : kind === "pages" ? "view-list" : kind === "cut" ? "content-cut" : kind === "numbering" ? "format-list-numbered" : kind === "extract" ? "photo-filter" : kind === "images" ? "photo-library" : "merge-type"} color={colors.primary} size={20} />
+          <MaterialIcons name={kind === "print" ? "print" : kind === "id" ? "badge" : kind === "pages" ? "view-list" : kind === "cut" ? "content-cut" : kind === "numbering" ? "format-list-numbered" : kind === "extract" ? "photo-filter" : kind === "pageimages" ? "collections" : kind === "images" ? "photo-library" : "merge-type"} color={colors.primary} size={20} />
         </View>
       </View>
 

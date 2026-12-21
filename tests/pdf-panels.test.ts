@@ -65,9 +65,9 @@ function nodeText(node: ReactTestInstance | string): string {
 }
 
 const toolLabels: PdfToolsLabels = {
-  merge: "Merge", mergeHint: "m", images: "Images", imagesHint: "i", extract: "Extract", extractHint: "e",
+  merge: "Merge", mergeHint: "m", images: "Images", imagesHint: "i", extract: "Extract", extractHint: "e", pageImages: "Page images", pageImagesHint: "pi",
   numbering: "Numbering", numberingHint: "n", pageEditor: "Pages", pageEditorHint: "p", advanced: "Advanced",
-  imageFit: "Image fit", contain: "Contain", fill: "Fill", extractFormat: "Extract format",
+  imageFit: "Image fit", contain: "Contain", fill: "Fill",
 };
 
 function setupTools(over: Partial<React.ComponentProps<typeof PdfToolsPanel>> = {}) {
@@ -75,13 +75,11 @@ function setupTools(over: Partial<React.ComponentProps<typeof PdfToolsPanel>> = 
     onStartTool: vi.fn(),
     onOpenMediaTool: vi.fn(),
     onChangeImageFit: vi.fn(),
-    onChangeExtractFormat: vi.fn(),
   };
   const props = {
     labels: toolLabels,
     isArabic: false,
     imageFit: "contain" as const,
-    extractFormat: "jpg" as const,
     ...spies,
     ...over,
   };
@@ -99,9 +97,9 @@ const option = (renderer: ReturnType<typeof create>, label: string) =>
   renderer.root.findAllByType("button").find((b) => nodeText(b) === label)!;
 
 describe("PDF tools panel", () => {
-  it("opens the in-app tools from the first five tiles", () => {
+  it("opens the in-app tools from the first six tiles", () => {
     const { renderer, props } = setupTools();
-    const order: [string, string][] = [["Merge", "merge"], ["Images", "images"], ["Extract", "extract"], ["Numbering", "numbering"], ["Pages", "pages"]];
+    const order: [string, string][] = [["Merge", "merge"], ["Images", "images"], ["Extract", "extract"], ["Page images", "pageimages"], ["Numbering", "numbering"], ["Pages", "pages"]];
     for (const [title] of order) act(() => tile(renderer, title).props.onClick());
     expect(props.onStartTool.mock.calls.map((call: unknown[]) => call[0])).toEqual(order.map(([, kind]) => kind));
     expect(props.onOpenMediaTool).not.toHaveBeenCalled();
@@ -118,12 +116,10 @@ describe("PDF tools panel", () => {
     expect(tile(arabic.renderer, "PDF إلى Word")).toBeDefined();
   });
 
-  it("forwards image fit and extract format", () => {
+  it("forwards the image fit choice", () => {
     const { renderer, props } = setupTools();
     act(() => option(renderer, "Fill").props.onClick());
-    act(() => option(renderer, "PNG").props.onClick());
     expect(props.onChangeImageFit).toHaveBeenCalledWith("fill");
-    expect(props.onChangeExtractFormat).toHaveBeenCalledWith("png");
   });
 });
 

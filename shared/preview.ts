@@ -2,6 +2,7 @@ export const previewKinds = [
   "merge",
   "images",
   "extract",
+  "pageimages",
   "numbering",
   "pages",
   "cut",

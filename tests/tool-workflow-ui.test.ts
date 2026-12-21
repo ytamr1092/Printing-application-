@@ -980,20 +980,22 @@ describe("page grid window", () => {
     expect(appSource).toContain("setPrintNumbering(false);");
   });
 
-  it("extract tool can convert whole pages to images with an optional range", () => {
+  it("extract (embedded images) and pages-to-images are separate tools", () => {
     const pdf = { uri: "file:///doc.pdf", name: "doc.pdf", mimeType: "application/pdf" };
-    const render = (settings: Record<string, string | boolean>) => {
+    const render = (kind: "extract" | "pageimages") => {
       let renderer!: ReactTestRenderer;
       act(() => {
-        renderer = create(React.createElement(ToolWorkflowScreen, { ...workflowProps(true), kind: "extract" as const, files: [pdf], previewFile: pdf, settings }));
+        renderer = create(React.createElement(ToolWorkflowScreen, { ...workflowProps(true), kind, files: [pdf], previewFile: pdf, settings: {} }));
       });
       return JSON.stringify(renderer.toJSON());
     };
-    expect(render({})).toContain("تحويل كل صفحة إلى صورة");
-    expect(render({})).toContain("بحجمها الأصلي");
-    expect(render({})).not.toContain("نطاق الصفحات (اختياري)");
-    expect(render({ extractMode: "pages" })).toContain("نطاق الصفحات (اختياري)");
-    expect(render({ extractMode: "pages" })).not.toContain("بحجمها الأصلي");
+    const embedded = render("extract");
+    expect(embedded).toContain("بحجمها الأصلي");
+    expect(embedded).not.toContain("نطاق الصفحات (اختياري)");
+    expect(embedded).not.toContain("تحويل كل صفحة إلى صورة");
+    const pages = render("pageimages");
+    expect(pages).toContain("نطاق الصفحات (اختياري)");
+    expect(pages).not.toContain("بحجمها الأصلي");
   });
 
   it("print tool offers page layout options for PDFs only", () => {
@@ -1033,7 +1035,7 @@ describe("page grid window", () => {
     expect(appSource).toContain("pagesToRanges(numbers)");
     expect(appSource).toContain("setLoadedGridPdf(null);");
     const screen = readFileSync(path.resolve(process.cwd(), "components/tool-workflow-screen.tsx"), "utf8");
-    for (const kind of ["cut", "numbering", "extract", "print", "merge"]) {
+    for (const kind of ["cut", "numbering", "extract", "pageimages", "print", "merge"]) {
       expect(screen).toContain(`kind === "${kind}"`);
     }
   });
