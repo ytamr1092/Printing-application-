@@ -30,8 +30,21 @@ async function placement(pdf: Uint8Array, pageIndex = 0) {
   const contents = page.node.Contents();
   const streams = typeof contents.size === "function" ? Array.from({ length: contents.size() }, (_, i) => contents.lookup(i)) : [contents];
   const text = streams.map((stream: any) => new TextDecoder("latin1").decode(stream.contents)).join("\n");
-  const numbers = [...text.matchAll(/(-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) cm/g)].pop()!.slice(1, 7).map(Number);
-  const [a, b, c, d, e, f] = numbers;
+  // drawImage emits several `cm` operators (translate, rotate, scale): compose them, last one applied first.
+  type Matrix = [number, number, number, number, number, number];
+  const apply = (first: Matrix, then: Matrix): Matrix => [
+    first[0] * then[0] + first[1] * then[2],
+    first[0] * then[1] + first[1] * then[3],
+    first[2] * then[0] + first[3] * then[2],
+    first[2] * then[1] + first[3] * then[3],
+    first[4] * then[0] + first[5] * then[2] + then[4],
+    first[4] * then[1] + first[5] * then[3] + then[5],
+  ];
+  let ctm: Matrix = [1, 0, 0, 1, 0, 0];
+  for (const match of text.matchAll(/(-?[\d.e-]+) (-?[\d.e-]+) (-?[\d.e-]+) (-?[\d.e-]+) (-?[\d.e-]+) (-?[\d.e-]+) cm/g)) {
+    ctm = apply(match.slice(1, 7).map(Number) as Matrix, ctm);
+  }
+  const [a, b, c, d, e, f] = ctm;
   const at = (x: number, y: number) => [a * x + c * y + e, b * x + d * y + f].map((v) => Math.round(v * 100) / 100);
   return { topLeft: at(0, 1), bottomRight: at(1, 0), size: page.getSize(), text };
 }
@@ -90,7 +103,7 @@ describe("buildImagesPdf", () => {
   it("covers the page and clips when filled", async () => {
     const result = await placement((await buildImagesPdf(lib, [{ bytes: png(200, 100) }], "fill"))!);
     expect(result.topLeft[1] - result.bottomRight[1]).toBeCloseTo(A4_HEIGHT, 1);
-    expect(result.text).toContain(" W");
+    expect(result.text).toMatch(/\nW\n/);
   });
 
   it.each([
