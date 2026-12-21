@@ -63,6 +63,7 @@ export function FileRow({
   );
 }
 
+/** Progress of a running operation: a rounded card over the screen with a spinner, the step and the percentage. */
 export function OperationProgressBanner({
   progress,
   colors,
@@ -78,72 +79,47 @@ export function OperationProgressBanner({
   dismissLabel: string;
   onDismiss: () => void;
 }) {
-  const stages = [
-    "progressStage1",
-    "progressStage2",
-    "progressStage3",
-  ] as const;
-  const settled = progress.complete || progress.deviceState === "completed" || progress.deviceState === "failed" || progress.deviceState === "canceled" || progress.deviceState === "awaiting-confirmation";
-  const statusColor = progress.deviceState === "failed" || progress.deviceState === "canceled" ? colors.error : progress.deviceState === "awaiting-confirmation" ? colors.muted : colors.primary;
+  const failed = progress.deviceState === "failed" || progress.deviceState === "canceled";
+  const waiting = progress.deviceState === "awaiting-confirmation";
+  const done = progress.complete || progress.deviceState === "completed";
+  const settled = done || failed || waiting;
+  const statusColor = failed ? colors.error : waiting ? colors.muted : colors.primary;
+  const percent = progress.complete ? 100 : Math.round((Math.max(0, progress.stage - 1) / 3) * 100) + 10;
   return (
+    // While working the dimmed backdrop blocks taps; once settled the card stays but lets taps through.
     <View
-      accessibilityLiveRegion="polite"
-      style={[
-        styles.progressCard,
-        { backgroundColor: colors.surface, borderColor: colors.border },
-      ]}
+      pointerEvents={settled ? "box-none" : "auto"}
+      style={[styles.progressOverlay, { backgroundColor: settled ? "transparent" : "#00000055" }]}
     >
-      <View style={[styles.progressHeader, { flexDirection: "row" }]}>
-        {progress.deviceState === "failed" || progress.deviceState === "canceled" ? (
-          <Icon name="error-outline" color={colors.error} size={19} />
-        ) : progress.deviceState === "awaiting-confirmation" ? (
-          <Icon name="schedule" color={colors.muted} size={19} />
-        ) : progress.complete || progress.deviceState === "completed" ? (
-          <Icon name="check-circle" color={colors.primary} size={19} />
+      <View
+        accessibilityLiveRegion="polite"
+        style={[styles.progressDialog, { backgroundColor: colors.surface, borderColor: colors.border }]}
+      >
+        {failed ? (
+          <Icon name="error-outline" color={colors.error} size={40} />
+        ) : waiting ? (
+          <Icon name="schedule" color={colors.muted} size={40} />
+        ) : done ? (
+          <Icon name="check-circle" color={colors.primary} size={40} />
         ) : (
-          <ActivityIndicator color={colors.primary} size="small" />
+          <ActivityIndicator color={colors.primary} size="large" />
         )}
-        <Text
-          style={[styles.progressLabel, { color: statusColor, textAlign: isArabic ? "right" : "left" }]}
-          numberOfLines={2}
-        >
+        <Text style={[styles.progressLabel, { color: statusColor, textAlign: "center" }]} numberOfLines={3}>
           {progress.label}
         </Text>
+        {!progress.deviceTask ? (
+          <Text accessibilityRole="text" style={[styles.progressPercent, { color: colors.foreground }]}>
+            {percent}%
+          </Text>
+        ) : (
+          <Text style={[styles.progressHint, { color: colors.muted, textAlign: "center" }]}>{hint}</Text>
+        )}
         {settled ? (
-          <Pressable onPress={onDismiss} accessibilityLabel={dismissLabel}>
-            <Icon name="close" color={colors.muted} size={19} />
+          <Pressable onPress={onDismiss} accessibilityRole="button" accessibilityLabel={dismissLabel} style={[styles.progressClose, { borderColor: colors.border }]}>
+            <Icon name="close" color={colors.muted} size={20} />
           </Pressable>
         ) : null}
       </View>
-      {!progress.deviceTask ? (
-        <View style={[styles.progressStages, { flexDirection: "row" }]}>
-          {stages.map((stage, index) => {
-            const active = index < progress.stage;
-            return (
-              <View key={stage} style={styles.progressStage}>
-                <View
-                  style={[
-                    styles.progressStageTrack,
-                    { backgroundColor: active ? colors.primaryFill : colors.border },
-                  ]}
-                />
-                <Text
-                  style={[
-                    styles.progressStageText,
-                    { color: active ? colors.primary : colors.muted, textAlign: isArabic ? "right" : "left" },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {copy[isArabic ? "ar" : "en"][stage]}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
-      ) : null}
-      <Text style={[styles.progressHint, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>
-        {hint}
-      </Text>
     </View>
   );
 }

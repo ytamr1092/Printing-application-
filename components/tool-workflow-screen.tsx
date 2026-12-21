@@ -862,7 +862,6 @@ export function ToolWorkflowScreen({
   useEffect(() => {
     setSaveName(resultUri ? fileBaseName(resultUri) : "");
   }, [resultUri]);
-  const completedSteps = activeResult ? 3 : files.length || frontUri || backUri ? 2 : 0;
   const idPreviewFace = (side: "front" | "back", uri: string | null, rotation: number) => (
     <View key={side} style={[styles.idPreviewSide, { borderColor: colors.border, backgroundColor: colors.background }]}>
       <Text style={[styles.faceTitle, { color: colors.foreground }]}>
@@ -1046,7 +1045,7 @@ export function ToolWorkflowScreen({
   const previewPane = (
     <View testID="workflow-preview-pane" style={styles.previewPane}>
       <View style={[styles.card, styles.previewCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        {sectionTitle(tr(isArabic, "المعاينة الكاملة", "Full preview"), "visibility")}
+        {sectionTitle(tr(isArabic, "المعاينة", "Preview"), "visibility")}
         {!useWindow && onOpenPageGrid && gridAvailable ? (
           <Pressable
             accessibilityRole="button"
@@ -1058,9 +1057,6 @@ export function ToolWorkflowScreen({
             <View style={styles.openGridCopy}>
               <Text style={[styles.openGridTitle, { color: colors.primary, textAlign: isArabic ? "right" : "left" }]}>
                 {gridTitle}
-              </Text>
-              <Text style={[styles.fileMeta, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>
-                {tr(isArabic, "نافذة بكل الصفحات: حدّد، اسحب لإعادة الترتيب، دوّر أو احذف", "A window with every page: select, drag to reorder, rotate or delete")}
               </Text>
             </View>
             <MaterialIcons name={isArabic ? "chevron-left" : "chevron-right"} color={colors.primary} size={22} />
@@ -1180,15 +1176,10 @@ export function ToolWorkflowScreen({
           ) : (
             <View style={styles.emptyFiles}>
               <MaterialIcons name="visibility" color={colors.muted} size={28} />
-              <Text style={[styles.emptyText, { color: colors.muted }]}>{tr(isArabic, "اختر ملفًا لعرض المعاينة الكاملة هنا", "Choose a file to see its full preview here")}</Text>
+              <Text style={[styles.emptyText, { color: colors.muted }]}>{tr(isArabic, "اختر ملفًا", "Choose a file")}</Text>
             </View>
           )}
         </View>
-        {kind === "images" && files.length > 1 ? (
-          <Text style={[styles.fileMeta, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>{files.length} {tr(isArabic, "صور بالترتيب نفسه الذي سيظهر في PDF", "images in the same order used in the PDF")}</Text>
-        ) : kind === "merge" && files.length > 1 ? (
-          <Text style={[styles.fileMeta, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>{tr(isArabic, "اختر ملفًا لمعاينة جميع صفحاته؛ ترتيب الدمج ظاهر في لوحة التعديل.", "Select a file to view all its pages; merge order is shown in the editing panel.")}</Text>
-        ) : null}
       </View>
     </View>
   );
@@ -1213,9 +1204,9 @@ export function ToolWorkflowScreen({
           <MaterialIcons name="visibility" color={colors.primary} size={20} />
           <View style={styles.openGridCopy}>
             <Text style={[styles.openGridTitle, { color: colors.primary, textAlign: isArabic ? "right" : "left" }]}>{tr(isArabic, "معاينة", "Preview")}</Text>
-            <Text style={[styles.fileMeta, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>
-              {files.length === 0 ? tr(isArabic, "اختر ملفًا أولًا", "Choose a file first") : tr(isArabic, "افتح المعاينة وعدّل من «التخطيط»", "Open the preview and edit from Layout")}
-            </Text>
+            {files.length === 0 ? (
+              <Text style={[styles.fileMeta, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>{tr(isArabic, "اختر ملفًا أولًا", "Choose a file first")}</Text>
+            ) : null}
           </View>
           <MaterialIcons name={isArabic ? "chevron-left" : "chevron-right"} color={colors.primary} size={22} />
         </Pressable>
@@ -1233,7 +1224,6 @@ export function ToolWorkflowScreen({
           </Pressable>
           <View style={styles.headerCopy}>
             <Text numberOfLines={1} style={[styles.headerTitle, { color: colors.foreground, textAlign: isArabic ? "right" : "left" }]}>{tr(isArabic, "المعاينة", "Preview")}</Text>
-            <Text numberOfLines={1} style={[styles.headerHint, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>{title}</Text>
           </View>
           {gridAvailable && onOpenPageGrid ? (
             <Pressable accessibilityRole="button" accessibilityLabel={tr(isArabic, "التخطيط", "Layout")} onPress={onOpenPageGrid} style={[styles.layoutButton, { borderColor: colors.primary, backgroundColor: `${colors.primary}12`, flexDirection: direction }]}>
@@ -1257,22 +1247,10 @@ export function ToolWorkflowScreen({
         </Pressable>
         <View style={styles.headerCopy}>
           <Text numberOfLines={1} style={[styles.headerTitle, { color: colors.foreground, textAlign: isArabic ? "right" : "left" }]}>{title}</Text>
-          <Text style={[styles.headerHint, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>{tr(isArabic, "مساحة العمل · ملفاتك تبقى على جهازك", "Workspace · your files stay on this device")}</Text>
         </View>
         <View style={[styles.headerIcon, { backgroundColor: `${colors.primary}14` }]}>
           <MaterialIcons name={kind === "print" ? "print" : kind === "id" ? "badge" : kind === "pages" ? "view-list" : kind === "cut" ? "content-cut" : kind === "numbering" ? "format-list-numbered" : kind === "extract" ? "photo-filter" : kind === "pageimages" ? "collections" : kind === "images" ? "photo-library" : "merge-type"} color={colors.primary} size={20} />
         </View>
-      </View>
-
-      <View style={[styles.steps, { borderBottomColor: colors.border }]}>
-        {[tr(isArabic, "الملفات", "Files"), tr(isArabic, "المعاينة", "Preview"), tr(isArabic, "الخيارات", "Options"), tr(isArabic, "النتيجة", "Result")].map((label, index) => (
-          <View key={label} style={[styles.step, { flexDirection: direction }]}>
-            <View style={[styles.stepNumber, { backgroundColor: index < completedSteps ? colors.primaryFill : colors.border }]}>
-              <Text style={styles.stepNumberText}>{index + 1}</Text>
-            </View>
-            <Text numberOfLines={1} style={[styles.stepLabel, { color: colors.muted }]}>{label}</Text>
-          </View>
-        ))}
       </View>
 
       {error ? (
@@ -1375,15 +1353,10 @@ const styles = StyleSheet.create({
   headerTitle: { fontFamily: APP_FONT_BOLD_FAMILY, fontSize: FONT_SIZE.subtitle, fontWeight: "900" },
   headerHint: { fontSize: FONT_SIZE.secondary, marginTop: 2 },
   headerIcon: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  steps: { flexDirection: "row", gap: 4, paddingHorizontal: 12, paddingVertical: 9, borderBottomWidth: 1 },
   errorCard: { marginHorizontal: 14, marginTop: 10, padding: 10, borderWidth: 1, borderRadius: 11, alignItems: "center", gap: 8 },
   errorCopy: { flex: 1, gap: 2 },
   errorTitle: { fontFamily: APP_FONT_BOLD_FAMILY, fontSize: FONT_SIZE.secondary, fontWeight: "900" },
   errorHint: { fontSize: FONT_SIZE.secondary, lineHeight: LINE_HEIGHT.secondary },
-  step: { flex: 1, alignItems: "center", justifyContent: "center", gap: 4 },
-  stepNumber: { width: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  stepNumberText: { color: "#fff", fontSize: FONT_SIZE.secondary, fontWeight: "900" },
-  stepLabel: { fontSize: FONT_SIZE.secondary, fontWeight: "700" },
   content: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 14, gap: 11 },
   contentWide: { flexGrow: 1 },
   workspaceColumns: { gap: 12, alignItems: "stretch" },
