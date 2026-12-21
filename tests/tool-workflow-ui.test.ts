@@ -61,7 +61,7 @@ vi.mock("@/components/pdf-document-preview", async () => {
   const reactModule = await import("react");
   const ReactApi = reactModule.default ?? reactModule;
   return {
-    PdfDocumentPreview: () => ReactApi.createElement("div", { "data-testid": "pdf-preview" }),
+    PdfDocumentPreview: (props: { uri: string }) => ReactApi.createElement("div", { "data-testid": "pdf-preview", "data-uri": props.uri }),
   };
 });
 
@@ -978,6 +978,19 @@ describe("page grid window", () => {
     const appSource = readHomeSource();
     expect(appSource).toContain("applyNumbering(document, StandardFonts, rgb)");
     expect(appSource).toContain("setPrintNumbering(false);");
+  });
+
+  it("shows the generated numbered PDF in place of the chosen file when one is provided", () => {
+    const pdf = { uri: "file:///doc.pdf", name: "doc.pdf", mimeType: "application/pdf" };
+    const uriShown = (override?: string | null) => {
+      let renderer!: ReactTestRenderer;
+      act(() => {
+        renderer = create(React.createElement(ToolWorkflowScreen, { ...workflowProps(true), kind: "numbering" as const, files: [pdf], previewFile: pdf, settings: {}, previewOverrideUri: override }));
+      });
+      return renderer.root.findByProps({ "data-testid": "pdf-preview" }).props["data-uri"];
+    };
+    expect(uriShown(null)).toBe("file:///doc.pdf");
+    expect(uriShown("file:///cache/PrintPilot-Preview-1.pdf")).toBe("file:///cache/PrintPilot-Preview-1.pdf");
   });
 
   it("extract (embedded images) and pages-to-images are separate tools", () => {

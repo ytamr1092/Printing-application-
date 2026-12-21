@@ -2504,6 +2504,51 @@ export default function HomeScreen() {
       mirror: numberMirror,
     });
 
+  // Live preview of the numbering: the real numbering is applied to (the first pages of) the chosen file
+  // whenever a setting changes, and the result is what the preview shows.
+  const [numberPreviewUri, setNumberPreviewUri] = useState<string | null>(null);
+  const numberingSource = useRef<{ uri: string; bytes: Uint8Array } | null>(null);
+  useEffect(() => {
+    if (previewKind !== "numbering" || !numberingFile) {
+      setNumberPreviewUri((previous) => {
+        if (previous) void FileSystem.deleteAsync(previous, { idempotent: true }).catch(() => undefined);
+        return null;
+      });
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const { PDFDocument, StandardFonts, rgb } = await loadPdfLib();
+        if (numberingSource.current?.uri !== numberingFile.uri) {
+          const base64 = await FileSystem.readAsStringAsync(numberingFile.uri, { encoding: FileSystem.EncodingType.Base64 });
+          numberingSource.current = { uri: numberingFile.uri, bytes: base64ToBytes(base64) };
+        }
+        const document = await PDFDocument.load(numberingSource.current.bytes);
+        await applyNumbering(document, StandardFonts, rgb);
+        // Only the first pages are kept for the preview, after numbering so "{t}" totals stay right.
+        for (let index = document.getPageCount() - 1; index >= 12; index -= 1) document.removePage(index);
+        const uri = `${FileSystem.cacheDirectory}PrintPilot-Preview-${Date.now()}.pdf`;
+        await FileSystem.writeAsStringAsync(uri, bytesToBase64(await document.save()), { encoding: FileSystem.EncodingType.Base64 });
+        if (cancelled) {
+          void FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
+          return;
+        }
+        setNumberPreviewUri((previous) => {
+          if (previous) void FileSystem.deleteAsync(previous, { idempotent: true }).catch(() => undefined);
+          return uri;
+        });
+      } catch {
+        if (!cancelled) setNumberPreviewUri(null);
+      }
+    }, 500);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewKind, numberingFile, numberFont, numberBold, numberFrom, numberTo, numberStart, numberMargin, numberSize, numberWhich, numberExclude, numberFormat, numberNumerals, numberColor, numberPosition, numberVertical, numberMirror]);
+
   const numberPdf = async () => {
     if (!numberingFile) {
       showError(t.numberingNeedOne, t.chooseNumberingFile);
@@ -3072,6 +3117,7 @@ export default function HomeScreen() {
           isArabic={isArabic}
           files={workflowFiles}
           previewFile={selectedWorkflowFile}
+          previewOverrideUri={previewKind === "numbering" ? numberPreviewUri : null}
           frontUri={idFrontUri}
           backUri={idBackUri}
           frontRotation={idFrontRotation}

@@ -99,6 +99,8 @@ type Props = {
   compactPreview?: boolean;
   /** Whether the full preview window is open (controlled by the parent). */
   previewOpen?: boolean;
+  /** A generated PDF (for example the numbered pages) shown in place of the chosen file. */
+  previewOverrideUri?: string | null;
   onPreviewOpenChange?: (open: boolean) => void;
   /** `name` is the file name the person typed (no extension; may be empty). */
   onSaveResult?: (name: string) => void;
@@ -403,6 +405,7 @@ export function ToolWorkflowScreen({
   onOpenPageGrid,
   compactPreview,
   previewOpen,
+  previewOverrideUri,
   onPreviewOpenChange,
   onSaveResult,
   onShareResult,
@@ -1124,7 +1127,7 @@ export function ToolWorkflowScreen({
         ) : null}
         <View
           onLayout={(event: { nativeEvent: { layout: { width: number } } }) => setFrameWidth(event.nativeEvent.layout.width)}
-          style={[styles.previewFrame, { height: frameHeight, backgroundColor: colors.background, borderColor: colors.border }]}
+          style={[styles.previewFrame, windowOpen ? { flex: 1 } : { height: frameHeight }, { backgroundColor: colors.background, borderColor: colors.border }]}
         >
           {kind === "id" ? (
             <View style={[styles.idPreviewContent, { flexDirection: direction }]}>
@@ -1172,7 +1175,7 @@ export function ToolWorkflowScreen({
                 </ScrollView>
               </ScrollView>
             ) : (
-              <PdfDocumentPreview uri={previewFile.uri} name={previewFile.name} isArabic={isArabic} style={styles.pdfPreview} unavailableLabel={tr(isArabic, "تعذرت المعاينة المضمنة لهذا الملف على هذا الجهاز.", "This file could not be previewed in the app on this device.")} />
+              <PdfDocumentPreview key={previewOverrideUri ?? previewFile.uri} uri={previewOverrideUri ?? previewFile.uri} name={previewFile.name} isArabic={isArabic} style={styles.pdfPreview} unavailableLabel={tr(isArabic, "تعذرت المعاينة المضمنة لهذا الملف على هذا الجهاز.", "This file could not be previewed in the app on this device.")} />
             )
           ) : (
             <View style={styles.emptyFiles}>
@@ -1239,9 +1242,8 @@ export function ToolWorkflowScreen({
             </Pressable>
           ) : null}
         </View>
-        <ScrollView style={styles.workflowScroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          {previewPane}
-        </ScrollView>
+        {/* No scroll view around the preview: a native PDF view inside one cannot be scrolled. */}
+        <View style={[styles.workflowScroll, styles.content]}>{previewPane}</View>
       </View>
     );
   }
