@@ -43,15 +43,13 @@ vi.mock("../components/home/home-parts", async () => {
     Icon: ({ name }: { name: string }) => ReactApi.createElement("i", { "data-icon": name }),
     WorkspaceTile: ({ title, hint, onPress }: { title: string; hint: string; onPress: () => void }) =>
       ReactApi.createElement("button", { "data-tile": title, onClick: onPress }, `${title}|${hint}`),
-    SettingPills: ({ values, selected, onSelect }: { values: { value: string; label: string }[]; selected: string; onSelect: (value: string) => void }) =>
-      ReactApi.createElement(
-        "div",
-        { "data-selected": selected },
-        values.map((item) =>
-          ReactApi.createElement("a", { key: item.value, "data-pill": item.value, onClick: () => onSelect(item.value) }, item.label),
-        ),
-      ),
   };
+});
+
+vi.mock("@/design-system/use-design-tokens", async () => {
+  const { createDesignTokens } = await import("../design-system");
+  const tokens = createDesignTokens("charcoal", "dark", false);
+  return { useDesignTokens: () => tokens };
 });
 
 import {
@@ -96,8 +94,9 @@ function setupTools(over: Partial<React.ComponentProps<typeof PdfToolsPanel>> = 
 
 const tile = (renderer: ReturnType<typeof create>, title: string) =>
   renderer.root.findAll((node) => node.props["data-tile"] === title)[0];
-const pill = (renderer: ReturnType<typeof create>, value: string) =>
-  renderer.root.findAll((node) => node.props["data-pill"] === value)[0];
+/** A Segmented option (radio button) found by its visible label. */
+const option = (renderer: ReturnType<typeof create>, label: string) =>
+  renderer.root.findAllByType("button").find((b) => nodeText(b) === label)!;
 
 describe("PDF tools panel", () => {
   it("opens the in-app tools from the first five tiles", () => {
@@ -121,8 +120,8 @@ describe("PDF tools panel", () => {
 
   it("forwards image fit and extract format", () => {
     const { renderer, props } = setupTools();
-    act(() => pill(renderer, "fill").props.onClick());
-    act(() => pill(renderer, "png").props.onClick());
+    act(() => option(renderer, "Fill").props.onClick());
+    act(() => option(renderer, "PNG").props.onClick());
     expect(props.onChangeImageFit).toHaveBeenCalledWith("fill");
     expect(props.onChangeExtractFormat).toHaveBeenCalledWith("png");
   });
@@ -185,7 +184,7 @@ describe("PDF numbering card", () => {
   it("reports position, vertical, which, numerals and font choices", () => {
     const { renderer, props } = setupNumbering();
     act(() => renderer.root.findAllByType("button").find((b) => nodeText(b) === "Left")!.props.onClick());
-    for (const value of ["top", "odd", "indic", "courier"]) act(() => pill(renderer, value).props.onClick());
+    for (const label of ["Top", "Odd", "١٢٣", "Courier"]) act(() => option(renderer, label).props.onClick());
     expect(props.onChange.mock.calls.map((call: unknown[]) => call[0])).toEqual([
       { position: "left" }, { vertical: "top" }, { which: "odd" }, { numerals: "indic" }, { font: "courier" },
     ]);
@@ -198,6 +197,15 @@ describe("PDF numbering card", () => {
     act(() => renderer.root.findAllByType("button").find((b) => nodeText(b) === "Bold: OFF")!.props.onClick());
     act(() => renderer.root.findAllByType("button").find((b) => nodeText(b) === "Mirror: ON")!.props.onClick());
     expect(props.onChange.mock.calls.map((call: unknown[]) => call[0])).toEqual([{ bold: true }, { mirror: false }]);
+  });
+
+  it("marks the selected option of each choice group", () => {
+    const { renderer } = setupNumbering();
+    const selected = renderer.root
+      .findAllByType("button")
+      .filter((b) => b.props.accessibilityRole === "radio" && b.props.accessibilityState?.selected)
+      .map(nodeText);
+    expect(selected).toEqual(["Centre", "Bottom", "All", "123", "Helvetica"]);
   });
 
   it("runs numbering from the last button", () => {

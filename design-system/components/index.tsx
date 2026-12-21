@@ -58,14 +58,20 @@ export function Card({
   children,
   style,
   elevated = true,
+  testID,
 }: {
   children?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
+  testID?: string;
   /** Cards that sit on a flat screen (Settings) turn the shadow off. */
   elevated?: boolean;
 }) {
   const t = useDesignTokens();
-  return <View style={[cardStyle(t, { elevated }), style]}>{children}</View>;
+  return (
+    <View testID={testID} style={[cardStyle(t, { elevated }), style]}>
+      {children}
+    </View>
+  );
 }
 
 export function Pill({

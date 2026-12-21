@@ -1,13 +1,13 @@
 import React from "react";
-import { Pressable, View } from "react-native";
-import { Text, TextInput } from "@/components/app-text";
-import { FONT_SIZE } from "@/constants/typography";
+import { View } from "react-native";
+import { Text } from "@/components/app-text";
 import { useColors } from "@/hooks/use-colors";
+import { Button, Card, Field, Pill, SectionTitle, Segmented } from "@/design-system/components";
 import type { NumberFont } from "@/shared/pdf-encoding";
 import type { PreviewKind } from "@/shared/preview";
 import type { MediaTool } from "./media-tools-screen";
 import type { NumberNumerals, NumberPosition, NumberVertical, NumberWhich } from "./home-types";
-import { Icon, SettingPills, WorkspaceTile } from "./home-parts";
+import { Icon, WorkspaceTile } from "./home-parts";
 import { styles } from "./home-styles";
 
 export type PdfToolsLabels = {
@@ -93,29 +93,29 @@ export function PdfToolsPanel({
           colors={colors}
         />
       </View>
-      <View style={[styles.advancedCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Text style={[styles.advancedTitle, { color: colors.foreground }]}>{labels.advanced}</Text>
+      <Card elevated={false}>
+        <SectionTitle compact>{labels.advanced}</SectionTitle>
         <Text style={[styles.settingLabel, { color: colors.muted }]}>{labels.imageFit}</Text>
-        <SettingPills
-          values={[
+        <Segmented
+          label={labels.imageFit}
+          value={imageFit}
+          onChange={onChangeImageFit}
+          options={[
             { value: "contain", label: labels.contain },
             { value: "fill", label: labels.fill },
           ]}
-          selected={imageFit}
-          colors={colors}
-          onSelect={(value) => onChangeImageFit(value as "contain" | "fill")}
         />
         <Text style={[styles.settingLabel, { color: colors.muted }]}>{labels.extractFormat}</Text>
-        <SettingPills
-          values={[
+        <Segmented
+          label={labels.extractFormat}
+          value={extractFormat}
+          onChange={onChangeExtractFormat}
+          options={[
             { value: "jpg", label: "JPG" },
             { value: "png", label: "PNG" },
           ]}
-          selected={extractFormat}
-          colors={colors}
-          onSelect={(value) => onChangeExtractFormat(value as "jpg" | "png")}
         />
-      </View>
+      </Card>
     </>
   );
 }
@@ -180,82 +180,47 @@ export function PdfNumberingCard({ labels, isArabic, file, values, onChange, onR
     keyboardType: "decimal-pad" | "number-pad",
     half = false,
   ) => (
-    <TextInput
+    <Field
       value={String(values[key])}
       onChangeText={(text) => onChange({ [key]: text } as Partial<PdfNumberingValues>)}
       keyboardType={keyboardType}
       placeholder={placeholder}
-      placeholderTextColor={colors.muted}
-      style={[
-        styles.workspaceInput,
-        half ? styles.settingsInputHalf : null,
-        { color: colors.foreground, borderColor: colors.border },
-      ]}
+      accessibilityLabel={placeholder}
+      style={half ? styles.settingsInputHalf : undefined}
     />
   );
   const toggle = (label: string, on: boolean, onPress: () => void) => (
-    <Pressable onPress={onPress} style={[styles.settingToggle, { borderColor: colors.border }]}>
-      <Text style={{ color: on ? colors.primary : colors.muted, fontWeight: "800", fontSize: FONT_SIZE.secondary }}>
-        {label}: {on ? "ON" : "OFF"}
-      </Text>
-    </Pressable>
+    <Pill label={`${label}: ${on ? "ON" : "OFF"}`} selected={on} onPress={onPress} />
   );
-  const positionLabel = (value: NumberPosition) =>
-    value === "left" ? labels.numberLeft : value === "center" ? labels.numberCenter : labels.numberRight;
   return (
-    <View
-      testID="pdf-numbering-card"
-      style={[styles.workspacePreviewCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
-    >
-      <Text style={[styles.workspacePreviewTitle, { color: colors.foreground }]}>{labels.numberingSettings}</Text>
+    <Card elevated={false} testID="pdf-numbering-card">
+      <SectionTitle compact>{labels.numberingSettings}</SectionTitle>
       <Text style={[styles.workspaceHint, { color: colors.muted }]}>
         {file.name} · {file.pages} {isArabic ? "صفحة" : "pages"}
       </Text>
-      <TextInput
-        value={values.format}
-        onChangeText={(text) => onChange({ format: text })}
-        style={[
-          styles.workspaceInput,
-          { color: colors.foreground, backgroundColor: colors.background, borderColor: colors.border },
+      <Field value={values.format} onChangeText={(text) => onChange({ format: text })} accessibilityLabel={labels.numberingSettings} />
+      <Segmented
+        label={labels.numberingSettings}
+        value={values.position}
+        onChange={(position) => onChange({ position })}
+        options={[
+          { value: "left", label: labels.numberLeft },
+          { value: "center", label: labels.numberCenter },
+          { value: "right", label: labels.numberRight },
         ]}
       />
-      <View style={styles.workspaceSegmentRow}>
-        {(["left", "center", "right"] as NumberPosition[]).map((value) => (
-          <Pressable
-            key={value}
-            onPress={() => onChange({ position: value })}
-            style={[
-              styles.workspaceSegment,
-              {
-                backgroundColor: values.position === value ? colors.primaryFill : colors.background,
-                borderColor: colors.border,
-              },
-            ]}
-          >
-            <Text
-              style={{
-                color: values.position === value ? "#fff" : colors.foreground,
-                fontSize: FONT_SIZE.secondary,
-                fontWeight: "800",
-              }}
-            >
-              {positionLabel(value)}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-      <View style={[styles.advancedCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
-        <Text style={[styles.advancedTitle, { color: colors.foreground }]}>{labels.advanced}</Text>
+      <Card elevated={false}>
+        <SectionTitle compact>{labels.advanced}</SectionTitle>
         <Text style={[styles.settingLabel, { color: colors.muted }]}>{labels.orientation}</Text>
-        <SettingPills
-          values={[
+        <Segmented
+          label={labels.orientation}
+          value={values.vertical}
+          onChange={(vertical) => onChange({ vertical })}
+          options={[
             { value: "top", label: labels.numberTop },
             { value: "middle", label: labels.numberMiddle },
             { value: "bottom", label: labels.numberBottom },
           ]}
-          selected={values.vertical}
-          colors={colors}
-          onSelect={(value) => onChange({ vertical: value as NumberVertical })}
         />
         <View style={styles.settingsInputRow}>
           {input("margin", labels.numberMargin, "decimal-pad", true)}
@@ -267,46 +232,45 @@ export function PdfNumberingCard({ labels, isArabic, file, values, onChange, onR
         </View>
         {input("start", labels.numberStart, "number-pad")}
         <Text style={[styles.settingLabel, { color: colors.muted }]}>{labels.numberWhich}</Text>
-        <SettingPills
-          values={[
+        <Segmented
+          label={labels.numberWhich}
+          value={values.which}
+          onChange={(which) => onChange({ which })}
+          options={[
             { value: "all", label: labels.numberAll },
             { value: "odd", label: labels.numberOdd },
             { value: "even", label: labels.numberEven },
           ]}
-          selected={values.which}
-          colors={colors}
-          onSelect={(value) => onChange({ which: value as NumberWhich })}
         />
         <Text style={[styles.settingLabel, { color: colors.muted }]}>{labels.numberNumerals}</Text>
-        <SettingPills
-          values={[
+        <Segmented
+          label={labels.numberNumerals}
+          value={values.numerals}
+          onChange={(numerals) => onChange({ numerals })}
+          options={[
             { value: "latin", label: "123" },
             { value: "indic", label: "١٢٣" },
             { value: "roman-u", label: "I II" },
             { value: "roman-l", label: "i ii" },
           ]}
-          selected={values.numerals}
-          colors={colors}
-          onSelect={(value) => onChange({ numerals: value as NumberNumerals })}
         />
         <Text style={[styles.settingLabel, { color: colors.muted }]}>{labels.numberFont}</Text>
-        <SettingPills
-          values={[
+        <Segmented
+          label={labels.numberFont}
+          value={values.font}
+          onChange={(font) => onChange({ font })}
+          options={[
             { value: "helvetica", label: "Helvetica" },
             { value: "times", label: "Times" },
             { value: "courier", label: "Courier" },
           ]}
-          selected={values.font}
-          colors={colors}
-          onSelect={(value) => onChange({ font: value as NumberFont })}
         />
-        {toggle(labels.numberBold, values.bold, () => onChange({ bold: !values.bold }))}
-        {toggle(labels.numberMirror, values.mirror, () => onChange({ mirror: !values.mirror }))}
-      </View>
-      <Pressable onPress={onRun} style={[styles.workspacePrimary, { backgroundColor: colors.primaryFill }]}>
-        <Icon name="format-list-numbered" color="#fff" size={18} />
-        <Text style={styles.printButtonText}>{labels.runNumbering}</Text>
-      </Pressable>
-    </View>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {toggle(labels.numberBold, values.bold, () => onChange({ bold: !values.bold }))}
+          {toggle(labels.numberMirror, values.mirror, () => onChange({ mirror: !values.mirror }))}
+        </View>
+      </Card>
+      <Button title={labels.runNumbering} onPress={onRun} icon={<Icon name="format-list-numbered" color="#fff" size={18} />} />
+    </Card>
   );
 }
