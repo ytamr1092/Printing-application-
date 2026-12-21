@@ -97,7 +97,7 @@ export function describeOutput(file: StoredFile, isArabic: boolean): { title: st
 }
 
 /** Temporary files the app itself leaves in the cache folder (print copies, ID scans). */
-const CACHE_TEMP_NAME = /^PrintPilot-(?:IDScan|Print)-/;
+const CACHE_TEMP_NAME = /^PrintPilot-(?:IDScan|Print|Preview)-/;
 /** Cache sub-folders that the file and image pickers copy chosen files into. */
 export const PICKER_CACHE_FOLDERS = ["DocumentPicker", "ImagePicker"] as const;
 export const TEMP_MAX_AGE_DAYS = 2;

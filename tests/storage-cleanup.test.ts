@@ -105,6 +105,7 @@ import { isAppCacheTemp, staleTempEntries, TEMP_MAX_AGE_DAYS } from "@/shared/st
 describe("temporary file cleanup", () => {
   it("only treats the app's own cache temp names as temporary", () => {
     expect(isAppCacheTemp(`PrintPilot-Print-${now}.pdf`)).toBe(true);
+    expect(isAppCacheTemp(`PrintPilot-Preview-${now}.pdf`)).toBe(true);
     expect(isAppCacheTemp(`PrintPilot-IDScan-front-${now}.jpg`)).toBe(true);
     expect(isAppCacheTemp(`PrintPilot-Merged-${now}.pdf`)).toBe(false);
     expect(isAppCacheTemp("scan.pdf")).toBe(false);
