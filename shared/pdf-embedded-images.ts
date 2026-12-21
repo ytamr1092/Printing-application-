@@ -29,14 +29,45 @@ const MAX_DEPTH = 5;
 
 type Lib = Record<string, any>;
 
+export type PdfImageEntry = { ref: any; object: any };
+
+export type OpenedPdfImages = {
+  document: any;
+  encrypted: boolean;
+  /** The PDF's image objects in page order (masks excluded). */
+  entries: PdfImageEntry[];
+  /** Decodes one image object; `withMask` false leaves soft masks out (the image's own pixels only). */
+  convert: (object: any, withMask?: boolean) => EmbeddedImage | null;
+};
+
 /**
  * Reads the real image objects of a PDF (not the page rendering): in page order, one entry per image,
  * masks folded into transparency. `lib` is the loaded pdf-lib module.
  */
 export async function readEmbeddedImages(lib: Lib, pdfBytes: Uint8Array): Promise<EmbeddedImagesResult> {
+  const opened = await openPdfImages(lib, pdfBytes);
+  if (opened.encrypted) return { images: [], skipped: 0, encrypted: true };
+  const images: EmbeddedImage[] = [];
+  let skipped = 0;
+  for (const { object } of opened.entries) {
+    const found = (() => {
+      try {
+        return opened.convert(object);
+      } catch {
+        return null;
+      }
+    })();
+    if (!found) skipped += 1;
+    else if (found.width * found.height > 4) images.push(found);
+  }
+  return { images, skipped, encrypted: false };
+}
+
+/** Opens a PDF and lists its image objects so they can be read (or edited in place through `document`). */
+export async function openPdfImages(lib: Lib, pdfBytes: Uint8Array): Promise<OpenedPdfImages> {
   const { PDFDocument, PDFName, PDFDict, PDFArray, PDFNumber, PDFRef, PDFRawStream, PDFBool } = lib;
   const document = await PDFDocument.load(pdfBytes, { ignoreEncryption: true, updateMetadata: false });
-  if (document.isEncrypted) return { images: [], skipped: 0, encrypted: true };
+  if (document.isEncrypted) return { document, encrypted: true, entries: [], convert: () => null };
   const context = document.context;
 
   const resolve = (value: any) => (value instanceof PDFRef ? context.lookup(value) : value);
@@ -165,7 +196,7 @@ export async function readEmbeddedImages(lib: Lib, pdfBytes: Uint8Array): Promis
     return { pixels: result.pixels, width: info.width, height: info.height };
   };
 
-  const convert = (stream: any): EmbeddedImage | null => {
+  const convert = (stream: any, withMask = true): EmbeddedImage | null => {
     const info = describe(stream);
     if (!info) return null;
     const { width, height } = info;
@@ -173,7 +204,7 @@ export async function readEmbeddedImages(lib: Lib, pdfBytes: Uint8Array): Promis
     if (!decoded) return null;
     if (decoded.dct) return { width, height, extension: "jpg", bytes: decoded.bytes };
     const mask = resolve(stream.dict.get(PDFName.of("SMask"))) ?? resolve(stream.dict.get(PDFName.of("Mask")));
-    const alpha = mask instanceof PDFRawStream ? maskAlpha(mask) : null;
+    const alpha = withMask && mask instanceof PDFRawStream ? maskAlpha(mask) : null;
 
     if (info.stencil) {
       const painted = toPixels({ data: decoded.bytes, width, height, bitsPerComponent: 1, space: { kind: "gray" }, invert: !info.invert });
@@ -224,13 +255,13 @@ export async function readEmbeddedImages(lib: Lib, pdfBytes: Uint8Array): Promis
   };
 
   // ---- find the image objects: page by page first, then any that no page lists
-  const order: any[] = [];
+  const order: PdfImageEntry[] = [];
   const seen = new Set<string>();
   const addImage = (ref: any, object: any) => {
     const key = ref.toString();
     if (seen.has(key)) return;
     seen.add(key);
-    order.push(object);
+    order.push({ ref, object });
   };
   const walkResources = (resources: any, depth: number, visited: Set<string>) => {
     const xobjects = entry(resources, "XObject");
@@ -266,19 +297,5 @@ export async function readEmbeddedImages(lib: Lib, pdfBytes: Uint8Array): Promis
   }
   for (const [ref, object] of everyImage) if (!seen.has(ref.toString()) && !maskRefs.has(ref.toString())) addImage(ref, object);
 
-  const images: EmbeddedImage[] = [];
-  let skipped = 0;
-  for (const object of order) {
-    const found = (() => {
-      try {
-        return convert(object);
-      } catch {
-        return null;
-      }
-    })();
-    const area = found ? found.width * found.height : 0;
-    if (!found) skipped += 1;
-    else if (area > 4) images.push(found);
-  }
-  return { images, skipped, encrypted: false };
+  return { document, encrypted: false, entries: order, convert };
 }
