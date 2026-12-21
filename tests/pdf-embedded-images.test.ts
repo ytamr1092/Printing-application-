@@ -126,18 +126,18 @@ describe("readEmbeddedImages", () => {
 
   it("inverts a 1-bit image that has a reversed /Decode array", async () => {
     const doc = await PDFDocument.create();
-    const stream = doc.context.flateStream(Uint8Array.from([0b10100000]), {
+    const stream = doc.context.flateStream(Uint8Array.from([0b10101010, 0b01010101]), {
       Type: "XObject",
       Subtype: "Image",
-      Width: 4,
-      Height: 1,
+      Width: 8,
+      Height: 2,
       BitsPerComponent: 1,
       ColorSpace: "DeviceGray",
       Decode: [1, 0],
     });
     doc.addPage().node.newXObject("Im0", doc.context.register(stream));
     const { images } = await readEmbeddedImages(lib, new Uint8Array(await doc.save()));
-    expect(Array.from(decodePng(images[0].bytes).rows)).toEqual([0, 255, 0, 255]);
+    expect(Array.from(decodePng(images[0].bytes).rows)).toEqual([0, 255, 0, 255, 0, 255, 0, 255, 255, 0, 255, 0, 255, 0, 255, 0]);
   });
 
   it("lists an image used on two pages once, in page order, and counts unreadable formats as skipped", async () => {
