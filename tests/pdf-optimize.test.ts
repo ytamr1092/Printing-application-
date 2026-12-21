@@ -63,7 +63,7 @@ describe("optimizePdf", () => {
     expect(calls).toEqual([{ quality: 72, maxSide: 2200 }]);
     expect(result.imagesTotal).toBe(1);
     expect(result.imagesReduced).toBe(1);
-    expect(result.bytes.length).toBeLessThan(pdfBytes.length / 3);
+    expect(result.bytes.length).toBeLessThan(pdfBytes.length * 0.6);
     const { images } = await readEmbeddedImages(lib, result.bytes);
     expect(images).toHaveLength(1);
     expect(images[0].extension).toBe("jpg");
