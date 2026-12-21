@@ -441,6 +441,7 @@ export function ToolWorkflowScreen({
       merge: ["دمج الملفات", "Merge files"],
       images: ["تحويل الصور إلى PDF", "Convert images to PDF"],
       extract: ["استخراج الصور", "Extract images"],
+      pageimages: ["تحويل الصفحات إلى صور", "Convert pages to images"],
       numbering: ["ترقيم الملف", "Number PDF"],
       pages: ["إنشاء الملف المعدّل", "Create edited PDF"],
       cut: ["قص الملف", "Cut the file"],
