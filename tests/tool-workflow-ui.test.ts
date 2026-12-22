@@ -318,7 +318,7 @@ describe("tool workflow UI", () => {
     expect(actionOrders).toEqual([["appendix.pdf", "contract.pdf"]]);
   });
 
-  it("shows every selected image in the one dedicated preview area", () => {
+  it("shows the selected image with previous/next navigation in the one dedicated preview area", () => {
     const props = {
       ...workflowProps(true),
       kind: "images" as const,
@@ -333,7 +333,7 @@ describe("tool workflow UI", () => {
       renderer = create(React.createElement(ToolWorkflowScreen, props));
     });
     expect(renderer.root.findAllByProps({ accessibilityLabel: "معاينة الصورة 1: one.jpg" }).length).toBeGreaterThan(0);
-    expect(renderer.root.findAllByProps({ accessibilityLabel: "معاينة الصورة 2: two.png" }).length).toBeGreaterThan(0);
+    expect(renderer.root.findAllByProps({ accessibilityLabel: "الصورة التالية" }).length).toBeGreaterThan(0);
     expect(renderer.root.findByProps({ testID: "workflow-preview-pane" })).toBeTruthy();
   });
 

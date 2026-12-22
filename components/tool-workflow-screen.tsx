@@ -1,5 +1,5 @@
 import { TRANSFER_LABELS, workflowTransferTargets, type TransferTarget } from "@/shared/media-tools";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -425,8 +425,6 @@ export function ToolWorkflowScreen({
     else setLocalPreviewOpen(open);
   };
   const [frameWidth, setFrameWidth] = useState(0);
-  const previewScrollRef = useRef<ScrollView | null>(null);
-  const imageOffsets = useRef<Record<string, number>>({});
   const fileUris = useMemo(() => files.map((file) => file.uri), [files]);
   const activeChecked = useMemo(
     () => pruneSelection(checkedUris, fileUris),
@@ -437,6 +435,7 @@ export function ToolWorkflowScreen({
   const frameHeight = isWideLayout ? 620 : 490;
   const baseWidth = frameWidth || Math.min(width, 900);
   const previewIsImage = kind === "images" ? files.length > 0 : Boolean(previewFile?.mimeType?.startsWith("image/"));
+  const shownIndex = Math.max(0, previewFile ? files.findIndex((file) => file.uri === previewFile.uri) : 0);
   const previewIndex = previewFile ? files.findIndex((file) => file.uri === previewFile.uri) : -1;
   const direction = "row";
   const runLabel = useMemo(() => {
@@ -1091,7 +1090,6 @@ export function ToolWorkflowScreen({
                   accessibilityState={{ selected: active }}
                   onPress={() => {
                     onSelectPreviewFile(file);
-                    previewScrollRef.current?.scrollTo?.({ y: Math.max(0, imageOffsets.current[file.uri] ?? 0), animated: true });
                   }}
                   style={[styles.stripThumb, { borderColor: active ? colors.primary : colors.border }]}
                 >
@@ -1104,8 +1102,16 @@ export function ToolWorkflowScreen({
         ) : null}
         {previewIsImage ? (
           <View testID="workflow-zoom-bar" style={[styles.zoomBar, { borderColor: colors.border, backgroundColor: colors.background, flexDirection: direction }]}>
-            {kind === "images" && files.length > 1 && previewIndex >= 0 ? (
-              <Text style={[styles.zoomCounter, { color: colors.muted }]}>{tr(isArabic, `صورة ${previewIndex + 1} من ${files.length}`, `Image ${previewIndex + 1} of ${files.length}`)}</Text>
+            {kind === "images" && files.length > 1 ? (
+              <View style={[styles.imageNav, { flexDirection: direction }]}>
+                <Pressable accessibilityRole="button" accessibilityLabel={tr(isArabic, "الصورة السابقة", "Previous image")} disabled={shownIndex <= 0} onPress={() => onSelectPreviewFile(files[shownIndex - 1])} style={[styles.zoomButton, shownIndex <= 0 ? { opacity: 0.35 } : null]}>
+                  <MaterialIcons name="chevron-left" color={colors.primary} size={24} />
+                </Pressable>
+                <Text style={[styles.zoomCounter, { color: colors.muted }]}>{tr(isArabic, `صورة ${shownIndex + 1} من ${files.length}`, `Image ${shownIndex + 1} of ${files.length}`)}</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel={tr(isArabic, "الصورة التالية", "Next image")} disabled={shownIndex >= files.length - 1} onPress={() => onSelectPreviewFile(files[shownIndex + 1])} style={[styles.zoomButton, shownIndex >= files.length - 1 ? { opacity: 0.35 } : null]}>
+                  <MaterialIcons name="chevron-right" color={colors.primary} size={24} />
+                </Pressable>
+              </View>
             ) : <View style={styles.zoomSpacer} />}
             <Pressable accessibilityRole="button" accessibilityLabel={tr(isArabic, "تصغير", "Zoom out")} onPress={() => setZoom((current) => stepPreviewZoom(current, -1))} style={styles.zoomButton}>
               <MaterialIcons name="zoom-out" color={colors.primary} size={22} />
@@ -1133,29 +1139,25 @@ export function ToolWorkflowScreen({
           ) : kind === "images" && files.length > 0 ? (
             <ScrollView horizontal nestedScrollEnabled scrollEnabled={zoom > 1} showsHorizontalScrollIndicator={zoom > 1}>
               <ScrollView
-                ref={previewScrollRef}
                 nestedScrollEnabled
                 showsVerticalScrollIndicator
                 style={{ width: baseWidth * zoom }}
                 contentContainerStyle={styles.allImagesContent}
               >
-                {files.map((file, index) => (
-                  <View
-                    key={file.uri}
-                    onLayout={(event: { nativeEvent: { layout: { y: number } } }) => {
-                      imageOffsets.current[file.uri] = event.nativeEvent.layout.y;
-                    }}
-                    style={[styles.imagePreviewPage, { borderColor: previewFile?.uri === file.uri ? colors.primary : colors.border, backgroundColor: colors.surface }]}
-                  >
-                    <Text numberOfLines={1} style={[styles.fileMeta, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>{index + 1}. {file.name}</Text>
-                    <Image resizeMethod="resize"
-                      accessibilityLabel={tr(isArabic, `معاينة الصورة ${index + 1}: ${file.name}`, `Preview image ${index + 1}: ${file.name}`)}
-                      source={{ uri: file.uri }}
-                      resizeMode="contain"
-                      style={[styles.previewImagePageImage, { height: (isWideLayout ? 470 : 340) * zoom }, normalizeRotation(file.rotation) ? { transform: [{ rotate: `${normalizeRotation(file.rotation)}deg` }] } : null]}
-                    />
-                  </View>
-                ))}
+                {(() => {
+                  const file = files[shownIndex] ?? files[0];
+                  const rotation = normalizeRotation(file.rotation);
+                  return (
+                    <View style={[styles.imagePreviewPage, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+                      <Image resizeMethod="resize"
+                        accessibilityLabel={tr(isArabic, `معاينة الصورة ${shownIndex + 1}: ${file.name}`, `Preview image ${shownIndex + 1}: ${file.name}`)}
+                        source={{ uri: file.uri }}
+                        resizeMode="contain"
+                        style={[styles.previewImagePageImage, { height: (isWideLayout ? 470 : 340) * zoom }, rotation ? { transform: [{ rotate: `${rotation}deg` }] } : null]}
+                      />
+                    </View>
+                  );
+                })()}
               </ScrollView>
             </ScrollView>
           ) : previewFile ? (
@@ -1413,6 +1415,7 @@ const styles = StyleSheet.create({
   previewFilePicker: { alignItems: "center", gap: 6, paddingVertical: 2 },
   previewFileChip: { minHeight: 32, maxWidth: 200, borderWidth: 1, borderRadius: 9, paddingHorizontal: 9, alignItems: "center", justifyContent: "center" },
   previewFileChipText: { fontSize: FONT_SIZE.secondary, fontWeight: "800" },
+  imageNav: { flexDirection: "row", alignItems: "center", gap: 4 },
   allImagesContent: { gap: 8, padding: 7 },
   imagePreviewPage: { borderWidth: 1, borderRadius: 10, padding: 7, gap: 5 },
   previewImagePageImage: { width: "100%" },
