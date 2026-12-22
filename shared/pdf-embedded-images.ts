@@ -1,4 +1,4 @@
-import { encodePng, encodeScanlines } from "./png-encode";
+import { buildPng, encodePng, encodeScanlines } from "./png-encode";
 import {
   addAlpha,
   componentCount,
@@ -7,7 +7,7 @@ import {
   undoPredictor,
   type ImageColorSpace,
 } from "./pdf-image-pixels";
-import { inflateZlib } from "./zlib-lite";
+import { adler32, inflateZlib } from "./zlib-lite";
 
 /** One image found inside a PDF, ready to save. JPEG images keep their original bytes; the rest become PNG. */
 export type EmbeddedImage = {
@@ -196,10 +196,54 @@ export async function openPdfImages(lib: Lib, pdfBytes: Uint8Array): Promise<Ope
     return { pixels: result.pixels, width: info.width, height: info.height };
   };
 
+  /**
+   * Fast path: a Flate image whose rows already use PNG predictors (10-15, what most PDF producers write)
+   * is stored in the PDF as a PNG's IDAT data. It is wrapped as it is, with no re-compression, which is
+   * how a large image is saved in a fraction of a second.
+   */
+  const directPng = (stream: any, info: Described): EmbeddedImage | null => {
+    const { space, bpc, width, height } = info;
+    if (info.stencil || info.invert || !space || space.kind === "cmyk" || (space.kind === "indexed" && space.base === "cmyk")) return null;
+    if (stream.dict.get(PDFName.of("SMask")) || stream.dict.get(PDFName.of("Mask"))) return null;
+    const filter = resolve(stream.dict.get(PDFName.of("Filter")));
+    const parms = resolve(stream.dict.get(PDFName.of("DecodeParms")) ?? stream.dict.get(PDFName.of("DP")));
+    if (!(filter instanceof PDFName) || !["FlateDecode", "Fl"].includes(nameOf(filter) ?? "") || !(parms instanceof PDFDict)) return null;
+    const comps = space.kind === "indexed" ? 1 : componentCount(space.kind);
+    if ((numberOf(entry(parms, "Predictor")) ?? 1) < 10) return null;
+    if ((numberOf(entry(parms, "Colors")) ?? 1) !== comps || (numberOf(entry(parms, "BitsPerComponent")) ?? 8) !== bpc || (numberOf(entry(parms, "Columns")) ?? 1) !== width) return null;
+    const colorType = space.kind === "indexed" ? 3 : comps === 1 ? 0 : 2;
+    const validDepth = colorType === 0 ? [1, 2, 4, 8, 16].includes(bpc) : colorType === 3 ? [1, 2, 4, 8].includes(bpc) : [8, 16].includes(bpc);
+    if (!validDepth) return null;
+    const raw: Uint8Array = stream.contents;
+    const looksZlib = raw.length > 6 && (raw[0] & 0x0f) === 8 && ((raw[0] << 8) | raw[1]) % 31 === 0 && (raw[1] & 0x20) === 0;
+    if (!looksZlib) return null;
+    const rowBytes = Math.ceil((width * comps * bpc) / 8);
+    // One inflate pass (cheap) proves the data is complete and every row has its filter byte; nothing is recompressed.
+    let rows: Uint8Array;
+    try {
+      rows = inflateZlib(raw, (rowBytes + 1) * height);
+    } catch {
+      return null;
+    }
+    if (rows.length !== (rowBytes + 1) * height) return null;
+    for (let y = 0; y < height; y += 1) if (rows[y * (rowBytes + 1)] > 4) return null;
+    // The stream must end exactly with the right checksum, or PNG readers would reject it.
+    const tail = ((raw[raw.length - 4] << 24) | (raw[raw.length - 3] << 16) | (raw[raw.length - 2] << 8) | raw[raw.length - 1]) >>> 0;
+    if (adler32(rows) !== tail) return null;
+    let palette: Uint8Array | undefined;
+    if (space.kind === "indexed") {
+      palette = new Uint8Array((1 << bpc) * 3);
+      palette.set(paletteToRgb(space.base, space.palette).subarray(0, palette.length));
+    }
+    return { width, height, extension: "png", bytes: buildPng({ width, height, bitDepth: bpc as 1 | 2 | 4 | 8 | 16, colorType, palette, idat: raw }) };
+  };
+
   const convert = (stream: any, withMask = true): EmbeddedImage | null => {
     const info = describe(stream);
     if (!info) return null;
     const { width, height } = info;
+    const fast = directPng(stream, info);
+    if (fast) return fast;
     const decoded = decodeStream(stream);
     if (!decoded) return null;
     if (decoded.dct) return { width, height, extension: "jpg", bytes: decoded.bytes };
