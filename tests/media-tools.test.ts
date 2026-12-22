@@ -46,7 +46,7 @@ describe("media tool helpers", () => {
 
 describe("transferTargets", () => {
   it("offers PDF tools for a compressed PDF", () => {
-    expect(transferTargets("compress", 1)).toEqual(["print", "numbering", "merge"]);
+    expect(transferTargets("compress", 1)).toEqual(["print", "numbering", "merge", "cut", "pages", "extract", "pageimages"]);
     expect(transferTargets("compress", 0)).toEqual([]);
   });
   it("offers images-to-PDF for converted images, and print only for one image", () => {

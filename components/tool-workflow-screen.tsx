@@ -1,4 +1,4 @@
-import { TRANSFER_LABELS, workflowTransferTargets, type TransferTarget } from "@/shared/media-tools";
+import { workflowTransferTargets, type TransferTarget } from "@/shared/media-tools";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -15,6 +15,7 @@ import { LINE_HEIGHT, FONT_SIZE } from "@/constants/typography";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 
 import { CropEditor } from "@/components/crop-editor";
+import { TransferMenu } from "@/components/home/transfer-menu";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { PdfDocumentPreview } from "@/components/pdf-document-preview";
 import { useDragReorder } from "@/components/use-drag-reorder";
@@ -435,7 +436,6 @@ export function ToolWorkflowScreen({
   const frameHeight = isWideLayout ? 620 : 490;
   const baseWidth = frameWidth || Math.min(width, 900);
   const previewIsImage = kind === "images" ? files.length > 0 : Boolean(previewFile?.mimeType?.startsWith("image/"));
-  const [transferOpen, setTransferOpen] = useState(false);
   const shownIndex = Math.max(0, previewFile ? files.findIndex((file) => file.uri === previewFile.uri) : 0);
   const previewIndex = previewFile ? files.findIndex((file) => file.uri === previewFile.uri) : -1;
   const direction = "row";
@@ -1313,35 +1313,8 @@ export function ToolWorkflowScreen({
                 </Pressable>}
               </View>
             ) : null}
-            {onUseResultIn && workflowTransferTargets(kind, activeResult).length ? (
-              <View style={{ gap: 6 }}>
-                {transferOpen ? (
-                  <View testID="workflow-transfer-menu" style={[styles.transferMenu, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                    {workflowTransferTargets(kind, activeResult).map((target) => (
-                      <Pressable
-                        key={target}
-                        accessibilityRole="button"
-                        onPress={() => {
-                          setTransferOpen(false);
-                          onUseResultIn(target);
-                        }}
-                        style={[styles.transferItem, { flexDirection: direction }]}
-                      >
-                        <Text style={[styles.transferItemText, { color: colors.foreground, textAlign: isArabic ? "right" : "left" }]}>{TRANSFER_LABELS[target][isArabic ? 0 : 1]}</Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                ) : null}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: transferOpen }}
-                  onPress={() => setTransferOpen((open) => !open)}
-                  style={[styles.secondaryButton, { borderColor: colors.primary, flexDirection: direction, justifyContent: "center" }]}
-                >
-                  <MaterialIcons name={transferOpen ? "expand-more" : "expand-less"} color={colors.primary} size={20} />
-                  <Text style={[styles.secondaryButtonText, { color: colors.primary }]}>{tr(isArabic, "مشاركة إلى أداة أخرى", "Send to another tool")}</Text>
-                </Pressable>
-              </View>
+            {onUseResultIn ? (
+              <TransferMenu targets={workflowTransferTargets(kind, activeResult)} isArabic={isArabic} onSelect={onUseResultIn} colors={colors} />
             ) : null}
             {(activeResult.uris?.length ?? 0) > 1 ? (
               <Text style={[styles.helper, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>{tr(isArabic, "الناتج أكثر من ملف: استخدم «حفظ على الجهاز» لحفظها كلها.", "The result has several files: use “Save to device” to save them all.")}</Text>
@@ -1431,9 +1404,6 @@ const styles = StyleSheet.create({
   previewFileChip: { minHeight: 32, maxWidth: 200, borderWidth: 1, borderRadius: 9, paddingHorizontal: 9, alignItems: "center", justifyContent: "center" },
   previewFileChipText: { fontSize: FONT_SIZE.secondary, fontWeight: "800" },
   imageNav: { flexDirection: "row", alignItems: "center", gap: 4 },
-  transferMenu: { borderWidth: 1, borderRadius: 16, paddingVertical: 4, overflow: "hidden" },
-  transferItem: { paddingHorizontal: 16, paddingVertical: 12, alignItems: "center" },
-  transferItemText: { flex: 1, fontSize: 15, fontWeight: "700" },
   allImagesContent: { gap: 8, padding: 7 },
   imagePreviewPage: { borderWidth: 1, borderRadius: 10, padding: 7, gap: 5 },
   previewImagePageImage: { width: "100%" },

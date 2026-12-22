@@ -16,7 +16,6 @@ import {
   formatBytes,
   getMediaToolsBridge,
   savedPercent,
-  TRANSFER_LABELS,
   transferTargets,
   type TransferTarget,
   worthKeeping,
@@ -27,6 +26,7 @@ import {
 import { base64ToBytes, bytesToBase64 } from "@/shared/pdf-encoding";
 import { optimizePdf } from "@/shared/pdf-optimize";
 import { Icon, SettingPills } from "./home-parts";
+import { TransferMenu } from "./transfer-menu";
 import { styles } from "./home-styles";
 
 export type MediaTool = "convert" | "compress" | "toword" | "topptx";
@@ -521,34 +521,17 @@ export function MediaToolsScreen({ tool, isArabic, onClose, onSave, onShare, onU
               </View>
             </View>
           ))}
-          {transferTargets(tool, outcome.files.length).length ? (
-            <View style={{ gap: 6 }}>
-              {label(tr(isArabic, "استخدام النتيجة في أداة أخرى", "Use the result in another tool"))}
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                {transferTargets(tool, outcome.files.length).map((target) => (
-                  <Pressable
-                    key={target}
-                    onPress={() =>
-                      onUseIn(
-                        target,
-                        outcome.files.map((file) => ({
-                          uri: file.uri,
-                          name: file.name,
-                          size: file.after,
-                          mimeType: outcome.mimeType,
-                        })),
-                      )
-                    }
-                    style={[styles.backButton, { borderColor: colors.primary }]}
-                  >
-                    <Text style={{ color: colors.primary, fontSize: FONT_SIZE.secondary, fontWeight: "800" }}>
-                      {TRANSFER_LABELS[target][isArabic ? 0 : 1]}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            </View>
-          ) : null}
+          <TransferMenu
+            targets={transferTargets(tool, outcome.files.length)}
+            isArabic={isArabic}
+            colors={colors}
+            onSelect={(target) =>
+              onUseIn(
+                target,
+                outcome.files.map((file) => ({ uri: file.uri, name: file.name, size: file.after, mimeType: outcome.mimeType })),
+              )
+            }
+          />
           {outcome.files.length > 1 ? (
             <Pressable
               onPress={() =>
