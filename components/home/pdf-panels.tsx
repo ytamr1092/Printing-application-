@@ -23,10 +23,6 @@ export type PdfToolsLabels = {
   numberingHint: string;
   pageEditor: string;
   pageEditorHint: string;
-  advanced: string;
-  imageFit: string;
-  contain: string;
-  fill: string;
 };
 
 type PdfToolsPanelProps = {
@@ -34,8 +30,6 @@ type PdfToolsPanelProps = {
   isArabic: boolean;
   onStartTool: (kind: PreviewKind) => void;
   onOpenMediaTool: (tool: MediaTool) => void;
-  imageFit: "contain" | "fill";
-  onChangeImageFit: (value: "contain" | "fill") => void;
 };
 
 /** The "PDF" workspace: one tile per PDF tool, then the image-fit default. */
@@ -44,8 +38,6 @@ export function PdfToolsPanel({
   isArabic,
   onStartTool,
   onOpenMediaTool,
-  imageFit,
-  onChangeImageFit,
 }: PdfToolsPanelProps) {
   const colors = useColors();
   const tr = (ar: string, en: string) => (isArabic ? ar : en);
@@ -91,19 +83,6 @@ export function PdfToolsPanel({
           colors={colors}
         />
       </View>
-      <Card elevated={false}>
-        <SectionTitle compact>{labels.advanced}</SectionTitle>
-        <Text style={[styles.settingLabel, { color: colors.muted }]}>{labels.imageFit}</Text>
-        <Segmented
-          label={labels.imageFit}
-          value={imageFit}
-          onChange={onChangeImageFit}
-          options={[
-            { value: "contain", label: labels.contain },
-            { value: "fill", label: labels.fill },
-          ]}
-        />
-      </Card>
     </>
   );
 }

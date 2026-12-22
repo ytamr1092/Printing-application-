@@ -114,7 +114,7 @@ export async function openPdfImages(lib: Lib, pdfBytes: Uint8Array): Promise<Ope
           bytes = undone;
         }
       } else if (filter === "ASCIIHexDecode" || filter === "AHx") {
-        const text = new TextDecoder("latin1").decode(bytes).replace(/>.*$/s, "").replace(/[^0-9a-fA-F]/g, "");
+        const text = Array.from(bytes, (byte) => String.fromCharCode(byte)).join("").replace(/>.*$/s, "").replace(/[^0-9a-fA-F]/g, "");
         const out = new Uint8Array(Math.ceil(text.length / 2));
         for (let k = 0; k < out.length; k += 1) out[k] = parseInt(text.slice(k * 2, k * 2 + 2).padEnd(2, "0"), 16);
         bytes = out;
