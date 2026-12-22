@@ -111,7 +111,7 @@ export type TransferTarget = "print" | "numbering" | "merge" | "images" | "cut" 
 export function transferTargets(tool: string, fileCount: number): TransferTarget[] {
   if (fileCount < 1) return [];
   if (tool !== "convert" && tool !== "compress") return [];
-  if (tool === "compress") return ["print", "numbering", "merge"];
+  if (tool === "compress") return ["print", "numbering", "merge", "cut", "pages", "extract", "pageimages"];
   return fileCount === 1 ? ["images", "print"] : ["images"];
 }
 
