@@ -7,6 +7,8 @@ export type ExtractedImages = {
   uris: string[];
   /** Images in the file that could not be read (JPEG 2000, fax, JBIG2, spot colours). */
   skipped: number;
+  /** Watermark-like, repeated or tiny decorative images that were left out. */
+  ignored: number;
   /** The PDF is password protected, so its images cannot be read. */
   encrypted: boolean;
 };
@@ -19,14 +21,18 @@ export async function extractEmbeddedImages(options: {
   stamp: number;
   writeBase64: (uri: string, base64: string) => Promise<void>;
   onEach?: () => void;
+  /** Leave out watermarks, logos repeated on every page and tiny decorations. */
+  onlyPictures?: boolean;
 }): Promise<ExtractedImages> {
   const files: { extension: "jpg" | "png"; bytes: Uint8Array }[] = [];
   let skipped = 0;
+  let ignored = 0;
   try {
-    const read = await readEmbeddedImages(options.lib, options.pdfBytes);
-    if (read.encrypted) return { uris: [], skipped: 0, encrypted: true };
+    const read = await readEmbeddedImages(options.lib, options.pdfBytes, { onlyPictures: options.onlyPictures });
+    if (read.encrypted) return { uris: [], skipped: 0, ignored: 0, encrypted: true };
     files.push(...read.images);
     skipped = read.skipped;
+    ignored = read.ignored;
   } catch {
     // The file's structure could not be read: fall back to finding raw JPEG data by its markers.
     for (const range of findJpegByteRanges(options.pdfBytes)) {
@@ -40,5 +46,5 @@ export async function extractEmbeddedImages(options: {
     await options.writeBase64(uri, bytesToBase64(file.bytes));
     uris.push(uri);
   }
-  return { uris, skipped, encrypted: false };
+  return { uris, skipped, ignored, encrypted: false };
 }

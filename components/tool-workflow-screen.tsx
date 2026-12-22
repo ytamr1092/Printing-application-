@@ -620,26 +620,32 @@ export function ToolWorkflowScreen({
       );
     }
     if (kind === "cut") {
-      const mode = value("cutMode", "split");
+      const mode = value("cutMode", "keep");
       const total = pageCount ?? 0;
       const ranges = parsePageRanges(value("cutRanges"), total);
       return (
         <>
           {sectionTitle(tr(isArabic, "نوع القص", "Cut type"), "content-cut")}
           {pills("cutMode", [
+            { value: "keep", label: tr(isArabic, "أخذ صفحات في ملف واحد", "Keep pages in one file") },
             { value: "split", label: tr(isArabic, "تقسيم إلى ملفات", "Split into files") },
             { value: "crop", label: tr(isArabic, "قص جزء من الصفحة", "Crop part of a page") },
           ])}
-          {mode === "split" ? (
+          {mode === "split" || mode === "keep" ? (
             <>
               <Text style={[styles.helper, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>
-                {tr(
+                {mode === "keep" ? tr(
+                  isArabic,
+                  `اكتب الصفحات التي تريدها وتُجمع كلها في ملف PDF واحد. مثال: 1-3, 7, 10${total ? ` (عدد الصفحات: ${total})` : ""}`,
+                  `The pages you list are kept together in one PDF. Example: 1-3, 7, 10${total ? ` (${total} pages)` : ""}`,
+                ) : tr(
                   isArabic,
                   `كل نطاق يصبح ملف PDF مستقلًا. مثال: 1-3, 4-6, 9${total ? ` (عدد الصفحات: ${total})` : ""}`,
                   `Each range becomes its own PDF. Example: 1-3, 4-6, 9${total ? ` (${total} pages)` : ""}`,
                 )}
               </Text>
               {field("cutRanges", tr(isArabic, "نطاقات الصفحات", "Page ranges"), "1-3, 4-6")}
+              {mode === "split" ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={tr(isArabic, "كل صفحة في ملف مستقل", "One file per page")}
@@ -649,9 +655,12 @@ export function ToolWorkflowScreen({
                 <MaterialIcons name="splitscreen" color={colors.primary} size={17} />
                 <Text style={[styles.secondaryButtonText, { color: colors.primary }]}>{tr(isArabic, "كل صفحة في ملف مستقل", "One file per page")}</Text>
               </Pressable>
+              ) : null}
               <Text testID="cut-split-status" style={[styles.helper, { color: ranges ? colors.success : colors.error, textAlign: isArabic ? "right" : "left" }]}>
                 {ranges
-                  ? tr(isArabic, `سيتم إنشاء ${ranges.length} ملف`, `${ranges.length} file(s) will be created`)
+                  ? mode === "keep"
+                    ? tr(isArabic, `سيتم أخذ ${ranges.reduce((sum, range) => sum + range.to - range.from + 1, 0)} صفحة في ملف واحد`, `${ranges.reduce((sum, range) => sum + range.to - range.from + 1, 0)} page(s) will go into one file`)
+                    : tr(isArabic, `سيتم إنشاء ${ranges.length} ملف`, `${ranges.length} file(s) will be created`)
                   : tr(isArabic, "اكتب نطاقات صحيحة ضمن عدد الصفحات", "Enter valid ranges within the page count")}
               </Text>
             </>

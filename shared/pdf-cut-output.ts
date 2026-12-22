@@ -4,6 +4,7 @@ import { base64ToBytes, bytesToBase64 } from "./pdf-encoding";
 
 export type CutRequest =
   | { mode: "split"; ranges: PageRange[] }
+  | { mode: "keep"; ranges: PageRange[] }
   | { mode: "crop"; rect: CropRect; scope: "page" | "all"; pageIndex: number };
 
 /** Returns the written file URIs in order. Writes nothing for an empty split. */
@@ -25,6 +26,16 @@ export async function buildCutFiles(options: {
     outputs.push(uri);
   };
   const request = options.request;
+  if (request.mode === "keep") {
+    // Every chosen range goes into ONE file, in the order written.
+    const output = await PDFDocument.create();
+    const indexes = request.ranges.flatMap(rangePageIndexes);
+    const copied = await output.copyPages(source, indexes);
+    copied.forEach((page: any) => output.addPage(page));
+    options.onSaving?.();
+    await writePdf(output, `PrintPilot-Selected-${options.stamp}.pdf`);
+    return outputs;
+  }
   if (request.mode === "split") {
     for (const [index, range] of request.ranges.entries()) {
       const output = await PDFDocument.create();
