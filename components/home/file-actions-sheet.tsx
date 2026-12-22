@@ -1,3 +1,4 @@
+import React from "react";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/app-text";

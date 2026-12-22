@@ -22,6 +22,12 @@ vi.mock("react-native", async () => {
   };
 });
 
+vi.mock("@expo/vector-icons/MaterialIcons", async () => {
+  const reactModule = await import("react");
+  const ReactApi = reactModule.default ?? reactModule;
+  return { default: ({ name }: { name: string }) => ReactApi.createElement("i", { "data-icon": name }) };
+});
+
 vi.mock("@/hooks/use-colors", () => ({
   useColors: () => ({
     primary: "#2563EB",
