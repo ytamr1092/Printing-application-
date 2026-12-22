@@ -1,4 +1,5 @@
 /** Image conversion, PDF compression and PDF to Word/PowerPoint (page images). The Android module renders/re-encodes; pdf-lib assembles PDFs. */
+import { toolsAccepting } from "./tool-registry";
 
 export type MediaToolsBridge = {
   convertImage(
@@ -107,12 +108,12 @@ export async function getMediaToolsBridge(): Promise<MediaToolsBridge | null> {
 
 export type TransferTarget = "print" | "numbering" | "merge" | "images" | "cut" | "pages" | "extract" | "pageimages";
 
-/** Which in-app tools can take a finished result as their input. */
+/** Which in-app tools can take the result of the compress / convert tools (rules live in tool-registry). */
 export function transferTargets(tool: string, fileCount: number): TransferTarget[] {
   if (fileCount < 1) return [];
-  if (tool !== "convert" && tool !== "compress") return [];
-  if (tool === "compress") return ["print", "numbering", "merge", "cut", "pages", "extract", "pageimages"];
-  return fileCount === 1 ? ["images", "print"] : ["images"];
+  const mimeType = tool === "compress" ? "application/pdf" : tool === "convert" ? "image/jpeg" : "";
+  if (!mimeType) return [];
+  return toolsAccepting(Array.from({ length: fileCount }, () => ({ mimeType })), "");
 }
 
 export const TRANSFER_LABELS: Record<TransferTarget, [string, string]> = {
@@ -134,14 +135,7 @@ export function workflowTransferTargets(
   if (!result) return [];
   const uris = result.uris?.filter(Boolean) ?? [];
   if (uris.length === 0 && result.uri) uris.push(result.uri);
-  if (uris.length === 0) return [];
-  const mime = result.mimeType ?? "";
-  const isPdf = mime.includes("pdf") || uris[0].toLowerCase().endsWith(".pdf");
-  const isImage = mime.startsWith("image/") || /\.(jpe?g|png)$/i.test(uris[0]);
-  let targets: TransferTarget[] = [];
-  if (isPdf && uris.length === 1) targets = ["print", "numbering", "merge", "cut", "pages", "extract", "pageimages"];
-  else if (isImage) targets = uris.length === 1 ? ["images", "print"] : ["images"];
-  return targets.filter((target) => target !== kind);
+  return toolsAccepting(uris.map((uri) => ({ uri, mimeType: result.mimeType })), kind);
 }
 
 export type OfficeKind = "docx" | "pptx";
