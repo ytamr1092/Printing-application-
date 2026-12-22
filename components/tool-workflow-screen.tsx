@@ -435,6 +435,7 @@ export function ToolWorkflowScreen({
   const frameHeight = isWideLayout ? 620 : 490;
   const baseWidth = frameWidth || Math.min(width, 900);
   const previewIsImage = kind === "images" ? files.length > 0 : Boolean(previewFile?.mimeType?.startsWith("image/"));
+  const [transferOpen, setTransferOpen] = useState(false);
   const shownIndex = Math.max(0, previewFile ? files.findIndex((file) => file.uri === previewFile.uri) : 0);
   const previewIndex = previewFile ? files.findIndex((file) => file.uri === previewFile.uri) : -1;
   const direction = "row";
@@ -589,17 +590,6 @@ export function ToolWorkflowScreen({
     </>
   );
   const renderOptions = () => {
-    if (kind === "images") {
-      return (
-        <>
-          {sectionTitle(tr(isArabic, "طريقة احتواء الصورة", "Image fit"), "photo-size-select-actual")}
-          {pills("imageFit", [
-            { value: "contain", label: tr(isArabic, "إظهار الصورة كاملة", "Fit whole image") },
-            { value: "fill", label: tr(isArabic, "ملء الصفحة", "Fill page") },
-          ])}
-        </>
-      );
-    }
     if (kind === "extract") {
       return (
         <>
@@ -1105,11 +1095,11 @@ export function ToolWorkflowScreen({
             {kind === "images" && files.length > 1 ? (
               <View style={[styles.imageNav, { flexDirection: direction }]}>
                 <Pressable accessibilityRole="button" accessibilityLabel={tr(isArabic, "الصورة السابقة", "Previous image")} disabled={shownIndex <= 0} onPress={() => onSelectPreviewFile(files[shownIndex - 1])} style={[styles.zoomButton, shownIndex <= 0 ? { opacity: 0.35 } : null]}>
-                  <MaterialIcons name="chevron-left" color={colors.primary} size={24} />
+                  <MaterialIcons name={isArabic ? "chevron-right" : "chevron-left"} color={colors.primary} size={24} />
                 </Pressable>
                 <Text style={[styles.zoomCounter, { color: colors.muted }]}>{tr(isArabic, `صورة ${shownIndex + 1} من ${files.length}`, `Image ${shownIndex + 1} of ${files.length}`)}</Text>
                 <Pressable accessibilityRole="button" accessibilityLabel={tr(isArabic, "الصورة التالية", "Next image")} disabled={shownIndex >= files.length - 1} onPress={() => onSelectPreviewFile(files[shownIndex + 1])} style={[styles.zoomButton, shownIndex >= files.length - 1 ? { opacity: 0.35 } : null]}>
-                  <MaterialIcons name="chevron-right" color={colors.primary} size={24} />
+                  <MaterialIcons name={isArabic ? "chevron-left" : "chevron-right"} color={colors.primary} size={24} />
                 </Pressable>
               </View>
             ) : <View style={styles.zoomSpacer} />}
@@ -1316,16 +1306,32 @@ export function ToolWorkflowScreen({
             ) : null}
             {onUseResultIn && workflowTransferTargets(kind, activeResult).length ? (
               <View style={{ gap: 6 }}>
-                <Text style={[styles.fileMeta, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>
-                  {tr(isArabic, "استخدام النتيجة في أداة أخرى", "Use the result in another tool")}
-                </Text>
-                <View style={[styles.resultActions, { flexDirection: direction, flexWrap: "wrap" }]}>
-                  {workflowTransferTargets(kind, activeResult).map((target) => (
-                    <Pressable key={target} accessibilityRole="button" onPress={() => onUseResultIn(target)} style={[styles.secondaryButton, styles.resultAction, { borderColor: colors.primary, flexDirection: direction }]}>
-                      <Text style={[styles.secondaryButtonText, { color: colors.primary }]}>{TRANSFER_LABELS[target][isArabic ? 0 : 1]}</Text>
-                    </Pressable>
-                  ))}
-                </View>
+                {transferOpen ? (
+                  <View testID="workflow-transfer-menu" style={[styles.transferMenu, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                    {workflowTransferTargets(kind, activeResult).map((target) => (
+                      <Pressable
+                        key={target}
+                        accessibilityRole="button"
+                        onPress={() => {
+                          setTransferOpen(false);
+                          onUseResultIn(target);
+                        }}
+                        style={[styles.transferItem, { flexDirection: direction }]}
+                      >
+                        <Text style={[styles.transferItemText, { color: colors.foreground, textAlign: isArabic ? "right" : "left" }]}>{TRANSFER_LABELS[target][isArabic ? 0 : 1]}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: transferOpen }}
+                  onPress={() => setTransferOpen((open) => !open)}
+                  style={[styles.secondaryButton, { borderColor: colors.primary, flexDirection: direction, justifyContent: "center" }]}
+                >
+                  <MaterialIcons name={transferOpen ? "expand-more" : "expand-less"} color={colors.primary} size={20} />
+                  <Text style={[styles.secondaryButtonText, { color: colors.primary }]}>{tr(isArabic, "مشاركة إلى أداة أخرى", "Send to another tool")}</Text>
+                </Pressable>
               </View>
             ) : null}
             {(activeResult.uris?.length ?? 0) > 1 ? (
@@ -1416,6 +1422,9 @@ const styles = StyleSheet.create({
   previewFileChip: { minHeight: 32, maxWidth: 200, borderWidth: 1, borderRadius: 9, paddingHorizontal: 9, alignItems: "center", justifyContent: "center" },
   previewFileChipText: { fontSize: FONT_SIZE.secondary, fontWeight: "800" },
   imageNav: { flexDirection: "row", alignItems: "center", gap: 4 },
+  transferMenu: { borderWidth: 1, borderRadius: 16, paddingVertical: 4, overflow: "hidden" },
+  transferItem: { paddingHorizontal: 16, paddingVertical: 12, alignItems: "center" },
+  transferItemText: { flex: 1, fontSize: 15, fontWeight: "700" },
   allImagesContent: { gap: 8, padding: 7 },
   imagePreviewPage: { borderWidth: 1, borderRadius: 10, padding: 7, gap: 5 },
   previewImagePageImage: { width: "100%" },

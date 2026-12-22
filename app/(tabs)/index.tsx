@@ -2414,7 +2414,7 @@ export default function HomeScreen() {
         const base64 = await FileSystem.readAsStringAsync(asset.uri, { encoding: FileSystem.EncodingType.Base64 });
         sources.push({ bytes: base64ToBytes(base64), rotation: asset.rotation });
       }
-      const nativePdf = await buildImagesPdf(await loadPdfLib(), sources, imageFit === "fill" ? "fill" : "contain");
+      const nativePdf = await buildImagesPdf(await loadPdfLib(), sources, "contain");
       updateProgress(t.progressSaving, 3);
       if (nativePdf) {
         await FileSystem.writeAsStringAsync(outputUri, bytesToBase64(nativePdf), { encoding: FileSystem.EncodingType.Base64 });
@@ -2424,7 +2424,7 @@ export default function HomeScreen() {
           mimeType: asset.mimeType,
           rotation: asset.rotation,
         }));
-        const generated = await Print.printToFileAsync({ html: imagesToPdfHtml(images, imageFit), width: 794, height: 1123 });
+        const generated = await Print.printToFileAsync({ html: imagesToPdfHtml(images, "contain"), width: 794, height: 1123 });
         await FileSystem.copyAsync({ from: generated.uri, to: outputUri });
       }
       recordToolResult("images", `${t.imagesSuccess}: ${pendingAssets.length}`, [outputUri.split("/").pop() ?? t.imagesSuccess], {
@@ -2687,9 +2687,11 @@ export default function HomeScreen() {
         uris: outputUris,
         mimeType: /\.jpe?g$/i.test(outputUris[0]) ? "image/jpeg" : "image/png",
       });
-    } catch {
+    } catch (error) {
       setOperationProgress(null);
-      showError(t.extractFailed, t.coming);
+      // Show the real reason so a failure on a device can be reported and fixed.
+      const reason = error instanceof Error ? error.message : String(error ?? "");
+      showError(t.extractFailed, reason ? reason.slice(0, 200) : t.coming);
     } finally {
       setProcessing(false);
     }
@@ -3360,16 +3362,10 @@ export default function HomeScreen() {
                   numberingHint: t.numberingHint,
                   pageEditor: t.pageEditor,
                   pageEditorHint: t.pageEditorHint,
-                  advanced: t.advanced,
-                  imageFit: t.imageFit,
-                  contain: t.contain,
-                  fill: t.fill,
                 }}
                 isArabic={isArabic}
                 onStartTool={startTool}
                 onOpenMediaTool={setMediaTool}
-                imageFit={imageFit}
-                onChangeImageFit={setImageFit}
               />
             )}
             {workspace === "pdf" && numberingFile && (

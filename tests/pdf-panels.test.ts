@@ -66,20 +66,17 @@ function nodeText(node: ReactTestInstance | string): string {
 
 const toolLabels: PdfToolsLabels = {
   merge: "Merge", mergeHint: "m", images: "Images", imagesHint: "i", extract: "Extract", extractHint: "e", pageImages: "Page images", pageImagesHint: "pi",
-  numbering: "Numbering", numberingHint: "n", pageEditor: "Pages", pageEditorHint: "p", advanced: "Advanced",
-  imageFit: "Image fit", contain: "Contain", fill: "Fill",
+  numbering: "Numbering", numberingHint: "n", pageEditor: "Pages", pageEditorHint: "p",
 };
 
 function setupTools(over: Partial<React.ComponentProps<typeof PdfToolsPanel>> = {}) {
   const spies = {
     onStartTool: vi.fn(),
     onOpenMediaTool: vi.fn(),
-    onChangeImageFit: vi.fn(),
   };
   const props = {
     labels: toolLabels,
     isArabic: false,
-    imageFit: "contain" as const,
     ...spies,
     ...over,
   };
@@ -114,12 +111,6 @@ describe("PDF tools panel", () => {
     const arabic = setupTools({ isArabic: true });
     expect(tile(arabic.renderer, "ضغط PDF")).toBeDefined();
     expect(tile(arabic.renderer, "PDF إلى Word")).toBeDefined();
-  });
-
-  it("forwards the image fit choice", () => {
-    const { renderer, props } = setupTools();
-    act(() => option(renderer, "Fill").props.onClick());
-    expect(props.onChangeImageFit).toHaveBeenCalledWith("fill");
   });
 });
 
