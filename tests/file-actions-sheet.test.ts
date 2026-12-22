@@ -52,6 +52,7 @@ function render(file: { uri: string; name: string; mimeType?: string } | null, h
   return renderer;
 }
 
+const nodeText = (node: any): string => (typeof node === "string" ? node : (node.children ?? []).map(nodeText).join(""));
 const texts = (renderer: ReturnType<typeof create>) => JSON.stringify(renderer.toJSON());
 
 describe("FileActionsSheet", () => {
@@ -70,7 +71,7 @@ describe("FileActionsSheet", () => {
       expect(shown).toContain(label);
     }
     const buttons = renderer.root.findAll((node) => node.type === "button" && node.props.onClick);
-    const find = (label: string) => buttons.find((button) => JSON.stringify(button.children).includes(label))!;
+    const find = (label: string) => buttons.find((button) => nodeText(button).includes(label))!;
     act(() => find("Share file").props.onClick());
     expect(onShare).toHaveBeenCalledWith(file);
     act(() => find("Split PDF").props.onClick());
