@@ -70,9 +70,12 @@ describe("workflowTransferTargets", () => {
     expect(workflowTransferTargets("extract", { uris: ["file:///1.png", "file:///2.png"], mimeType: "image/png" })).toEqual(["images"]);
     expect(workflowTransferTargets("merge", { uris: ["file:///result.pdf"], mimeType: "application/pdf" })).toEqual(["print", "numbering", "cut", "pages", "extract", "pageimages"]);
   });
-  it("offers nothing without a file, or for several PDFs", () => {
+  it("offers nothing without a file", () => {
     expect(workflowTransferTargets("merge", null)).toEqual([]);
-    expect(workflowTransferTargets("cut", { uri: "a.pdf", uris: ["a.pdf", "b.pdf"], mimeType: "application/pdf" })).toEqual([]);
+  });
+  it("offers only Merge for several PDFs (for example the files of a split)", () => {
+    expect(workflowTransferTargets("cut", { uri: "a.pdf", uris: ["a.pdf", "b.pdf"], mimeType: "application/pdf" })).toEqual(["merge"]);
+    expect(workflowTransferTargets("merge", { uris: ["a.pdf", "b.pdf"], mimeType: "application/pdf" })).toEqual([]);
   });
 });
 
