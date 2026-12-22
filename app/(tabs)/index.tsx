@@ -3367,6 +3367,8 @@ export default function HomeScreen() {
                   numberingHint: t.numberingHint,
                   pageEditor: t.pageEditor,
                   pageEditorHint: t.pageEditorHint,
+                  cut: t.cutTool,
+                  cutHint: t.cutToolHint,
                 }}
                 isArabic={isArabic}
                 onStartTool={startTool}
