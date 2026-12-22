@@ -5,6 +5,8 @@ import { FONT_SIZE } from "@/constants/typography";
 import { useColors } from "@/hooks/use-colors";
 import type { WorkflowResult } from "@/components/tool-workflow-screen";
 import { Icon, SettingPills } from "./home-parts";
+import { TransferMenu } from "./transfer-menu";
+import type { TransferTarget } from "@/shared/media-tools";
 import { styles } from "./home-styles";
 
 export type ScanPanelLabels = {
@@ -75,6 +77,9 @@ type ScanPanelProps = {
   hasTarget: boolean;
   onStartScan: () => void;
   result: WorkflowResult | null;
+  /** Tools the finished scan can be sent to (empty hides the menu). */
+  transferTargets?: TransferTarget[];
+  onUseIn?: (target: TransferTarget) => void;
   fileName: string;
   onChangeFileName: (value: string) => void;
   onSave: () => void;
@@ -116,6 +121,8 @@ export function ScanPanel({
   hasTarget,
   onStartScan,
   result,
+  transferTargets = [],
+  onUseIn,
   fileName,
   onChangeFileName,
   onSave,
@@ -289,6 +296,7 @@ export function ScanPanel({
               </Pressable>
             )}
           </View>
+          {onUseIn ? <TransferMenu targets={transferTargets} isArabic={isArabic} onSelect={onUseIn} colors={colors} /> : null}
         </View>
       ) : null}
     </View>
