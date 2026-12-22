@@ -23,6 +23,8 @@ export type PdfToolsLabels = {
   numberingHint: string;
   pageEditor: string;
   pageEditorHint: string;
+  cut: string;
+  cutHint: string;
 };
 
 type PdfToolsPanelProps = {
@@ -49,6 +51,7 @@ export function PdfToolsPanel({
         <WorkspaceTile icon="photo-filter" title={labels.extract} hint={labels.extractHint} color={colors.warning} onPress={() => onStartTool("extract")} colors={colors} />
         <WorkspaceTile icon="collections" title={labels.pageImages} hint={labels.pageImagesHint} color={colors.accent} onPress={() => onStartTool("pageimages")} colors={colors} />
         <WorkspaceTile icon="format-list-numbered" title={labels.numbering} hint={labels.numberingHint} color={colors.accentBright} onPress={() => onStartTool("numbering")} colors={colors} />
+        <WorkspaceTile icon="content-cut" title={labels.cut} hint={labels.cutHint} color={colors.warning} onPress={() => onStartTool("cut")} colors={colors} />
         <WorkspaceTile icon="view-list" title={labels.pageEditor} hint={labels.pageEditorHint} color={colors.primary} onPress={() => onStartTool("pages")} colors={colors} />
         <WorkspaceTile
           icon="compress"

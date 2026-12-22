@@ -66,7 +66,7 @@ function nodeText(node: ReactTestInstance | string): string {
 
 const toolLabels: PdfToolsLabels = {
   merge: "Merge", mergeHint: "m", images: "Images", imagesHint: "i", extract: "Extract", extractHint: "e", pageImages: "Page images", pageImagesHint: "pi",
-  numbering: "Numbering", numberingHint: "n", pageEditor: "Pages", pageEditorHint: "p",
+  numbering: "Numbering", numberingHint: "n", pageEditor: "Pages", pageEditorHint: "p", cut: "Split & crop", cutHint: "c",
 };
 
 function setupTools(over: Partial<React.ComponentProps<typeof PdfToolsPanel>> = {}) {
