@@ -108,6 +108,8 @@ type Props = {
   onShareResult: (name: string) => void;
   /** Opens another tool with this result already loaded. */
   onUseResultIn?: (target: TransferTarget) => void;
+  /** Opens the share / open-in-tool sheet for one file of a multi-file result. */
+  onOpenResultFile?: (uri: string) => void;
   onDismissError: () => void;
 };
 
@@ -411,6 +413,7 @@ export function ToolWorkflowScreen({
   onSaveResult,
   onShareResult,
   onUseResultIn,
+  onOpenResultFile,
   onDismissError,
 }: Props) {
   const colors = useColors();
@@ -1317,7 +1320,20 @@ export function ToolWorkflowScreen({
               <TransferMenu targets={workflowTransferTargets(kind, activeResult)} isArabic={isArabic} onSelect={onUseResultIn} colors={colors} />
             ) : null}
             {(activeResult.uris?.length ?? 0) > 1 ? (
-              <Text style={[styles.helper, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>{tr(isArabic, "الناتج أكثر من ملف: استخدم «حفظ على الجهاز» لحفظها كلها.", "The result has several files: use “Save to device” to save them all.")}</Text>
+              <View style={{ gap: 6 }}>
+                <Text style={[styles.helper, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>{tr(isArabic, "اضغط على أي ملف لمشاركته أو فتحه في أداة أخرى. «حفظ على الجهاز» يحفظها كلها.", "Tap a file to share it or open it in another tool. “Save to device” saves them all.")}</Text>
+                {activeResult.uris!.map((uri) => (
+                  <Pressable
+                    key={uri}
+                    accessibilityRole="button"
+                    onPress={() => onOpenResultFile?.(uri)}
+                    style={[styles.secondaryButton, { borderColor: colors.border, flexDirection: direction, justifyContent: "flex-start" }]}
+                  >
+                    <MaterialIcons name={activeResult.mimeType?.startsWith("image/") ? "image" : "picture-as-pdf"} color={colors.primary} size={18} />
+                    <Text numberOfLines={1} style={[styles.secondaryButtonText, { color: colors.foreground, flex: 1, textAlign: isArabic ? "right" : "left" }]}>{uri.split("/").pop()}</Text>
+                  </Pressable>
+                ))}
+              </View>
             ) : null}
           </View>
         ) : null}

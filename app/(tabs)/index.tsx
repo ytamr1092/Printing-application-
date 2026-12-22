@@ -55,7 +55,8 @@ import { base64ToBytes, bytesToBase64, type NumberFont } from "@/shared/pdf-enco
 import { type NumberPosition, type NumberVertical, type NumberWhich, type NumberNumerals, type Workspace, type PickedAsset, type DeviceTaskStatus, type OperationProgress, type CutFile, INITIAL_CROP_RECT } from "@/components/home/home-types";
 import { Icon, OperationProgressBanner, NetworkDeviceSelector } from "@/components/home/home-parts";
 import { styles } from "@/components/home/home-styles";
-import type { TransferTarget } from "@/shared/media-tools";
+import { workflowTransferTargets, type TransferTarget } from "@/shared/media-tools";
+import { FileActionsSheet, type SheetFile } from "@/components/home/file-actions-sheet";
 import { MediaToolsScreen, type MediaTool } from "@/components/home/media-tools-screen";
 import { WorkspaceHeader } from "@/components/home/workspace-header";
 import { HomeQuickActions } from "@/components/home/home-quick-actions";
@@ -114,6 +115,7 @@ export default function HomeScreen() {
   const [diagnosisReportUri, setDiagnosisReportUri] = useState<string | null>(null);
   const [diagnosisReportText, setDiagnosisReportText] = useState("");
   const [scanResult, setScanResult] = useState<WorkflowResult | null>(null);
+  const [actionFile, setActionFile] = useState<SheetFile | null>(null);
   const [scanName, setScanName] = useState("");
   // Pages just scanned, waiting for the person to review them before saving.
   const [scanPages, setScanPages] = useState<ScanPage[]>([]);
@@ -3029,6 +3031,14 @@ export default function HomeScreen() {
           onDismiss={() => setOperationProgress(null)}
         />
       ) : null}
+      <FileActionsSheet
+        file={actionFile}
+        isArabic={isArabic}
+        colors={colors}
+        onClose={() => setActionFile(null)}
+        onShare={(file) => void openUriOutsideApp(file.uri, file.mimeType ?? "application/pdf")}
+        onUseIn={(target, file) => void openResultInTool(target, [file])}
+      />
       {scanReviewOpen ? (
         <ScanReviewScreen
           title={t.scanReviewTitle}
@@ -3183,6 +3193,10 @@ export default function HomeScreen() {
           onPreviewOpenChange={setPreviewWindowOpen}
           onSaveResult={(name) => { void saveWorkflowResult(name); }}
           onShareResult={shareWorkflowResult}
+          onOpenResultFile={(uri) => {
+            const result = previewKind ? toolResults[previewKind] : undefined;
+            setActionFile({ uri, name: uri.split("/").pop() ?? "file", mimeType: result?.mimeType });
+          }}
           onUseResultIn={(target) => {
             const current = toolResults[previewKind];
             const uris = current?.uris?.length ? current.uris : current?.uri ? [current.uri] : [];
@@ -3604,6 +3618,14 @@ export default function HomeScreen() {
                 onChangeFileName={setScanName}
                 onSave={() => { if (scanResult) void saveResultFile(scanResult, scanName); }}
                 onShare={() => { if (scanResult) shareResultFile(scanResult, scanName); }}
+                transferTargets={workflowTransferTargets("scan", scanResult)}
+                onUseIn={(target) => {
+                  const uris = scanResult?.uris?.length ? scanResult.uris : scanResult?.uri ? [scanResult.uri] : [];
+                  void openResultInTool(
+                    target,
+                    uris.map((uri) => ({ uri, name: uri.split("/").pop() ?? "scan", mimeType: scanResult?.mimeType })),
+                  );
+                }}
               />
             )}
             {workspace === "id" && (
@@ -3649,7 +3671,12 @@ export default function HomeScreen() {
                     key: file.name,
                     ...describeOutput(file, isArabic),
                     onPress: () => {
-                      void shareStoredFile(file.name);
+                      setActionFile({
+                        uri: `${FileSystem.documentDirectory}${file.name}`,
+                        name: file.name,
+                        size: file.size,
+                        mimeType: outputMimeType(file.name),
+                      });
                     },
                   })),
                 }}
