@@ -409,7 +409,7 @@ describe("tool workflow UI", () => {
     expect(pdfSource).toMatch(/pagingEnabled=\{false\}/);
     expect(pdfSource).toContain("onLoadComplete");
     expect(pdfSource).toContain("onPageChanged");
-    expect(pdfSource).toContain("صفحة ${pageIndex + 1} من ${pageCount}");
+    expect(pdfSource).toContain("صفحة ${page.index + 1} من ${page.count}");
   });
 
   it("keeps picker cancellation non-destructive (rotation in generated PDFs is covered by pdf-documents.test.ts)", () => {
