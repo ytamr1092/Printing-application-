@@ -88,6 +88,8 @@ describe("readEmbeddedImages", () => {
     doc.addPage().node.newXObject("Im0", doc.context.register(stream));
     const { images } = await readEmbeddedImages(lib, new Uint8Array(await doc.save()));
     expect(Array.from(decodePng(images[0].bytes).rows)).toEqual(Array.from(raw));
+    // Fast path: the PDF's own compressed data is reused as the PNG's IDAT without recompressing.
+    expect(Buffer.from(images[0].bytes).includes(Buffer.from(zlib.deflateSync(filtered)))).toBe(true);
   });
 
   it("turns a soft mask into transparency and does not list the mask as an image", async () => {

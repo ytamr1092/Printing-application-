@@ -85,14 +85,14 @@ export function OperationProgressBanner({
   const done = progress.complete || progress.deviceState === "completed";
   const settled = done || failed || waiting;
   const statusColor = failed ? colors.error : waiting ? colors.muted : colors.primary;
-  // A finished operation closes its card by itself; failures and "waiting" notices stay until dismissed.
+  // A finished operation closes its card right away; failures and "waiting" notices stay until dismissed.
   const autoClose = done && !failed && !waiting;
   const dismissRef = useRef(onDismiss);
   dismissRef.current = onDismiss;
   useEffect(() => {
     if (!autoClose) return undefined;
-    const timer = setTimeout(() => dismissRef.current(), 1200);
-    return () => clearTimeout(timer);
+    dismissRef.current();
+    return undefined;
   }, [autoClose]);
   const percent = progress.complete ? 100 : Math.round((Math.max(0, progress.stage - 1) / 3) * 100) + 10;
   return (
