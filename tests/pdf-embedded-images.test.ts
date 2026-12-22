@@ -43,7 +43,32 @@ const rgbPixels = (width: number, height: number) => Uint8Array.from({ length: w
 describe("readEmbeddedImages", () => {
   it("returns nothing for a PDF without images", async () => {
     const bytes = await buildPdf([[]]);
-    expect(await readEmbeddedImages(lib, bytes)).toEqual({ images: [], skipped: 0, encrypted: false });
+    expect(await readEmbeddedImages(lib, bytes)).toEqual({ images: [], ignored: 0, skipped: 0, encrypted: false });
+  });
+
+  it("with onlyPictures leaves out a logo repeated on most pages and tiny decorations", async () => {
+    const logo: ImageSpec = { width: 60, height: 60, data: rgbPixels(60, 60), entries: { ColorSpace: "DeviceRGB", BitsPerComponent: 8 } };
+    const photo: ImageSpec = { width: 80, height: 70, data: rgbPixels(80, 70), entries: { ColorSpace: "DeviceRGB", BitsPerComponent: 8 } };
+    const dot: ImageSpec = { width: 10, height: 10, data: rgbPixels(10, 10), entries: { ColorSpace: "DeviceRGB", BitsPerComponent: 8 } };
+    const bytes = await buildPdf([[logo, photo, dot], [logo], [logo], [logo]]);
+    const all = await readEmbeddedImages(lib, bytes);
+    expect(all.images).toHaveLength(3);
+    const only = await readEmbeddedImages(lib, bytes, { onlyPictures: true });
+    expect(only.images.map((image) => [image.width, image.height])).toEqual([[80, 70]]);
+    expect(only.ignored).toBe(2);
+  });
+
+  it("with onlyPictures leaves out a faint, mostly transparent overlay", async () => {
+    const mask: ImageSpec = { width: 60, height: 60, data: new Uint8Array(3600).fill(40), entries: { ColorSpace: "DeviceGray", BitsPerComponent: 8 } };
+    const doc = await PDFDocument.create();
+    const maskRef = doc.context.register(imageStream(doc, mask));
+    const stamp: ImageSpec = { width: 60, height: 60, data: rgbPixels(60, 60), entries: { ColorSpace: "DeviceRGB", BitsPerComponent: 8 } };
+    doc.addPage().node.newXObject("Im0", doc.context.register(imageStream(doc, stamp, { SMask: maskRef })));
+    const bytes = new Uint8Array(await doc.save());
+    expect((await readEmbeddedImages(lib, bytes)).images).toHaveLength(1);
+    const only = await readEmbeddedImages(lib, bytes, { onlyPictures: true });
+    expect(only.images).toHaveLength(0);
+    expect(only.ignored).toBe(1);
   });
 
   it("keeps a JPEG exactly as it was embedded", async () => {
@@ -171,7 +196,7 @@ describe("extractEmbeddedImages", () => {
       writeBase64: writeTo(files),
       onEach: () => (saved += 1),
     });
-    expect(result).toEqual({ uris: ["mem://PrintPilot-Image-3-01.jpg"], skipped: 0, encrypted: false });
+    expect(result).toEqual({ uris: ["mem://PrintPilot-Image-3-01.jpg"], skipped: 0, ignored: 0, encrypted: false });
     expect(Array.from(base64ToBytes(files.get(result.uris[0])!))).toEqual(Array.from(jpeg));
     expect(saved).toBe(1);
   });

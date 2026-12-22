@@ -36,6 +36,20 @@ describe("buildCutFiles", () => {
     expect(saving).toBe(2);
   });
 
+  it("keeps the chosen pages together in one file", async () => {
+    const { files, writeBase64 } = harness();
+    const uris = await buildCutFiles({
+      pdfLib: { PDFDocument },
+      sourceBase64: await sourcePdf(8),
+      request: { mode: "keep", ranges: [{ from: 1, to: 2 }, { from: 7, to: 7 }] },
+      folder: "mem://",
+      stamp: 7,
+      writeBase64,
+    });
+    expect(uris).toEqual(["mem://PrintPilot-Selected-7.pdf"]);
+    expect(await pagesOf(files.get(uris[0])!)).toBe(3);
+  });
+
   it("crops one page into its own file", async () => {
     const { files, writeBase64 } = harness();
     const uris = await buildCutFiles({

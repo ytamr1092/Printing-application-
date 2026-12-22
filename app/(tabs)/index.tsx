@@ -219,7 +219,7 @@ export default function HomeScreen() {
   const [gridSelected, setGridSelected] = useState<string[]>([]);
   const [pageThumbs, setPageThumbs] = useState<Record<number, string>>({});
   const [cutFile, setCutFile] = useState<CutFile | null>(null);
-  const [cutMode, setCutMode] = useState<"split" | "crop">("split");
+  const [cutMode, setCutMode] = useState<"keep" | "split" | "crop">("keep");
   const [cutRanges, setCutRanges] = useState("");
   const [cropScope, setCropScope] = useState<"page" | "all">("page");
   const [cropRect, setCropRect] = useState<CropRect>(INITIAL_CROP_RECT);
@@ -2258,7 +2258,7 @@ export default function HomeScreen() {
       return;
     }
     const ranges = parsePageRanges(cutRanges, cutFile.pages);
-    if (cutMode === "split" && !ranges) {
+    if (cutMode !== "crop" && !ranges) {
       showError(t.cutBadRanges, t.cutBadRangesHint);
       return;
     }
@@ -2277,8 +2277,8 @@ export default function HomeScreen() {
         pdfLib: await loadPdfLib(),
         sourceBase64,
         request:
-          cutMode === "split" && ranges
-            ? { mode: "split", ranges }
+          cutMode !== "crop" && ranges
+            ? { mode: cutMode, ranges }
             : { mode: "crop", rect: cropRect, scope: cropScope, pageIndex: cropPageIndex },
         folder: FileSystem.documentDirectory ?? FileSystem.cacheDirectory ?? "",
         stamp: Date.now(),
@@ -2669,11 +2669,12 @@ export default function HomeScreen() {
         stamp: Date.now(),
         writeBase64: (uri, base64) => FileSystem.writeAsStringAsync(uri, base64, { encoding: FileSystem.EncodingType.Base64 }),
         onEach: () => updateProgress(t.progressSaving, 3),
+        onlyPictures: true,
       });
       const outputUris = extracted.uris;
       if (!outputUris.length) {
         setOperationProgress(null);
-        const reason = extracted.encrypted ? t.extractEncrypted : extracted.skipped ? t.extractUnsupported : t.extractNone;
+        const reason = extracted.encrypted ? t.extractEncrypted : extracted.skipped ? t.extractUnsupported : extracted.ignored ? (isArabic ? "لا توجد صور واضحة؛ تم تجاهل علامات مائية وصور صغيرة أو متكررة." : "No clear pictures found; watermarks and small or repeated images were ignored.") : t.extractNone;
         showError(t.extractNone, reason);
         return;
       }
@@ -2682,7 +2683,11 @@ export default function HomeScreen() {
       const counts = [jpgCount ? `${jpgCount} JPG` : "", pngCount ? `${pngCount} PNG` : ""].filter(Boolean).join(" + ");
       recordToolResult("extract", `${t.extractSuccess}: ${outputUris.length}`, [extractFile.name], {
         title: t.extractSuccess,
-        detail: extracted.skipped ? `${counts} · ${t.extractSkipped}: ${extracted.skipped}` : counts,
+        detail: [
+          counts,
+          extracted.skipped ? `${t.extractSkipped}: ${extracted.skipped}` : "",
+          extracted.ignored ? (isArabic ? `تم تجاهل ${extracted.ignored} (علامة مائية أو صور صغيرة/متكررة)` : `${extracted.ignored} ignored (watermark or small/repeated images)`) : "",
+        ].filter(Boolean).join(" · "),
         uri: outputUris[0],
         uris: outputUris,
         mimeType: /\.jpe?g$/i.test(outputUris[0]) ? "image/jpeg" : "image/png",

@@ -15,10 +15,14 @@ export type EmbeddedImage = {
   height: number;
   extension: "jpg" | "png";
   bytes: Uint8Array;
+  /** Set (with empty `bytes`) when the image is a faint, mostly transparent overlay such as a watermark. */
+  faint?: true;
 };
 
 export type EmbeddedImagesResult = {
   images: EmbeddedImage[];
+  /** Watermark-like or decorative images left out when `onlyPictures` is on. */
+  ignored: number;
   /** Images present in the file that this reader cannot decode (JPEG 2000, fax, JBIG2, spot colours...). */
   skipped: number;
   encrypted: boolean;
@@ -29,45 +33,53 @@ const MAX_DEPTH = 5;
 
 type Lib = Record<string, any>;
 
-export type PdfImageEntry = { ref: any; object: any };
+export type PdfImageEntry = { ref: any; object: any; /** How many pages show this image. */ pages: number };
 
 export type OpenedPdfImages = {
   document: any;
   encrypted: boolean;
   /** The PDF's image objects in page order (masks excluded). */
   entries: PdfImageEntry[];
+  pageCount: number;
   /** Decodes one image object; `withMask` false leaves soft masks out (the image's own pixels only). */
-  convert: (object: any, withMask?: boolean) => EmbeddedImage | null;
+  convert: (object: any, withMask?: boolean, flagFaint?: boolean) => EmbeddedImage | null;
 };
 
 /**
  * Reads the real image objects of a PDF (not the page rendering): in page order, one entry per image,
  * masks folded into transparency. `lib` is the loaded pdf-lib module.
  */
-export async function readEmbeddedImages(lib: Lib, pdfBytes: Uint8Array): Promise<EmbeddedImagesResult> {
+export async function readEmbeddedImages(lib: Lib, pdfBytes: Uint8Array, options: { onlyPictures?: boolean } = {}): Promise<EmbeddedImagesResult> {
   const opened = await openPdfImages(lib, pdfBytes);
-  if (opened.encrypted) return { images: [], skipped: 0, encrypted: true };
+  if (opened.encrypted) return { images: [], ignored: 0, skipped: 0, encrypted: true };
   const images: EmbeddedImage[] = [];
   let skipped = 0;
-  for (const { object } of opened.entries) {
+  let ignored = 0;
+  for (const { object, pages } of opened.entries) {
+    // A picture that repeats on most pages is a logo, letterhead or watermark, not content.
+    if (options.onlyPictures && opened.pageCount >= 3 && pages / opened.pageCount >= 0.6) {
+      ignored += 1;
+      continue;
+    }
     const found = (() => {
       try {
-        return opened.convert(object);
+        return opened.convert(object, true, options.onlyPictures);
       } catch {
         return null;
       }
     })();
     if (!found) skipped += 1;
+    else if (found.faint || (options.onlyPictures && (Math.min(found.width, found.height) < 40 || found.width * found.height < 5000))) ignored += 1;
     else if (found.width * found.height > 4) images.push(found);
   }
-  return { images, skipped, encrypted: false };
+  return { images, ignored, skipped, encrypted: false };
 }
 
 /** Opens a PDF and lists its image objects so they can be read (or edited in place through `document`). */
 export async function openPdfImages(lib: Lib, pdfBytes: Uint8Array): Promise<OpenedPdfImages> {
   const { PDFDocument, PDFName, PDFDict, PDFArray, PDFNumber, PDFRef, PDFRawStream, PDFBool } = lib;
   const document = await PDFDocument.load(pdfBytes, { ignoreEncryption: true, updateMetadata: false });
-  if (document.isEncrypted) return { document, encrypted: true, entries: [], convert: () => null };
+  if (document.isEncrypted) return { document, encrypted: true, entries: [], pageCount: 0, convert: () => null };
   const context = document.context;
 
   const resolve = (value: any) => (value instanceof PDFRef ? context.lookup(value) : value);
@@ -238,7 +250,7 @@ export async function openPdfImages(lib: Lib, pdfBytes: Uint8Array): Promise<Ope
     return { width, height, extension: "png", bytes: buildPng({ width, height, bitDepth: bpc as 1 | 2 | 4 | 8 | 16, colorType, palette, idat: raw }) };
   };
 
-  const convert = (stream: any, withMask = true): EmbeddedImage | null => {
+  const convert = (stream: any, withMask = true, flagFaint = false): EmbeddedImage | null => {
     const info = describe(stream);
     if (!info) return null;
     const { width, height } = info;
@@ -249,6 +261,11 @@ export async function openPdfImages(lib: Lib, pdfBytes: Uint8Array): Promise<Ope
     if (decoded.dct) return { width, height, extension: "jpg", bytes: decoded.bytes };
     const mask = resolve(stream.dict.get(PDFName.of("SMask"))) ?? resolve(stream.dict.get(PDFName.of("Mask")));
     const alpha = withMask && mask instanceof PDFRawStream ? maskAlpha(mask) : null;
+    if (alpha && flagFaint) {
+      let strongest = 0;
+      for (let i = 0; i < alpha.pixels.length && strongest < 200; i += 1) if (alpha.pixels[i] > strongest) strongest = alpha.pixels[i];
+      if (strongest < 200) return { width, height, extension: "png", bytes: new Uint8Array(0), faint: true };
+    }
 
     if (info.stencil) {
       const painted = toPixels({ data: decoded.bytes, width, height, bitsPerComponent: 1, space: { kind: "gray" }, invert: !info.invert });
@@ -301,11 +318,14 @@ export async function openPdfImages(lib: Lib, pdfBytes: Uint8Array): Promise<Ope
   // ---- find the image objects: page by page first, then any that no page lists
   const order: PdfImageEntry[] = [];
   const seen = new Set<string>();
+  const usage = new Map<string, number>();
+  let pageKeys = new Set<string>();
   const addImage = (ref: any, object: any) => {
     const key = ref.toString();
+    pageKeys.add(key);
     if (seen.has(key)) return;
     seen.add(key);
-    order.push({ ref, object });
+    order.push({ ref, object, pages: 0 });
   };
   const walkResources = (resources: any, depth: number, visited: Set<string>) => {
     const xobjects = entry(resources, "XObject");
@@ -327,8 +347,11 @@ export async function openPdfImages(lib: Lib, pdfBytes: Uint8Array): Promise<Ope
     } catch {
       resources = page.node.Resources?.();
     }
+    pageKeys = new Set();
     walkResources(resources, 0, new Set());
+    for (const key of pageKeys) usage.set(key, (usage.get(key) ?? 0) + 1);
   }
+  for (const item of order) item.pages = usage.get(item.ref.toString()) ?? 0;
   const maskRefs = new Set<string>();
   const everyImage: [any, any][] = [];
   for (const [ref, object] of context.enumerateIndirectObjects()) {
@@ -341,5 +364,5 @@ export async function openPdfImages(lib: Lib, pdfBytes: Uint8Array): Promise<Ope
   }
   for (const [ref, object] of everyImage) if (!seen.has(ref.toString()) && !maskRefs.has(ref.toString())) addImage(ref, object);
 
-  return { document, encrypted: false, entries: order, convert };
+  return { document, encrypted: false, entries: order, pageCount: document.getPageCount(), convert };
 }
