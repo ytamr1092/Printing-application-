@@ -58,6 +58,7 @@ import {
   type FileStat,
 } from "@/shared/file-limits";
 import { displayedAspect, isValidCropRect, pagesToRanges, parsePageRanges, rangeLimitMessage, rangeProblem, type CropRect } from "@/shared/pdf-cut";
+import { pageImageSize } from "@/shared/pdf-page-images";
 import { generatePdfPageThumbnail } from "@/shared/pdf-thumbnail";
 import { PageGridEditor, type GridItem } from "@/components/page-grid-editor";
 import { ScanReviewScreen } from "@/components/home/scan-review-screen";
@@ -254,6 +255,8 @@ export default function HomeScreen() {
   const [imageFit, setImageFit] = useState<"contain" | "fill">("contain");
   const [extractFormat, setExtractFormat] = useState<"jpg" | "png">("jpg");
   const [extractPages, setExtractPages] = useState("");
+  const [pageImageFormat, setPageImageFormat] = useState<"png" | "jpeg">("png");
+  const [pageImageSizeKey, setPageImageSizeKey] = useState("high");
   const [extractFile, setExtractFile] = useState<PickedAsset | null>(null);
   const [mediaTool, setMediaTool] = useState<MediaTool | null>(null);
   const [tasks, setTasks] = useState<string[]>([]);
@@ -2810,8 +2813,16 @@ export default function HomeScreen() {
           range: extractPages,
           directory: FileSystem.documentDirectory ?? FileSystem.cacheDirectory ?? "",
           stamp: Date.now(),
-          renderPage: (uri, pageIndex) =>
-            generatePdfPageThumbnail(uri, pageIndex, { quality: 100, maxWidth: 2000, maxHeight: 2800 }),
+          renderPage: async (uri, pageIndex) => {
+            const size = pageImageSize(pageImageSizeKey);
+            const rendered = await generatePdfPageThumbnail(uri, pageIndex, { quality: 100, ...size });
+            if (!rendered || pageImageFormat !== "jpeg") return rendered;
+            // The renderer writes PNG; a JPG choice re-encodes each page natively (much smaller files).
+            const bridge = await getMediaToolsBridge();
+            if (!bridge) return rendered;
+            const converted = await bridge.convertImage(rendered.uri, "jpeg", 90, 0);
+            return { uri: converted.uri };
+          },
           copyFile: (from, to) => FileSystem.copyAsync({ from, to }),
           onEach: () => updateProgress(t.progressSaving, 3),
         });
@@ -2993,6 +3004,8 @@ export default function HomeScreen() {
     imageFit,
     extractFormat,
     extractPages,
+    pageImageFormat,
+    pageImageSize: pageImageSizeKey,
     pageOrder,
     cutMode,
     cutRanges,
@@ -3038,6 +3051,8 @@ export default function HomeScreen() {
       case "imageFit": setImageFit(value as typeof imageFit); break;
       case "extractFormat": setExtractFormat(value as typeof extractFormat); break;
       case "extractPages": setExtractPages(String(value)); break;
+      case "pageImageFormat": setPageImageFormat(value === "jpeg" ? "jpeg" : "png"); break;
+      case "pageImageSize": setPageImageSizeKey(String(value)); break;
       case "pageOrder": setPageOrder(String(value)); break;
       case "cutMode": setCutMode(value as typeof cutMode); break;
       case "cutRanges": setCutRanges(String(value)); break;

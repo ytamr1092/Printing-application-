@@ -37,3 +37,15 @@ export async function renderPdfPagesToImages(options: {
   }
   return { ok: true, uris, mimeType };
 }
+
+/** Longest-side presets for a page image; the page keeps its shape (width x height ratio about 1:1.4). */
+export const PAGE_IMAGE_SIZES = {
+  standard: { maxWidth: 1400, maxHeight: 1960 },
+  high: { maxWidth: 2000, maxHeight: 2800 },
+  max: { maxWidth: 3000, maxHeight: 4200 },
+} as const;
+export type PageImageSize = keyof typeof PAGE_IMAGE_SIZES;
+
+export function pageImageSize(value: string): (typeof PAGE_IMAGE_SIZES)[PageImageSize] {
+  return PAGE_IMAGE_SIZES[(value in PAGE_IMAGE_SIZES ? value : "high") as PageImageSize];
+}
