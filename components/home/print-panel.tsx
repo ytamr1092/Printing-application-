@@ -1,11 +1,11 @@
 import React from "react";
-import { Pressable, ScrollView, View } from "react-native";
-import { Text, TextInput } from "@/components/app-text";
-import { FONT_SIZE } from "@/constants/typography";
+import { ScrollView, View } from "react-native";
+import { Text } from "@/components/app-text";
+import { Button, Card, Field, Pill, SectionTitle, Segmented } from "@/design-system/components";
 import { useColors } from "@/hooks/use-colors";
 import type { PrintScale } from "@/shared/advanced-settings";
 import type { PaperOption } from "@/shared/print-options";
-import { Icon, SettingPills, WorkspaceTile } from "./home-parts";
+import { Icon, WorkspaceTile } from "./home-parts";
 import { styles } from "./home-styles";
 
 export type PrintPanelLabels = {
@@ -102,16 +102,17 @@ export function PrintPanel({
   onOpenTool,
 }: PrintPanelProps) {
   const colors = useColors();
-  const segment = (active: boolean) => [
-    styles.workspaceSegment,
-    { backgroundColor: active ? colors.primaryFill : colors.surface, borderColor: colors.border },
-  ];
-  const segmentText = (active: boolean, extra?: object) => ({
-    color: active ? "#fff" : colors.foreground,
-    fontSize: FONT_SIZE.secondary,
-    fontWeight: "800" as const,
-    ...extra,
-  });
+  const choice = <T extends string>(
+    label: string,
+    options: { value: T; label: string }[],
+    value: T,
+    onChange: (value: T) => void,
+  ) => (
+    <>
+      <Text style={[styles.settingLabel, { color: colors.muted }]}>{label}</Text>
+      <Segmented label={label} options={options} value={value} onChange={onChange} />
+    </>
+  );
   return (
     <View style={styles.workspacePanel} testID="print-panel">
       <WorkspaceTile
@@ -123,106 +124,57 @@ export function PrintPanel({
         colors={colors}
       />
       {deviceSelector}
-      <Text style={[styles.workspacePreviewTitle, { color: colors.foreground }]}>{labels.paper}</Text>
+      <SectionTitle>{labels.paper}</SectionTitle>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}>
         {paperOptions.map((option) => (
-          <Pressable key={option.id} onPress={() => onSelectPaper(option.id)} style={segment(selectedPaper === option.id)}>
-            <Text style={segmentText(selectedPaper === option.id)}>{isArabic ? option.ar : option.en}</Text>
-          </Pressable>
+          <Pill
+            key={option.id}
+            label={isArabic ? option.ar : option.en}
+            selected={selectedPaper === option.id}
+            onPress={() => onSelectPaper(option.id)}
+          />
         ))}
       </ScrollView>
-      <View style={styles.workspaceSegmentRow}>
-        {weights.map((value) => (
-          <Pressable key={value} onPress={() => onSelectWeight(value)} style={segment(selectedWeight === value)}>
-            <Text style={segmentText(selectedWeight === value)}>{value}</Text>
-          </Pressable>
-        ))}
-      </View>
-      <View style={styles.workspaceSegmentRow}>
-        {(["portrait", "landscape"] as const).map((value) => (
-          <Pressable key={value} onPress={() => onSelectOrientation(value)} style={segment(orientation === value)}>
-            <Text style={segmentText(orientation === value)}>
-              {value === "portrait" ? labels.portrait : labels.landscape}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-      <Pressable onPress={onToggleDuplex} style={segment(duplex)}>
-        <Text style={segmentText(duplex, { textAlign: "center" })}>{duplex ? labels.duplex : labels.oneSided}</Text>
-      </Pressable>
-      <View style={[styles.advancedCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
-        <Text style={[styles.advancedTitle, { color: colors.foreground }]}>{labels.advanced}</Text>
-        <TextInput
-          value={copies}
-          onChangeText={onChangeCopies}
-          keyboardType="number-pad"
-          placeholder={labels.copies}
-          placeholderTextColor={colors.muted}
-          style={[styles.workspaceInput, { color: colors.foreground, borderColor: colors.border }]}
-        />
-        <TextInput
-          value={pages}
-          onChangeText={onChangePages}
-          placeholder={`${labels.pageRange} — 1-3,5`}
-          placeholderTextColor={colors.muted}
-          style={[styles.workspaceInput, { color: colors.foreground, borderColor: colors.border }]}
-        />
-        <Text style={[styles.settingLabel, { color: colors.muted }]}>{labels.colorMode}</Text>
-        <SettingPills
-          values={[
-            { value: "color", label: labels.color },
-            { value: "bw", label: labels.bw },
-          ]}
-          selected={colorMode}
-          colors={colors}
-          onSelect={(value) => onChangeColorMode(value as "color" | "bw")}
-        />
-        <Text style={[styles.settingLabel, { color: colors.muted }]}>{labels.scale}</Text>
-        <SettingPills
-          values={[
-            { value: "fit", label: labels.fitPage },
-            { value: "actual", label: labels.actualSize },
-            { value: "fill", label: labels.fillPage },
-          ]}
-          selected={scale}
-          colors={colors}
-          onSelect={(value) => onChangeScale(value as PrintScale)}
-        />
-        <Text style={[styles.settingLabel, { color: colors.muted }]}>{labels.duplexEdge}</Text>
-        <SettingPills
-          values={[
-            { value: "long", label: labels.longEdge },
-            { value: "short", label: labels.shortEdge },
-          ]}
-          selected={duplexEdge}
-          colors={colors}
-          onSelect={(value) => onChangeDuplexEdge(value as "long" | "short")}
-        />
-        <TextInput
-          value={margins}
-          onChangeText={onChangeMargins}
-          keyboardType="decimal-pad"
-          placeholder={labels.margins}
-          placeholderTextColor={colors.muted}
-          style={[styles.workspaceInput, { color: colors.foreground, borderColor: colors.border }]}
-        />
-        <Pressable onPress={onToggleCollate} style={[styles.settingToggle, { borderColor: colors.border }]}>
-          <Text style={{ color: collate ? colors.primary : colors.muted, fontWeight: "800", fontSize: FONT_SIZE.secondary }}>
-            {labels.collate}: {collate ? "ON" : "OFF"}
-          </Text>
-        </Pressable>
-      </View>
-      <View style={[styles.workspacePreviewCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <Segmented label={labels.paper} options={weights.map((value) => ({ value, label: value }))} value={selectedWeight} onChange={onSelectWeight} />
+      <Segmented<"portrait" | "landscape">
+        label={`${labels.portrait} / ${labels.landscape}`}
+        options={[
+          { value: "portrait", label: labels.portrait },
+          { value: "landscape", label: labels.landscape },
+        ]}
+        value={orientation}
+        onChange={onSelectOrientation}
+      />
+      <Pill label={duplex ? labels.duplex : labels.oneSided} selected={duplex} onPress={onToggleDuplex} />
+      <Card>
+        <SectionTitle compact>{labels.advanced}</SectionTitle>
+        <Field value={copies} onChangeText={onChangeCopies} keyboardType="number-pad" placeholder={labels.copies} />
+        <Field value={pages} onChangeText={onChangePages} placeholder={`${labels.pageRange} — 1-3,5`} />
+        {choice<"color" | "bw">(labels.colorMode, [
+          { value: "color", label: labels.color },
+          { value: "bw", label: labels.bw },
+        ], colorMode, onChangeColorMode)}
+        {choice<PrintScale>(labels.scale, [
+          { value: "fit", label: labels.fitPage },
+          { value: "actual", label: labels.actualSize },
+          { value: "fill", label: labels.fillPage },
+        ], scale, onChangeScale)}
+        {choice<"long" | "short">(labels.duplexEdge, [
+          { value: "long", label: labels.longEdge },
+          { value: "short", label: labels.shortEdge },
+        ], duplexEdge, onChangeDuplexEdge)}
+        <Field value={margins} onChangeText={onChangeMargins} keyboardType="decimal-pad" placeholder={labels.margins} />
+        <Pill label={`${labels.collate}: ${collate ? "ON" : "OFF"}`} selected={collate} onPress={onToggleCollate} />
+      </Card>
+      <Card>
         <Icon name="visibility" color={colors.primary} size={24} />
         <Text style={[styles.workspacePreviewTitle, { color: colors.foreground }]}>{labels.previewPrint}</Text>
         <Text style={[styles.workspaceHint, { color: colors.muted }]}>
           {paperName} · {selectedWeight} · {colorMode === "color" ? labels.color : labels.bw} ·{" "}
           {duplex ? labels.duplex : labels.oneSided}
         </Text>
-        <Pressable onPress={onOpenTool} style={[styles.workspacePrimary, { backgroundColor: colors.primaryFill }]}>
-          <Text style={styles.printButtonText}>{labels.previewPrint}</Text>
-        </Pressable>
-      </View>
+        <Button title={labels.previewPrint} onPress={onOpenTool} />
+      </Card>
     </View>
   );
 }

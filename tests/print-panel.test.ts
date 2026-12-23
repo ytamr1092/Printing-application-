@@ -36,6 +36,12 @@ vi.mock("@/hooks/use-colors", () => ({
 }));
 
 // home-parts pulls in the whole home screen's helpers; the panel only needs these two.
+vi.mock("@/design-system/use-design-tokens", async () => {
+  const { createDesignTokens } = await import("../design-system");
+  const tokens = createDesignTokens("charcoal", "dark", false);
+  return { useDesignTokens: () => tokens };
+});
+
 vi.mock("../components/home/home-parts", async () => {
   const reactModule = await import("react");
   const ReactApi = reactModule.default ?? reactModule;
@@ -43,14 +49,6 @@ vi.mock("../components/home/home-parts", async () => {
     Icon: ({ name }: { name: string }) => ReactApi.createElement("i", { "data-icon": name }),
     WorkspaceTile: ({ title, hint, onPress }: { title: string; hint: string; onPress: () => void }) =>
       ReactApi.createElement("button", { "data-tile": title, onClick: onPress }, `${title}|${hint}`),
-    SettingPills: ({ values, selected, onSelect }: { values: { value: string; label: string }[]; selected: string; onSelect: (value: string) => void }) =>
-      ReactApi.createElement(
-        "div",
-        { "data-selected": selected },
-        values.map((item) =>
-          ReactApi.createElement("a", { key: item.value, "data-pill": item.value, onClick: () => onSelect(item.value) }, item.label),
-        ),
-      ),
   };
 });
 
@@ -113,8 +111,8 @@ function setup(over: Partial<React.ComponentProps<typeof PrintPanel>> = {}) {
 
 const button = (renderer: ReturnType<typeof create>, text: string) =>
   renderer.root.findAllByType("button").find((node) => nodeText(node) === text)!;
-const pill = (renderer: ReturnType<typeof create>, value: string) =>
-  renderer.root.findAll((node) => node.props["data-pill"] === value)[0];
+const pill = (renderer: ReturnType<typeof create>, label: string) =>
+  renderer.root.findAllByType("button").find((node) => node.props.accessibilityRole === "radio" && nodeText(node) === label)!;
 
 describe("Print panel", () => {
   it("opens the print tool from the file tile and the preview button", () => {
@@ -150,9 +148,9 @@ describe("Print panel", () => {
 
   it("forwards colour, scale and edge pills", () => {
     const { renderer, props } = setup();
-    act(() => pill(renderer, "bw").props.onClick());
-    act(() => pill(renderer, "fill").props.onClick());
-    act(() => pill(renderer, "short").props.onClick());
+    act(() => pill(renderer, "B&W").props.onClick());
+    act(() => pill(renderer, "Fill").props.onClick());
+    act(() => pill(renderer, "Short").props.onClick());
     expect(props.onChangeColorMode).toHaveBeenCalledWith("bw");
     expect(props.onChangeScale).toHaveBeenCalledWith("fill");
     expect(props.onChangeDuplexEdge).toHaveBeenCalledWith("short");
