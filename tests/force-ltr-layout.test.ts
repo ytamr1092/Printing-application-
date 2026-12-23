@@ -30,3 +30,11 @@ describe("no hand-flipped rows", () => {
     }
   });
 });
+
+describe("keyboard", () => {
+  it("lifts the whole app above the keyboard (edge-to-edge Android does not resize)", () => {
+    const src = readFileSync("app/_layout.tsx", "utf8");
+    expect(src).toContain("KeyboardAvoidingView");
+    expect(src).toContain('behavior="padding"');
+  });
+});

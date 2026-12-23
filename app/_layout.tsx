@@ -7,7 +7,7 @@ import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "react-native-reanimated";
-import { I18nManager, Platform } from "react-native";
+import { I18nManager, KeyboardAvoidingView, Platform } from "react-native";
 import "@/lib/_core/nativewind-pressable";
 import { ThemeProvider } from "@/lib/theme-provider";
 import {
@@ -134,11 +134,15 @@ export default function RootLayout() {
           {/* Default to hiding native headers so raw route segments don't appear (e.g. "(tabs)", "products/[id]"). */}
           {/* If a screen needs the native header, explicitly enable it and set a human title via Stack.Screen options. */}
           {/* in order for ios apps tab switching to work properly, use presentation: "fullScreenModal" for login page, whenever you decide to use presentation: "modal*/}
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="oauth/callback" />
-            <Stack.Screen name="settings" />
-          </Stack>
+          {/* Edge-to-edge Android no longer resizes the window for the keyboard, so lift the whole
+              app by the keyboard's height; the focused field then stays above it everywhere. */}
+          <KeyboardAvoidingView testID="app-keyboard-avoider" style={{ flex: 1 }} behavior="padding">
+            <Stack screenOptions={{ headerShown: false }}>
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="oauth/callback" />
+              <Stack.Screen name="settings" />
+            </Stack>
+          </KeyboardAvoidingView>
           <StatusBar style="auto" />
           <AnimatedSplash />
         </QueryClientProvider>

@@ -20,7 +20,7 @@ import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { PdfDocumentPreview } from "@/components/pdf-document-preview";
 import { useDragReorder } from "@/components/use-drag-reorder";
 import { useColors } from "@/hooks/use-colors";
-import { eachPageRanges, FULL_CROP_RECT, parsePageRanges, rangeProblem, type CropRect } from "@/shared/pdf-cut";
+import { eachPageRanges, FULL_CROP_RECT, parsePageRanges, rangeLimitMessage, rangeProblem, type CropRect } from "@/shared/pdf-cut";
 import { MAX_SPLIT_FILES, ONE_FILE_PER_PAGE_MAX_PAGES, oneFilePerPageAllowed } from "@/shared/file-limits";
 import { fileBaseName } from "@/shared/file-name";
 import { NUMBER_FORMAT_PRESETS } from "@/shared/numbering";
@@ -610,6 +610,11 @@ export function ToolWorkflowScreen({
             {tr(isArabic, `تُحفظ كل صفحة كصورة عالية الدقة. اترك النطاق فارغًا لكل الصفحات${pageCount ? ` (${pageCount})` : ""}.`, `Each page is saved as a high-resolution image. Leave the range empty for all pages${pageCount ? ` (${pageCount})` : ""}.`)}
           </Text>
           {field("extractPages", tr(isArabic, "نطاق الصفحات (اختياري)", "Page range (optional)"), "1-3, 5")}
+          {pageCount && rangeLimitMessage(value("extractPages"), pageCount, isArabic) ? (
+            <Text testID="pageimages-limit" style={[styles.helper, { color: colors.error, textAlign: isArabic ? "right" : "left" }]}>
+              {rangeLimitMessage(value("extractPages"), pageCount, isArabic)}
+            </Text>
+          ) : null}
         </>
       );
     }

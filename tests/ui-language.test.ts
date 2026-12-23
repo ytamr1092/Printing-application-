@@ -22,3 +22,16 @@ describe("interface language direction", () => {
     setUiLanguage("ar");
   });
 });
+
+describe("logical alignment for Text", () => {
+  it("aligns Arabic text to the reading start whatever physical side a style names", () => {
+    setUiLanguage("ar");
+    expect(withAppFont({ textAlign: "right" }, { logicalAlign: true })).toMatchObject({ textAlign: "auto", writingDirection: "rtl" });
+    expect(withAppFont({ textAlign: "left" }, { logicalAlign: true })).toMatchObject({ textAlign: "auto" });
+    expect(withAppFont({}, { logicalAlign: true })).toMatchObject({ textAlign: "auto" });
+    expect(withAppFont({ textAlign: "center" }, { logicalAlign: true })).toMatchObject({ textAlign: "center" });
+    setUiLanguage("en");
+    expect(withAppFont({ textAlign: "right" }, { logicalAlign: true })).toMatchObject({ textAlign: "right" });
+    setUiLanguage("ar");
+  });
+});

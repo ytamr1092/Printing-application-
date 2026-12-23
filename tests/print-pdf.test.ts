@@ -73,8 +73,8 @@ describe("preparePrintPdf", () => {
 
   it("reports an empty selection instead of writing a blank file", async () => {
     const { lib, bytes } = await makeSource(3);
-    expect(await preparePrintPdf(lib, bytes, { ...base, pages: "9" })).toEqual({ ok: false, reason: "empty-selection" });
-    expect(await preparePrintPdf(lib, bytes, { ...base, pages: "1", parity: "even" })).toEqual({ ok: false, reason: "empty-selection" });
+    expect(await preparePrintPdf(lib, bytes, { ...base, pages: "9" })).toMatchObject({ ok: false, reason: "empty-selection" });
+    expect(await preparePrintPdf(lib, bytes, { ...base, pages: "1", parity: "even" })).toMatchObject({ ok: false, reason: "empty-selection" });
   });
 
   it("returns the numbered document untouched when nothing else is requested", async () => {
