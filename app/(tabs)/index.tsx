@@ -42,7 +42,21 @@ import { scanFailureStatus, type WsdScanTaskUpdate } from "@/shared/wsd-scanner"
 import { fileBaseName, fileExtension, numberedFileName, sanitizeFileName } from "@/shared/file-name";
 import { type PreviewKind } from "@/shared/preview";
 import { buildNativeCuts } from "@/shared/pdf-native-cut";
-import { isTooLargeForPdfTools, tooLargeMessage } from "@/shared/file-limits";
+import { classifyCutError, isCutCancelled, type CutErrorKind } from "@/shared/pdf-cut-errors";
+import {
+  estimatedOutputBytes,
+  freeSpaceProblem,
+  isTooLargeForPdfTools,
+  MAX_SPLIT_FILES,
+  nativeTooLargeMessage,
+  pdfSizeVerdict,
+  resolveFileSize,
+  sizeUnknownMessage,
+  splitFileProblem,
+  tooLargeMessage,
+  updateAppMessage,
+  type FileStat,
+} from "@/shared/file-limits";
 import { displayedAspect, isValidCropRect, pagesToRanges, parsePageRanges, rangeProblem, type CropRect } from "@/shared/pdf-cut";
 import { generatePdfPageThumbnail } from "@/shared/pdf-thumbnail";
 import { PageGridEditor, type GridItem } from "@/components/page-grid-editor";
@@ -225,6 +239,8 @@ export default function HomeScreen() {
   const [cutFile, setCutFile] = useState<CutFile | null>(null);
   const [cutMode, setCutMode] = useState<"keep" | "split" | "crop">("keep");
   const [cutRanges, setCutRanges] = useState("");
+  const [cutRunning, setCutRunning] = useState(false);
+  const cutCancelled = useRef(false);
   const [cropScope, setCropScope] = useState<"page" | "all">("page");
   const [cropRect, setCropRect] = useState<CropRect>(INITIAL_CROP_RECT);
   const [cropPageIndex, setCropPageIndex] = useState(0);
@@ -349,8 +365,8 @@ export default function HomeScreen() {
     );
     return () => subscription.remove();
   }, [keyboardShown, previewKind, mediaTool, workspace, pageGridOpen, previewWindowOpen, scanReviewOpen, scanPreviewOpen, t]);
-  const updateProgress = (label: string, stage: 1 | 2 | 3) =>
-    setOperationProgress({ label, stage });
+  const updateProgress = (label: string, stage: 1 | 2 | 3, percent?: number) =>
+    setOperationProgress({ label, stage, ...(typeof percent === "number" ? { percent } : {}) });
   const updateDeviceTask = (label: string, deviceState: DeviceTaskStatus, hint: string) =>
     setOperationProgress({ label, stage: deviceState === "connecting" ? 1 : deviceState === "in-progress" ? 2 : 3, deviceState, deviceTask: true, hint });
   const updateScanTask = (update: WsdScanTaskUpdate) => {
@@ -2059,6 +2075,50 @@ export default function HomeScreen() {
     return true;
   };
 
+  /** Reads the real size from disk; a file that arrives from another tool often comes without one. */
+  const fileStat = async (uri: string): Promise<FileStat> => {
+    try {
+      const info = await FileSystem.getInfoAsync(uri);
+      return info.exists
+        ? { exists: true, isDirectory: info.isDirectory, size: info.size }
+        : { exists: false };
+    } catch {
+      return null;
+    }
+  };
+  const resolveCutSize = (uri: string, known?: number) => resolveFileSize(known, () => fileStat(uri));
+
+  /** The message a failed cut deserves, chosen from what actually went wrong. */
+  const cutErrorCopy = (error: unknown): { title: string; hint: string } => {
+    const kind: CutErrorKind = classifyCutError(error);
+    switch (kind) {
+      case "encrypted":
+        return { title: t.cutEncrypted, hint: t.cutEncryptedHint };
+      case "range":
+        return { title: t.cutBadRanges, hint: t.cutBadRangesHint };
+      case "open":
+        return { title: t.cutOpenFailed, hint: t.cutOpenFailedHint };
+      case "no-space":
+        return { title: t.cutNoSpace, hint: t.cutNoSpaceHint };
+      case "memory":
+        return { title: t.cutOutOfMemory, hint: t.cutOutOfMemoryHint };
+      case "too-big":
+      case "native-missing":
+        return { title: t.cutFailed, hint: updateAppMessage(isArabic) };
+      default:
+        return { title: t.cutFailed, hint: t.cutHint };
+    }
+  };
+  const reportCutFailure = (error: unknown) => {
+    setOperationProgress(null);
+    const message = cutErrorCopy(error);
+    showError(message.title, message.hint);
+  };
+  const requestCutCancel = () => {
+    cutCancelled.current = true;
+    updateProgress(t.progressCancelling, 2);
+  };
+
   const loadPageEditorPdf = async (asset: { uri: string; name: string; size?: number; mimeType?: string }) => {
     if (rejectIfTooLarge(asset.size)) return;
     updateProgress(t.progressReading, 1);
@@ -2188,15 +2248,30 @@ export default function HomeScreen() {
     let sizes: { width: number; height: number; rotation: number }[] = [];
     let pages = 0;
     let large = false;
-    if (isTooLargeForPdfTools(asset.size)) {
+    // A size the picker did not report is read from the file itself: a missing size must never mean "small".
+    const size = await resolveCutSize(asset.uri, asset.size);
+    const bridge = await getMediaToolsBridge();
+    const verdict = pdfSizeVerdict(size, Boolean(bridge?.extractPdfPages));
+    if (verdict === "too-large") {
+      setOperationProgress(null);
+      showError(t.cutFailed, nativeTooLargeMessage(size as number, isArabic));
+      return;
+    }
+    if (verdict === "native-missing") {
+      // Too big for the JavaScript engine, and this build has no native path: the answer is a newer app.
+      setOperationProgress(null);
+      showError(t.cutFailed, updateAppMessage(isArabic));
+      return;
+    }
+    if (verdict === "unknown") {
+      setOperationProgress(null);
+      showError(t.cutFailed, sizeUnknownMessage(isArabic));
+      return;
+    }
+    if (verdict === "native") {
       // Very large file: the native engine counts pages and later cuts it without loading it into memory.
-      const bridge = await getMediaToolsBridge();
-      if (!bridge?.extractPdfPages) {
-        rejectIfTooLarge(asset.size);
-        return;
-      }
       updateProgress(t.progressReading, 1);
-      pages = await bridge.pdfPageCount(asset.uri);
+      pages = await (bridge as NonNullable<typeof bridge>).pdfPageCount(asset.uri);
       large = true;
       setCutMode((mode) => (mode === "crop" ? "keep" : mode));
     } else {
@@ -2218,7 +2293,7 @@ export default function HomeScreen() {
       pages = sizes.length;
     }
     const half = Math.ceil(pages / 2);
-    setCutFile({ uri: asset.uri, name: asset.name, pages, sizes, large });
+    setCutFile({ uri: asset.uri, name: asset.name, size: size ?? undefined, pages, sizes, large });
     setCutRanges(pages > 1 ? `1-${half}, ${half + 1}-${pages}` : "1");
     setCropPageIndex(0);
     setCropRect(INITIAL_CROP_RECT);
@@ -2228,7 +2303,7 @@ export default function HomeScreen() {
     setPreviewAsset({
       uri: asset.uri,
       name: asset.name,
-      size: asset.size,
+      size: size ?? asset.size,
       mimeType: asset.mimeType,
     });
     setPreviewKind("cut");
@@ -2249,9 +2324,11 @@ export default function HomeScreen() {
         return;
       }
       await loadCutFile(result.assets[0]);
-    } catch {
+    } catch (error) {
       setOperationProgress(null);
-      showError(t.cutFailed, t.pickerCancelledHint);
+      if (isCutCancelled(error)) return;
+      const message = cutErrorCopy(error);
+      showError(message.title, message.hint);
     }
   };
 
@@ -2307,22 +2384,47 @@ export default function HomeScreen() {
       showError(t.cutFailed, isArabic ? "قص جزء من الصفحة غير متاح للملفات الكبيرة. استخدم أخذ صفحات أو التقسيم." : "Cropping is not available for very large files. Use Keep pages or Split.");
       return;
     }
+    // One file per range: a split with more ranges than the cap is refused before anything is written.
+    const tooManyFiles = cutMode === "split" && ranges ? splitFileProblem(ranges.length, isArabic) : null;
+    if (tooManyFiles) {
+      showError(t.cutFailed, tooManyFiles);
+      return;
+    }
+    const nativePath = Boolean(cutFile.large && ranges && cutMode !== "crop");
+    const outputFiles = cutMode === "split" && ranges ? ranges.length : 1;
+    try {
+      const free = await FileSystem.getFreeDiskStorageAsync();
+      const shortOnSpace = freeSpaceProblem(free, estimatedOutputBytes(cutFile.size ?? 0, outputFiles, nativePath), isArabic);
+      if (shortOnSpace) {
+        showError(t.cutNoSpace, shortOnSpace);
+        return;
+      }
+    } catch {
+      // The device did not report free space; a full disk still surfaces from the write itself.
+    }
+    cutCancelled.current = false;
+    setCutRunning(true);
     setProcessing(true);
     updateProgress(t.progressReading, 1);
+    const reportProgress = (done: number, total: number) =>
+      updateProgress(`${t.progressProcessing} ${done}/${total}`, 2, total > 0 ? (done / total) * 100 : 0);
     try {
       let outputs: string[];
-      if (cutFile.large && ranges && cutMode !== "crop") {
+      if (nativePath && ranges) {
         const bridge = await getMediaToolsBridge();
         updateProgress(t.progressProcessing, 2);
         outputs = await buildNativeCuts({
           bridge: bridge as NonNullable<typeof bridge>,
           uri: cutFile.uri,
-          mode: cutMode,
+          mode: cutMode === "split" ? "split" : "keep",
           ranges,
           folder: FileSystem.documentDirectory ?? FileSystem.cacheDirectory ?? "",
           stamp: Date.now(),
           move: (from, to) => FileSystem.moveAsync({ from, to }),
           onEach: () => updateProgress(t.progressSaving, 3),
+          onProgress: reportProgress,
+          isCancelled: () => cutCancelled.current,
+          remove: (uri) => FileSystem.deleteAsync(uri, { idempotent: true }),
         });
       } else {
       const sourceBase64 = await FileSystem.readAsStringAsync(cutFile.uri, {
@@ -2340,6 +2442,9 @@ export default function HomeScreen() {
         stamp: Date.now(),
         writeBase64: (uri, base64) => FileSystem.writeAsStringAsync(uri, base64, { encoding: FileSystem.EncodingType.Base64 }),
         onSaving: () => updateProgress(t.progressSaving, 3),
+        onProgress: reportProgress,
+        isCancelled: () => cutCancelled.current,
+        remove: (uri) => FileSystem.deleteAsync(uri, { idempotent: true }),
       });
       }
       const outputName = outputs[0].split("/").pop() ?? cutFile.name;
@@ -2350,10 +2455,12 @@ export default function HomeScreen() {
         uris: outputs,
         mimeType: "application/pdf",
       });
-    } catch {
+    } catch (error) {
       setOperationProgress(null);
-      showError(t.cutFailed, t.cutHint);
+      // A cancel is not a failure: the person asked for it, so no error card.
+      if (!isCutCancelled(error)) reportCutFailure(error);
     } finally {
+      setCutRunning(false);
       setProcessing(false);
     }
   };
@@ -2800,7 +2907,9 @@ export default function HomeScreen() {
     files: { uri: string; name: string; size?: number; mimeType?: string }[],
   ) => {
     if (!files.length) return;
-    const first = files[0];
+    // Results come from other tools without a size; read the real one before any tool trusts it.
+    const size = await resolveCutSize(files[0].uri, files[0].size);
+    const first = { ...files[0], size: size ?? files[0].size };
     try {
       let numberingPages = 0;
       if (target === "numbering") {
@@ -2843,9 +2952,11 @@ export default function HomeScreen() {
       }
       setErrorMessage(null);
       setOperationProgress(null);
-    } catch {
+    } catch (error) {
       setOperationProgress(null);
-      showError(t.errorTitle, t.errorTitle);
+      if (isCutCancelled(error)) return;
+      const message = cutErrorCopy(error);
+      showError(message.title, message.hint);
     }
   };
 
@@ -2980,6 +3091,10 @@ export default function HomeScreen() {
     if (previewKind === "cut") return chooseCutFile();
     if (previewKind === "print") return openPrintDialog();
   };
+  const cutRangesParsed = cutFile ? parsePageRanges(cutRanges, cutFile.pages) : null;
+  // A split over the file cap is not runnable: the panel explains why.
+  const cutRangesUsable =
+    Boolean(cutRangesParsed) && (cutMode !== "split" || (cutRangesParsed?.length ?? 0) <= MAX_SPLIT_FILES);
   const canRunWorkflow =
     previewKind === "merge"
       ? canMergePdfs(pendingAssets.length)
@@ -2992,12 +3107,8 @@ export default function HomeScreen() {
             : previewKind === "pages"
               ? Boolean(pageEditorFile && pageEdits.length)
               : previewKind === "cut"
-                ? Boolean(
-                    cutFile &&
-                      (cutMode === "crop"
-                        ? isValidCropRect(cropRect)
-                        : parsePageRanges(cutRanges, cutFile.pages)),
-                  )
+                ? Boolean(cutFile) &&
+                  (cutMode === "crop" ? isValidCropRect(cropRect) : cutRangesUsable)
               : previewKind === "id"
                 ? hasBothIdFaces(idFrontUri, idBackUri)
                 : previewKind === "print"
@@ -3090,6 +3201,8 @@ export default function HomeScreen() {
           isArabic={isArabic}
           hint={operationProgress.hint ?? ""}
           dismissLabel={t.progressDismiss}
+          cancelLabel={t.cancel}
+          onCancel={cutRunning ? requestCutCancel : undefined}
           onDismiss={() => setOperationProgress(null)}
         />
       ) : null}

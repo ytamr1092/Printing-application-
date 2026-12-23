@@ -21,6 +21,7 @@ import { PdfDocumentPreview } from "@/components/pdf-document-preview";
 import { useDragReorder } from "@/components/use-drag-reorder";
 import { useColors } from "@/hooks/use-colors";
 import { eachPageRanges, FULL_CROP_RECT, parsePageRanges, rangeProblem, type CropRect } from "@/shared/pdf-cut";
+import { MAX_SPLIT_FILES, ONE_FILE_PER_PAGE_MAX_PAGES, oneFilePerPageAllowed } from "@/shared/file-limits";
 import { fileBaseName } from "@/shared/file-name";
 import { NUMBER_FORMAT_PRESETS } from "@/shared/numbering";
 import { paperOptions } from "@/shared/print-options";
@@ -625,6 +626,8 @@ export function ToolWorkflowScreen({
       const total = pageCount ?? 0;
       const ranges = parsePageRanges(value("cutRanges"), total);
       const problem = ranges ? null : rangeProblem(value("cutRanges"), total);
+      const tooManyFiles = mode === "split" && ranges ? ranges.length > MAX_SPLIT_FILES : false;
+      const perPageAllowed = oneFilePerPageAllowed(total);
       return (
         <>
           {sectionTitle(tr(isArabic, "نوع القص", "Cut type"), "content-cut")}
@@ -648,24 +651,38 @@ export function ToolWorkflowScreen({
               </Text>
               {field("cutRanges", tr(isArabic, "نطاقات الصفحات", "Page ranges"), "1-3, 4-6")}
               {mode === "split" ? (
+              <>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={tr(isArabic, "كل صفحة في ملف مستقل", "One file per page")}
+                disabled={!perPageAllowed}
                 onPress={() => set("cutRanges", eachPageRanges(total))}
-                style={[styles.secondaryButton, { borderColor: colors.border, flexDirection: direction }]}
+                style={[styles.secondaryButton, { borderColor: colors.border, flexDirection: direction, opacity: perPageAllowed ? 1 : 0.45 }]}
               >
-                <MaterialIcons name="splitscreen" color={colors.primary} size={17} />
-                <Text style={[styles.secondaryButtonText, { color: colors.primary }]}>{tr(isArabic, "كل صفحة في ملف مستقل", "One file per page")}</Text>
+                <MaterialIcons name="splitscreen" color={perPageAllowed ? colors.primary : colors.muted} size={17} />
+                <Text style={[styles.secondaryButtonText, { color: perPageAllowed ? colors.primary : colors.muted }]}>{tr(isArabic, "كل صفحة في ملف مستقل", "One file per page")}</Text>
               </Pressable>
+              {perPageAllowed ? null : (
+                <Text style={[styles.helper, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>
+                  {tr(
+                    isArabic,
+                    `غير متاح لأكثر من ${ONE_FILE_PER_PAGE_MAX_PAGES} صفحة، لأن كل صفحة تصبح ملفًا مستقلًا. اكتب نطاقات لتجميع الصفحات.`,
+                    `Not available above ${ONE_FILE_PER_PAGE_MAX_PAGES} pages, because every page becomes its own file. Use ranges to group pages.`,
+                  )}
+                </Text>
+              )}
+              </>
               ) : null}
-              <Text testID="cut-split-status" style={[styles.helper, { color: ranges ? colors.success : colors.error, textAlign: isArabic ? "right" : "left" }]}>
-                {ranges
-                  ? mode === "keep"
-                    ? tr(isArabic, `سيتم أخذ ${ranges.reduce((sum, range) => sum + range.to - range.from + 1, 0)} صفحة في ملف واحد`, `${ranges.reduce((sum, range) => sum + range.to - range.from + 1, 0)} page(s) will go into one file`)
-                    : tr(isArabic, `سيتم إنشاء ${ranges.length} ملف`, `${ranges.length} file(s) will be created`)
-                  : problem?.kind === "beyond"
-                    ? tr(isArabic, `الحد الأقصى ${problem.pageCount} صفحة، والصفحة ${problem.page} غير موجودة`, `The file has ${problem.pageCount} pages; page ${problem.page} does not exist`)
-                    : tr(isArabic, "اكتب نطاقات صحيحة ضمن عدد الصفحات", "Enter valid ranges within the page count")}
+              <Text testID="cut-split-status" style={[styles.helper, { color: ranges && !tooManyFiles ? colors.success : colors.error, textAlign: isArabic ? "right" : "left" }]}>
+                {tooManyFiles && ranges
+                  ? tr(isArabic, `هذا التقسيم ينتج ${ranges.length} ملفًا، والحد الأقصى ${MAX_SPLIT_FILES} ملفًا. اجمع الصفحات في نطاقات أقل.`, `This split would write ${ranges.length} files; the limit is ${MAX_SPLIT_FILES}. Use fewer ranges.`)
+                  : ranges
+                    ? mode === "keep"
+                      ? tr(isArabic, `سيتم أخذ ${ranges.reduce((sum, range) => sum + range.to - range.from + 1, 0)} صفحة في ملف واحد`, `${ranges.reduce((sum, range) => sum + range.to - range.from + 1, 0)} page(s) will go into one file`)
+                      : tr(isArabic, `سيتم إنشاء ${ranges.length} ملف`, `${ranges.length} file(s) will be created`)
+                    : problem?.kind === "beyond"
+                      ? tr(isArabic, `الحد الأقصى ${problem.pageCount} صفحة، والصفحة ${problem.page} غير موجودة`, `The file has ${problem.pageCount} pages; page ${problem.page} does not exist`)
+                      : tr(isArabic, "اكتب نطاقات صحيحة ضمن عدد الصفحات", "Enter valid ranges within the page count")}
               </Text>
             </>
           ) : (
