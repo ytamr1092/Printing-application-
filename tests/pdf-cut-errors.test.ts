@@ -38,3 +38,12 @@ describe("telling a cancel apart from a failure", () => {
     expect(isCutCancelled(undefined)).toBe(false);
   });
 });
+
+import { technicalDetail } from "../shared/pdf-cut-errors";
+describe("technicalDetail", () => {
+  it("joins code and message and trims long text", () => {
+    expect(technicalDetail({ code: "PDF_OPEN_FAILED", message: "SecurityException: denied" })).toBe("PDF_OPEN_FAILED SecurityException: denied");
+    expect(technicalDetail("x".repeat(500)).length).toBe(160);
+    expect(technicalDetail(null)).toBe("");
+  });
+});

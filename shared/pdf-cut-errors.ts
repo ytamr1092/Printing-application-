@@ -52,3 +52,9 @@ export function classifyCutError(error: unknown): CutErrorKind {
   if (/native_unavailable/.test(text)) return "native-missing";
   return "unknown";
 }
+
+/** A short technical line (error class and message) so an unexpected failure can be reported precisely. */
+export function technicalDetail(error: unknown, max = 160): string {
+  const text = textOf(error).replace(/\s+/g, " ").trim();
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}

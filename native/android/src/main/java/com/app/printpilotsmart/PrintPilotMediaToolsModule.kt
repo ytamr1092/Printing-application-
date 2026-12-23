@@ -8,6 +8,7 @@ import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
 import android.media.ExifInterface
 import android.net.Uri
+import android.util.Log
 import android.os.ParcelFileDescriptor
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
@@ -86,6 +87,14 @@ class PrintPilotMediaToolsModule(private val context: ReactApplicationContext) :
   }
 
   /** format: "jpeg" or "png"; quality 1..100 (JPEG only); maxSide 0 keeps the original size. */
+  private val TAG = "PrintPilotMedia"
+
+  /** "ClassName: message" so a failure says what kind of error it was, not just a blank text. */
+  private fun describe(error: Throwable, fallback: String): String {
+    val detail = error.message?.takeIf { it.isNotBlank() } ?: fallback
+    return "${error.javaClass.simpleName}: $detail"
+  }
+
   @ReactMethod
   fun convertImage(uri: String, format: String, quality: Int, maxSide: Int, promise: Promise) {
     worker.execute {
@@ -138,7 +147,8 @@ class PrintPilotMediaToolsModule(private val context: ReactApplicationContext) :
         result.putDouble("bytes", out.length().toDouble())
         promise.resolve(result)
       } catch (error: Throwable) {
-        promise.reject("IMAGE_CONVERT_FAILED", error.message ?: "Image conversion failed", error)
+        Log.e(TAG, "IMAGE_CONVERT_FAILED", error)
+        promise.reject("IMAGE_CONVERT_FAILED", describe(error, "Image conversion failed"), error)
       }
     }
   }
@@ -159,7 +169,8 @@ class PrintPilotMediaToolsModule(private val context: ReactApplicationContext) :
           descriptor.close()
         }
       } catch (error: Throwable) {
-        promise.reject("PDF_OPEN_FAILED", error.message ?: "Cannot open this PDF (it may be password protected)", error)
+        Log.e(TAG, "PDF_OPEN_FAILED", error)
+        promise.reject("PDF_OPEN_FAILED", describe(error, "Cannot open this PDF (it may be password protected)"), error)
       }
     }
   }
@@ -191,7 +202,8 @@ class PrintPilotMediaToolsModule(private val context: ReactApplicationContext) :
         output.save(file)
         promise.resolve(Uri.fromFile(file).toString())
       } catch (error: Throwable) {
-        promise.reject("PDF_EXTRACT_FAILED", error.message ?: "Cannot cut this PDF", error)
+        Log.e(TAG, "PDF_EXTRACT_FAILED", error)
+        promise.reject("PDF_EXTRACT_FAILED", describe(error, "Cannot cut this PDF"), error)
       } finally {
         try { output?.close() } catch (_: Throwable) {}
         try { source?.close() } catch (_: Throwable) {}
@@ -239,7 +251,8 @@ class PrintPilotMediaToolsModule(private val context: ReactApplicationContext) :
           descriptor.close()
         }
       } catch (error: Throwable) {
-        promise.reject("PDF_RENDER_FAILED", error.message ?: "Cannot render this PDF page", error)
+        Log.e(TAG, "PDF_RENDER_FAILED", error)
+        promise.reject("PDF_RENDER_FAILED", describe(error, "Cannot render this PDF page"), error)
       }
     }
   }
