@@ -14,6 +14,10 @@ import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
+import com.facebook.react.bridge.ReadableArray
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.io.MemoryUsageSetting
+import com.tom_roush.pdfbox.pdmodel.PDDocument
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
@@ -156,6 +160,41 @@ class PrintPilotMediaToolsModule(private val context: ReactApplicationContext) :
         }
       } catch (error: Throwable) {
         promise.reject("PDF_OPEN_FAILED", error.message ?: "Cannot open this PDF (it may be password protected)", error)
+      }
+    }
+  }
+
+  /**
+   * Copies the given 1-based page ranges ([[from, to], ...]) of a PDF into a new PDF in the app cache.
+   * The source is read through temporary files, not memory, so very large documents (hundreds of MB,
+   * thousands of pages) can be cut. Resolves with the new file:// URI.
+   */
+  @ReactMethod
+  fun extractPdfPages(uri: String, ranges: ReadableArray, promise: Promise) {
+    worker.execute {
+      var source: PDDocument? = null
+      var output: PDDocument? = null
+      try {
+        PDFBoxResourceLoader.init(context)
+        source = PDDocument.load(localFile(uri), MemoryUsageSetting.setupTempFileOnly())
+        if (source.isEncrypted) throw IOException("ENCRYPTED")
+        val total = source.numberOfPages
+        output = PDDocument(MemoryUsageSetting.setupTempFileOnly())
+        for (index in 0 until ranges.size()) {
+          val range = ranges.getArray(index) ?: continue
+          val from = range.getInt(0)
+          val to = range.getInt(1)
+          if (from < 1 || to < from || to > total) throw IOException("RANGE_OUT_OF_BOUNDS")
+          for (page in from..to) output.importPage(source.getPage(page - 1))
+        }
+        val file = File(context.cacheDir, "PrintPilot-Native-${UUID.randomUUID()}.pdf")
+        output.save(file)
+        promise.resolve(Uri.fromFile(file).toString())
+      } catch (error: Throwable) {
+        promise.reject("PDF_EXTRACT_FAILED", error.message ?: "Cannot cut this PDF", error)
+      } finally {
+        try { output?.close() } catch (_: Throwable) {}
+        try { source?.close() } catch (_: Throwable) {}
       }
     }
   }
