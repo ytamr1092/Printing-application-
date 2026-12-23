@@ -660,6 +660,10 @@ describe("tool workflow UI: drag from anywhere and the cut tool", () => {
     act(() => {
       renderer = create(React.createElement(ToolWorkflowScreen, props));
     });
+    expect(readText(renderer)).toContain("الحد الأقصى");
+    act(() => {
+      renderer.update(React.createElement(ToolWorkflowScreen, { ...props, settings: { cutMode: "split", cutRanges: "abc" } }));
+    });
     expect(readText(renderer)).toContain("اكتب نطاقات صحيحة");
   });
 
