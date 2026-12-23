@@ -42,7 +42,7 @@ import { scanFailureStatus, type WsdScanTaskUpdate } from "@/shared/wsd-scanner"
 import { fileBaseName, fileExtension, numberedFileName, sanitizeFileName } from "@/shared/file-name";
 import { type PreviewKind } from "@/shared/preview";
 import { buildNativeCuts } from "@/shared/pdf-native-cut";
-import { classifyCutError, isCutCancelled, type CutErrorKind } from "@/shared/pdf-cut-errors";
+import { classifyCutError, isCutCancelled, technicalDetail, type CutErrorKind } from "@/shared/pdf-cut-errors";
 import {
   estimatedOutputBytes,
   freeSpaceProblem,
@@ -2092,13 +2092,16 @@ export default function HomeScreen() {
   /** The message a failed cut deserves, chosen from what actually went wrong. */
   const cutErrorCopy = (error: unknown): { title: string; hint: string } => {
     const kind: CutErrorKind = classifyCutError(error);
+    const detail = technicalDetail(error);
+    const withDetail = (hint: string) =>
+      detail ? `${hint}\n${isArabic ? "التفاصيل الفنية" : "Technical detail"}: ${detail}` : hint;
     switch (kind) {
       case "encrypted":
         return { title: t.cutEncrypted, hint: t.cutEncryptedHint };
       case "range":
         return { title: t.cutBadRanges, hint: t.cutBadRangesHint };
       case "open":
-        return { title: t.cutOpenFailed, hint: t.cutOpenFailedHint };
+        return { title: t.cutOpenFailed, hint: withDetail(t.cutOpenFailedHint) };
       case "no-space":
         return { title: t.cutNoSpace, hint: t.cutNoSpaceHint };
       case "memory":
@@ -2107,7 +2110,7 @@ export default function HomeScreen() {
       case "native-missing":
         return { title: t.cutFailed, hint: updateAppMessage(isArabic) };
       default:
-        return { title: t.cutFailed, hint: t.cutHint };
+        return { title: t.cutFailed, hint: withDetail(t.cutHint) };
     }
   };
   const reportCutFailure = (error: unknown) => {
