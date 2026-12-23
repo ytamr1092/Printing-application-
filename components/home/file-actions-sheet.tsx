@@ -13,12 +13,10 @@ type Props = {
   onClose: () => void;
   onShare: (file: SheetFile) => void;
   onUseIn: (target: TransferTarget, file: SheetFile) => void;
-  /** The starting point asks "what do you want to do with it?" and has no use for a share row. */
-  mode?: "actions" | "start";
 };
 
 /** One place to act on any finished file: share it, or open it in any tool that can take it. */
-export function FileActionsSheet({ file, isArabic, colors, onClose, onShare, onUseIn, mode = "actions" }: Props) {
+export function FileActionsSheet({ file, isArabic, colors, onClose, onShare, onUseIn }: Props) {
   if (!file) return null;
   const targets = workflowTransferTargets("", { uri: file.uri, mimeType: file.mimeType });
   return (
@@ -31,10 +29,7 @@ export function FileActionsSheet({ file, isArabic, colors, onClose, onShare, onU
             <MaterialIcons name="close" color={colors.muted} size={22} />
           </Pressable>
         </View>
-        {mode === "start" ? (
-          <Text style={[styles.section, { color: colors.foreground, textAlign: isArabic ? "right" : "left" }]}>{isArabic ? "ماذا تريد أن تفعل بهذا الملف؟" : "What do you want to do with this file?"}</Text>
-        ) : null}
-        {mode === "start" ? null : <Pressable
+        <Pressable
           accessibilityRole="button"
           onPress={() => {
             onClose();
@@ -44,11 +39,8 @@ export function FileActionsSheet({ file, isArabic, colors, onClose, onShare, onU
         >
           <MaterialIcons name="share" color={colors.primary} size={20} />
           <Text style={[styles.rowText, { color: colors.foreground, textAlign: isArabic ? "right" : "left" }]}>{isArabic ? "مشاركة الملف" : "Share file"}</Text>
-        </Pressable>}
-        {targets.length && mode !== "start" ? <Text style={[styles.section, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>{isArabic ? "فتح في أداة" : "Open in a tool"}</Text> : null}
-        {mode === "start" && !targets.length ? (
-          <Text style={[styles.rowText, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>{isArabic ? "هذا النوع من الملفات غير مدعوم. اختر ملف PDF أو صورة JPG أو PNG." : "This file type is not supported. Choose a PDF, or a JPG or PNG image."}</Text>
-        ) : null}
+        </Pressable>
+        {targets.length ? <Text style={[styles.section, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>{isArabic ? "فتح في أداة" : "Open in a tool"}</Text> : null}
         {targets.map((target) => (
           <Pressable
             key={target}
