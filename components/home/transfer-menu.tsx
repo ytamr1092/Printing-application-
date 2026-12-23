@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Dimensions, Modal, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/app-text";
 import { TRANSFER_LABELS, type TransferTarget } from "@/shared/media-tools";
 
@@ -11,47 +11,74 @@ type Props = {
   colors: { primary: string; border: string; surface: string; foreground: string };
 };
 
-/** One "Send to another tool" button; its rounded list of tools opens right above it. */
+type Anchor = { x: number; width: number; bottom: number };
+
+/**
+ * One "Send to another tool" button. Its list of tools floats in a rounded box right above the button,
+ * over the rest of the screen, and closes when you tap outside it.
+ */
 export function TransferMenu({ targets, isArabic, onSelect, colors }: Props) {
-  const [open, setOpen] = useState(false);
+  const buttonRef = useRef<any>(null);
+  const [anchor, setAnchor] = useState<Anchor | null>(null);
   if (!targets.length) return null;
+
+  const open = () => {
+    const node = buttonRef.current;
+    if (node?.measureInWindow) {
+      node.measureInWindow((x: number, y: number, width: number) => {
+        setAnchor({ x, width, bottom: Dimensions.get("window").height - y + 8 });
+      });
+    } else {
+      setAnchor({ x: 16, width: Dimensions.get("window").width - 32, bottom: 120 });
+    }
+  };
+
   return (
-    <View style={styles.wrap}>
-      {open ? (
-        <View testID="transfer-menu" style={[styles.menu, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          {targets.map((target) => (
-            <Pressable
-              key={target}
-              accessibilityRole="button"
-              onPress={() => {
-                setOpen(false);
-                onSelect(target);
-              }}
-              style={styles.item}
-            >
-              <Text style={[styles.itemText, { color: colors.foreground, textAlign: isArabic ? "right" : "left" }]}>{TRANSFER_LABELS[target][isArabic ? 0 : 1]}</Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
+    <View>
       <Pressable
+        ref={buttonRef}
+        collapsable={false}
         accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        onPress={() => setOpen((value) => !value)}
+        accessibilityState={{ expanded: !!anchor }}
+        onPress={open}
         style={[styles.button, { borderColor: colors.primary }]}
       >
-        <MaterialIcons name={open ? "expand-more" : "expand-less"} color={colors.primary} size={20} />
+        <MaterialIcons name="expand-less" color={colors.primary} size={20} />
         <Text style={[styles.buttonText, { color: colors.primary }]}>{isArabic ? "مشاركة إلى أداة أخرى" : "Send to another tool"}</Text>
       </Pressable>
+      {anchor ? (
+        <Modal transparent animationType="fade" visible onRequestClose={() => setAnchor(null)}>
+          <Pressable accessibilityRole="button" accessibilityLabel={isArabic ? "إغلاق" : "Close"} onPress={() => setAnchor(null)} style={styles.backdrop} />
+          <View
+            testID="transfer-menu"
+            style={[styles.menu, { left: anchor.x, width: anchor.width, bottom: anchor.bottom, backgroundColor: colors.surface, borderColor: colors.border }]}
+          >
+            {targets.map((target, index) => (
+              <Pressable
+                key={target}
+                accessibilityRole="button"
+                onPress={() => {
+                  setAnchor(null);
+                  onSelect(target);
+                }}
+                style={[styles.item, index > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border } : null]}
+              >
+                <Text style={[styles.itemText, { color: colors.foreground, textAlign: isArabic ? "right" : "left" }]}>{TRANSFER_LABELS[target][isArabic ? 0 : 1]}</Text>
+                <MaterialIcons name={isArabic ? "chevron-left" : "chevron-right"} color={colors.primary} size={22} />
+              </Pressable>
+            ))}
+          </View>
+        </Modal>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 6 },
-  menu: { borderWidth: 1, borderRadius: 16, paddingVertical: 4, overflow: "hidden" },
-  item: { paddingHorizontal: 16, paddingVertical: 12 },
-  itemText: { fontSize: 15, fontWeight: "700" },
+  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "#00000066" },
+  menu: { position: "absolute", borderWidth: 1, borderRadius: 24, paddingVertical: 6, overflow: "hidden", elevation: 12 },
+  item: { flexDirection: "row", alignItems: "center", paddingHorizontal: 20, paddingVertical: 15, gap: 10 },
+  itemText: { flex: 1, fontSize: 17, fontWeight: "800" },
   button: { borderWidth: 1, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   buttonText: { fontSize: 14, fontWeight: "800" },
 });
