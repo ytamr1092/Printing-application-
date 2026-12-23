@@ -1,10 +1,11 @@
 import React from "react";
 import { View } from "react-native";
 import { Icon } from "@/components/home/home-parts";
-import { SectionHeader, Tile, TileGrid } from "@/design-system/components";
+import { Button, SectionHeader, Tile, TileGrid } from "@/design-system/components";
 import { useColors } from "@/hooks/use-colors";
 
 type Labels = {
+  startWithFile: string;
   quick: string;
   pdf: string;
   pdfHint: string;
@@ -30,6 +31,7 @@ type Props = {
   onOpenId: () => void;
   onOpenResults: () => void;
   onOpenAi: () => void;
+  onStartWithFile: () => void;
 };
 
 /** Presents the home hero and quick actions; navigation remains owned by HomeScreen. */
@@ -43,10 +45,14 @@ export function HomeQuickActions({
   onOpenId,
   onOpenResults,
   onOpenAi,
+  onStartWithFile,
 }: Props) {
 
   return (
     <View style={visible ? undefined : { display: "none" }}>
+      <View testID="start-with-file" style={{ marginBottom: 16 }}>
+        <Button title={labels.startWithFile} onPress={onStartWithFile} icon={<Icon name="upload-file" color="#fff" size={20} />} />
+      </View>
       <SectionHeader>{labels.quick}</SectionHeader>
       <TileGrid>
         <Tile
