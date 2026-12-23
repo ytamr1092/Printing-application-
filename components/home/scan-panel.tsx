@@ -1,10 +1,10 @@
 import React from "react";
-import { Pressable, View } from "react-native";
-import { Text, TextInput } from "@/components/app-text";
-import { FONT_SIZE } from "@/constants/typography";
+import { View } from "react-native";
+import { Text } from "@/components/app-text";
+import { Button, Card, Field, Pill, SectionTitle, Segmented } from "@/design-system/components";
 import { useColors } from "@/hooks/use-colors";
 import type { WorkflowResult } from "@/components/tool-workflow-screen";
-import { Icon, SettingPills } from "./home-parts";
+import { Icon } from "./home-parts";
 import { TransferMenu } from "./transfer-menu";
 import type { TransferTarget } from "@/shared/media-tools";
 import { styles } from "./home-styles";
@@ -129,175 +129,93 @@ export function ScanPanel({
   onShare,
 }: ScanPanelProps) {
   const colors = useColors();
-  const outlined = [styles.workspacePrimary, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }];
   const toggle = (label: string, on: boolean, onPress: () => void) => (
-    <Pressable onPress={onPress} style={[styles.settingToggle, { borderColor: colors.border }]}>
-      <Text style={{ color: on ? colors.primary : colors.muted, fontWeight: "800", fontSize: FONT_SIZE.secondary }}>
-        {label}: {on ? labels.enabled : labels.disabled}
-      </Text>
-    </Pressable>
+    <Pill label={`${label}: ${on ? labels.enabled : labels.disabled}`} selected={on} onPress={onPress} />
+  );
+  const choice = <T extends string>(
+    label: string,
+    options: { value: T; label: string }[],
+    value: T,
+    onChange: (value: T) => void,
+  ) => (
+    <>
+      <Text style={[styles.settingLabel, { color: colors.muted }]}>{label}</Text>
+      <Segmented label={label} options={options} value={value} onChange={onChange} />
+    </>
   );
   return (
     <View style={styles.workspacePanel} testID="scan-panel">
       {deviceSelector}
-      <Pressable
-        accessibilityRole="button"
-        disabled={discovering}
-        onPress={onRunDiagnosis}
-        style={[
-          styles.workspacePrimary,
-          { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, opacity: discovering ? 0.6 : 1 },
-        ]}
-      >
-        <Icon name="search" color={colors.foreground} size={18} />
-        <Text style={[styles.printButtonText, { color: colors.foreground }]}>{labels.diagnosisTitle}</Text>
-      </Pressable>
+      <Button variant="quiet" title={labels.diagnosisTitle} disabled={discovering} onPress={onRunDiagnosis} icon={<Icon name="search" color={colors.foreground} size={18} />} />
       {hasDiagnosisReport && (
         <>
-          <Pressable
-            accessibilityRole="button"
-            onPress={onShareDiagnosis}
-            style={[styles.workspacePrimary, { backgroundColor: colors.surface, borderColor: colors.success, borderWidth: 1 }]}
-          >
-            <Icon name="share" color={colors.success} size={18} />
-            <Text style={[styles.printButtonText, { color: colors.success }]}>{labels.diagnosisReportShare}</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={onCopyDiagnosis} style={outlined}>
-            <Icon name="content-copy" color={colors.foreground} size={18} />
-            <Text style={[styles.printButtonText, { color: colors.foreground }]}>{labels.diagnosisReportCopy}</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={onClearDiagnosisHistory} style={outlined}>
-            <Icon name="delete-outline" color={colors.muted} size={18} />
-            <Text style={[styles.printButtonText, { color: colors.muted }]}>{labels.diagnosisHistoryClear}</Text>
-          </Pressable>
+          <Button variant="quiet" title={labels.diagnosisReportShare} onPress={onShareDiagnosis} icon={<Icon name="share" color={colors.success} size={18} />} />
+          <Button variant="quiet" title={labels.diagnosisReportCopy} onPress={onCopyDiagnosis} icon={<Icon name="content-copy" color={colors.foreground} size={18} />} />
+          <Button variant="quiet" title={labels.diagnosisHistoryClear} onPress={onClearDiagnosisHistory} icon={<Icon name="delete-outline" color={colors.muted} size={18} />} />
         </>
       )}
-      <Pressable
-        accessibilityRole="button"
-        disabled={processing}
-        onPress={onImportScans}
-        style={[
-          styles.workspacePrimary,
-          { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, opacity: processing ? 0.6 : 1 },
-        ]}
-      >
-        <Icon name="search" color={colors.foreground} size={18} />
-        <Text style={[styles.printButtonText, { color: colors.foreground }]}>{labels.importScans}</Text>
-      </Pressable>
-      <View style={[styles.advancedCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Text style={[styles.advancedTitle, { color: colors.foreground }]}>{labels.advanced}</Text>
-        <Text style={[styles.settingLabel, { color: colors.muted }]}>{labels.scanSource}</Text>
-        <SettingPills
-          values={[
-            { value: "glass", label: labels.glass },
-            { value: "adf", label: labels.adf },
-          ]}
-          selected={source}
-          colors={colors}
-          onSelect={(value) => onSelectSource(value as ScanSource)}
-        />
-        <Text style={[styles.settingLabel, { color: colors.muted }]}>{labels.outputFormat}</Text>
-        <SettingPills
-          values={[
-            { value: "pdf", label: "PDF" },
-            { value: "jpg", label: "JPG" },
-            { value: "png", label: "PNG" },
-          ]}
-          selected={format}
-          colors={colors}
-          onSelect={(value) => onChangeFormat(value as ScanFormat)}
-        />
-        <Text style={[styles.settingLabel, { color: colors.muted }]}>{labels.dpi}</Text>
-        <SettingPills
-          values={[
-            { value: "200", label: "200" },
-            { value: "300", label: "300" },
-            { value: "600", label: "600" },
-          ]}
-          selected={dpi}
-          colors={colors}
-          onSelect={onChangeDpi}
-        />
-        <Text style={[styles.settingLabel, { color: colors.muted }]}>{labels.colorMode}</Text>
-        <SettingPills
-          values={[
-            { value: "color", label: labels.scanColor },
-            { value: "bw", label: labels.scanBw },
-          ]}
-          selected={color}
-          colors={colors}
-          onSelect={(value) => onChangeColor(value as "color" | "bw")}
-        />
+      <Button variant="quiet" title={labels.importScans} disabled={processing} onPress={onImportScans} icon={<Icon name="search" color={colors.foreground} size={18} />} />
+      <Card>
+        <SectionTitle compact>{labels.advanced}</SectionTitle>
+        {choice<ScanSource>(labels.scanSource, [
+          { value: "glass", label: labels.glass },
+          { value: "adf", label: labels.adf },
+        ], source, onSelectSource)}
+        {choice<ScanFormat>(labels.outputFormat, [
+          { value: "pdf", label: "PDF" },
+          { value: "jpg", label: "JPG" },
+          { value: "png", label: "PNG" },
+        ], format, onChangeFormat)}
+        {choice(labels.dpi, [
+          { value: "200", label: "200" },
+          { value: "300", label: "300" },
+          { value: "600", label: "600" },
+        ], dpi, onChangeDpi)}
+        {choice<"color" | "bw">(labels.colorMode, [
+          { value: "color", label: labels.scanColor },
+          { value: "bw", label: labels.scanBw },
+        ], color, onChangeColor)}
         {toggle(labels.scanDuplex, duplex, onToggleDuplex)}
         {toggle(labels.deskew, deskew, onToggleDeskew)}
         {toggle(labels.removeBlanks, removeBlanks, onToggleRemoveBlanks)}
-      </View>
-      <View style={[styles.workspacePreviewCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      </Card>
+      <Card>
         <Icon name="document-scanner" color={colors.success} size={26} />
         <Text style={[styles.workspacePreviewTitle, { color: colors.foreground }]}>{labels.scannerSettings}</Text>
         <Text style={[styles.workspaceHint, { color: colors.muted }]}>
           {labels.dpi}: {dpi} · {color === "color" ? labels.scanColor : labels.scanBw} · {labels.adf}:{" "}
           {adf ? labels.enabled : labels.disabled}
         </Text>
-      </View>
+      </Card>
       {pageCount > 0 && !reviewOpen ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={onOpenReview}
-          style={[styles.workspacePrimary, { backgroundColor: colors.surface, borderColor: colors.primary, borderWidth: 1 }]}
-        >
-          <Icon name="grid-view" color={colors.primary} size={18} />
-          <Text style={[styles.printButtonText, { color: colors.primary }]}>
-            {labels.scanReviewOpen} ({pageCount})
-          </Text>
-        </Pressable>
+        <Button variant="quiet" title={`${labels.scanReviewOpen} (${pageCount})`} onPress={onOpenReview} icon={<Icon name="grid-view" color={colors.primary} size={18} />} />
       ) : null}
-      <Pressable
-        accessibilityRole="button"
-        disabled={processing || !hasTarget}
-        onPress={onStartScan}
-        style={[styles.workspacePrimary, { backgroundColor: colors.success, opacity: processing || !hasTarget ? 0.6 : 1 }]}
-      >
-        <Icon name="document-scanner" color="#fff" size={18} />
-        <Text style={styles.printButtonText}>{labels.startScan}</Text>
-      </Pressable>
+      <Button title={labels.startScan} disabled={processing || !hasTarget} onPress={onStartScan} icon={<Icon name="document-scanner" color="#fff" size={18} />} />
       {reportCard}
       {result ? (
-        <View style={[styles.advancedCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Card>
           <Text style={[styles.workspacePreviewTitle, { color: colors.success }]}>{result.title}</Text>
           {result.detail ? <Text style={[styles.workspaceHint, { color: colors.muted }]}>{result.detail}</Text> : null}
-          <TextInput
+          <Field
             testID="scan-file-name"
             accessibilityLabel={labels.fileNameLabel}
             value={fileName}
             onChangeText={onChangeFileName}
             placeholder={labels.fileNameLabel}
-            placeholderTextColor={colors.muted}
             autoCorrect={false}
-            style={[styles.workspaceInput, { color: colors.foreground, backgroundColor: colors.background, borderColor: colors.border }]}
           />
           <View style={{ flexDirection: "row", gap: 10 }}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={onSave}
-              style={[styles.workspacePrimary, { flex: 1, backgroundColor: colors.primaryFill }]}
-            >
-              <Icon name="save-alt" color="#fff" size={18} />
-              <Text style={styles.printButtonText}>{labels.saveToDevice}</Text>
-            </Pressable>
+            <View style={{ flex: 1 }}>
+              <Button title={labels.saveToDevice} onPress={onSave} icon={<Icon name="save-alt" color="#fff" size={18} />} />
+            </View>
             {(result.uris?.length ?? 0) > 1 ? null : (
-              <Pressable
-                accessibilityRole="button"
-                onPress={onShare}
-                style={[styles.workspacePrimary, { flex: 1, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}
-              >
-                <Icon name="share" color={colors.primary} size={18} />
-                <Text style={[styles.printButtonText, { color: colors.primary }]}>{labels.shareFile}</Text>
-              </Pressable>
+              <View style={{ flex: 1 }}>
+                <Button variant="quiet" title={labels.shareFile} onPress={onShare} icon={<Icon name="share" color={colors.primary} size={18} />} />
+              </View>
             )}
           </View>
           {onUseIn ? <TransferMenu targets={transferTargets} isArabic={isArabic} onSelect={onUseIn} colors={colors} /> : null}
-        </View>
+        </Card>
       ) : null}
     </View>
   );
