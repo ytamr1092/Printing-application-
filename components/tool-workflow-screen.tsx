@@ -20,7 +20,7 @@ import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { PdfDocumentPreview } from "@/components/pdf-document-preview";
 import { useDragReorder } from "@/components/use-drag-reorder";
 import { useColors } from "@/hooks/use-colors";
-import { eachPageRanges, FULL_CROP_RECT, parsePageRanges, type CropRect } from "@/shared/pdf-cut";
+import { eachPageRanges, FULL_CROP_RECT, parsePageRanges, rangeProblem, type CropRect } from "@/shared/pdf-cut";
 import { fileBaseName } from "@/shared/file-name";
 import { NUMBER_FORMAT_PRESETS } from "@/shared/numbering";
 import { paperOptions } from "@/shared/print-options";
@@ -258,7 +258,6 @@ function WorkflowFileRow({
               style={[styles.dragHandle, { backgroundColor: `${colors.primary}12` }]}
             >
               <MaterialIcons name="drag-indicator" color={colors.primary} size={22} />
-              <Text style={[styles.fileDragLabel, { color: colors.primary }]}>{tr(isArabic, "اسحب", "Drag")}</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel={tr(isArabic, "إزالة الملف", "Remove file")} onPress={onRemove} style={styles.iconButton}>
               <MaterialIcons name="close" color={colors.error} size={18} />
@@ -346,7 +345,6 @@ function WorkflowPageRow({
           style={[styles.pageDragHandle, { backgroundColor: `${colors.primary}14` }]}
         >
           <MaterialIcons name="drag-indicator" color={colors.primary} size={22} />
-          <Text style={[styles.pageDragLabel, { color: colors.primary }]}>{tr(isArabic, "اسحب", "Drag")}</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={tr(isArabic, "تدوير الصفحة", "Rotate page")} onPress={() => onRotate(edit.sourcePage)} style={styles.pageActionButton}>
           <MaterialIcons name="rotate-90-degrees-ccw" color={colors.primary} size={17} />
@@ -626,6 +624,7 @@ export function ToolWorkflowScreen({
       const mode = value("cutMode", "keep");
       const total = pageCount ?? 0;
       const ranges = parsePageRanges(value("cutRanges"), total);
+      const problem = ranges ? null : rangeProblem(value("cutRanges"), total);
       return (
         <>
           {sectionTitle(tr(isArabic, "نوع القص", "Cut type"), "content-cut")}
@@ -664,7 +663,9 @@ export function ToolWorkflowScreen({
                   ? mode === "keep"
                     ? tr(isArabic, `سيتم أخذ ${ranges.reduce((sum, range) => sum + range.to - range.from + 1, 0)} صفحة في ملف واحد`, `${ranges.reduce((sum, range) => sum + range.to - range.from + 1, 0)} page(s) will go into one file`)
                     : tr(isArabic, `سيتم إنشاء ${ranges.length} ملف`, `${ranges.length} file(s) will be created`)
-                  : tr(isArabic, "اكتب نطاقات صحيحة ضمن عدد الصفحات", "Enter valid ranges within the page count")}
+                  : problem?.kind === "beyond"
+                    ? tr(isArabic, `الحد الأقصى ${problem.pageCount} صفحة، والصفحة ${problem.page} غير موجودة`, `The file has ${problem.pageCount} pages; page ${problem.page} does not exist`)
+                    : tr(isArabic, "اكتب نطاقات صحيحة ضمن عدد الصفحات", "Enter valid ranges within the page count")}
               </Text>
             </>
           ) : (
@@ -889,7 +890,6 @@ export function ToolWorkflowScreen({
           <View style={[styles.facesRow, { flexDirection: direction }]}>{face("front", frontUri)}{face("back", backUri)}</View>
         ) : (
           <>
-            <Text style={[styles.helper, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>{tr(isArabic, "ابدأ باختيار الملف أو الملفات. عند الخروج من هذه الأداة تُمسح ملفاتها ومعاينتها وتبدأ كل أداة من جديد.", "Choose one or more files to get started. Leaving this tool clears its files and preview, so each tool starts fresh.")}</Text>
             {kind === "images" ? (
               <View style={[styles.pickerOptionsRow, { flexDirection: direction }]}>
                 <Pressable accessibilityRole="button" onPress={() => onPickFiles("gallery")} style={[styles.pickButton, styles.pickerOption, { backgroundColor: colors.primaryFill, flexDirection: direction }]}>
@@ -904,7 +904,7 @@ export function ToolWorkflowScreen({
             ) : (
               <Pressable onPress={() => onPickFiles("files")} style={[styles.pickButton, { backgroundColor: colors.primaryFill, flexDirection: direction }]}>
                 <MaterialIcons name="add" color="#fff" size={20} />
-                <Text style={styles.pickButtonText}>{files.length ? tr(isArabic, "تغيير الملفات", "Change files") : tr(isArabic, "اختيار الملفات", "Choose files")}</Text>
+                <Text style={styles.pickButtonText}>{files.length ? tr(isArabic, "إضافة ملفات", "Add files") : tr(isArabic, "اختيار الملفات", "Choose files")}</Text>
               </Pressable>
             )}
             {files.length > 0 ? (
@@ -978,12 +978,6 @@ export function ToolWorkflowScreen({
         )}
       </View>
 
-      {(kind === "merge" || kind === "images") && files.length > 1 ? (
-        <View style={[styles.notice, { backgroundColor: `${colors.primary}10`, borderColor: `${colors.primary}30`, flexDirection: direction }]}>
-          <MaterialIcons name="drag-indicator" color={colors.primary} size={18} />
-          <Text style={[styles.noticeText, { color: colors.primary, textAlign: isArabic ? "right" : "left" }]}>{tr(isArabic, "اضغط مطولًا على أي مكان في الملف ثم اسحبه لأعلى أو لأسفل لترتيبه (أو اسحب المقبض مباشرة). حدّد صورة أو أكثر ثم دوّرها دفعة واحدة؛ سيُستخدم هذا الترتيب في الملف الناتج.", "Press and hold anywhere on a file, then drag it up or down to reorder (or drag the handle right away). Select one or more images and rotate them together; the same order is used in the output.")}</Text>
-        </View>
-      ) : null}
 
       {kind !== "id" && files.length > 0 ? (
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -998,7 +992,6 @@ export function ToolWorkflowScreen({
       {kind === "pages" && pageEdits.length > 0 ? (
         <View testID="workflow-page-editor" style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           {sectionTitle(tr(isArabic, "ترتيب صفحات الملف", "Reorder document pages"), "view-list")}
-          <Text style={[styles.helper, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>{tr(isArabic, "اضغط مطولًا على أي مكان في الصفحة ثم اسحبها لأعلى أو لأسفل (أو اسحب المقبض مباشرة). هذا الترتيب والتدوير والحذف يطبّق على الملف الناتج.", "Press and hold anywhere on a page, then drag it up or down (or drag the handle right away). This order, rotation, and deletion are applied to the output file.")}</Text>
           <ScrollView style={styles.pageEditList} contentContainerStyle={styles.pageEditRows} nestedScrollEnabled showsVerticalScrollIndicator>
             {pageEdits.map((edit, index) => (
               <WorkflowPageRow

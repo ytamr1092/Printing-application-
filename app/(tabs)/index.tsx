@@ -41,7 +41,8 @@ import { ScanFailure, diagnoseDevice, deviceFromRemembered, deviceRowFromLan, di
 import { scanFailureStatus, type WsdScanTaskUpdate } from "@/shared/wsd-scanner";
 import { fileBaseName, fileExtension, numberedFileName, sanitizeFileName } from "@/shared/file-name";
 import { type PreviewKind } from "@/shared/preview";
-import { displayedAspect, isValidCropRect, pagesToRanges, parsePageRanges, type CropRect } from "@/shared/pdf-cut";
+import { isTooLargeForPdfTools, tooLargeMessage } from "@/shared/file-limits";
+import { displayedAspect, isValidCropRect, pagesToRanges, parsePageRanges, rangeProblem, type CropRect } from "@/shared/pdf-cut";
 import { generatePdfPageThumbnail } from "@/shared/pdf-thumbnail";
 import { PageGridEditor, type GridItem } from "@/components/page-grid-editor";
 import { ScanReviewScreen } from "@/components/home/scan-review-screen";
@@ -2049,7 +2050,16 @@ export default function HomeScreen() {
     if (previewKind === "id") return createIdCardPdf();
   };
 
+  /** Stops a PDF that is too big for the in-app engine, with a clear message, before anything is read into memory. */
+  const rejectIfTooLarge = (size: number | undefined) => {
+    if (!isTooLargeForPdfTools(size)) return false;
+    setOperationProgress(null);
+    showError(t.errorTitle, tooLargeMessage(size as number, isArabic));
+    return true;
+  };
+
   const loadPageEditorPdf = async (asset: { uri: string; name: string; size?: number; mimeType?: string }) => {
+    if (rejectIfTooLarge(asset.size)) return;
     updateProgress(t.progressReading, 1);
     const sourceBase64 = await FileSystem.readAsStringAsync(
       asset.uri,
@@ -2174,6 +2184,7 @@ export default function HomeScreen() {
   };
 
   const loadCutFile = async (asset: { uri: string; name: string; size?: number; mimeType?: string }) => {
+    if (rejectIfTooLarge(asset.size)) return;
     updateProgress(t.progressReading, 1);
     const sourceBase64 = await FileSystem.readAsStringAsync(asset.uri, {
       encoding: FileSystem.EncodingType.Base64,
@@ -2261,7 +2272,15 @@ export default function HomeScreen() {
     }
     const ranges = parsePageRanges(cutRanges, cutFile.pages);
     if (cutMode !== "crop" && !ranges) {
-      showError(t.cutBadRanges, t.cutBadRangesHint);
+      const problem = rangeProblem(cutRanges, cutFile.pages);
+      showError(
+        t.cutBadRanges,
+        problem?.kind === "beyond"
+          ? isArabic
+            ? `الحد الأقصى ${problem.pageCount} صفحة، والصفحة ${problem.page} غير موجودة.`
+            : `The file has ${problem.pageCount} pages; page ${problem.page} does not exist.`
+          : t.cutBadRangesHint,
+      );
       return;
     }
     if (cutMode === "crop" && !isValidCropRect(cropRect)) {
@@ -2346,6 +2365,12 @@ export default function HomeScreen() {
           mimeType: asset.mimeType,
           ...(kind === "images" ? { rotation: 0 } : {}),
         }));
+      }
+      if (kind === "merge" && assets.some((asset) => rejectIfTooLarge(asset.size))) return;
+      // Picking more files adds to the ones already chosen (including a file sent from another tool).
+      if (previewKind === kind && pendingAssets.length) {
+        const known = new Set(pendingAssets.map((asset) => asset.uri));
+        assets = [...pendingAssets, ...assets.filter((asset) => !known.has(asset.uri))];
       }
       if (kind === "merge" && !canMergePdfs(assets.length)) {
         setOperationProgress(null);
@@ -2455,6 +2480,7 @@ export default function HomeScreen() {
         setOperationProgress(null);
         return;
       }
+      if (rejectIfTooLarge(result.assets[0].size)) return;
       updateProgress(t.progressReading, 1);
       const sourceBase64 = await FileSystem.readAsStringAsync(
         result.assets[0].uri,
