@@ -42,19 +42,17 @@ vi.mock("@/hooks/use-colors", () => ({
 }));
 
 // home-parts pulls in the whole home screen's helpers; the panel only needs these two.
+vi.mock("@/design-system/use-design-tokens", async () => {
+  const { createDesignTokens } = await import("../design-system");
+  const tokens = createDesignTokens("charcoal", "dark", false);
+  return { useDesignTokens: () => tokens };
+});
+
 vi.mock("../components/home/home-parts", async () => {
   const reactModule = await import("react");
   const ReactApi = reactModule.default ?? reactModule;
   return {
     Icon: ({ name }: { name: string }) => ReactApi.createElement("i", { "data-icon": name }),
-    SettingPills: ({ values, selected, onSelect }: { values: { value: string; label: string }[]; selected: string; onSelect: (value: string) => void }) =>
-      ReactApi.createElement(
-        "div",
-        { "data-selected": selected },
-        values.map((item) =>
-          ReactApi.createElement("a", { key: item.value, "data-pill": item.value, onClick: () => onSelect(item.value) }, item.label),
-        ),
-      ),
   };
 });
 
@@ -123,8 +121,8 @@ function setup(over: Partial<React.ComponentProps<typeof ScanPanel>> = {}) {
 
 const button = (renderer: ReturnType<typeof create>, text: string) =>
   renderer.root.findAllByType("button").find((node) => nodeText(node) === text);
-const pill = (renderer: ReturnType<typeof create>, value: string) =>
-  renderer.root.findAll((node) => node.props["data-pill"] === value)[0];
+const pill = (renderer: ReturnType<typeof create>, label: string) =>
+  renderer.root.findAllByType("button").find((node) => node.props.accessibilityRole === "radio" && nodeText(node) === label)!;
 const texts = (renderer: ReturnType<typeof create>) => renderer.root.findAllByType("span").map(nodeText);
 
 describe("Scan panel", () => {
@@ -138,10 +136,10 @@ describe("Scan panel", () => {
   it("lets the person choose the resolution and the colour mode", () => {
     const onChangeDpi = vi.fn();
     const { renderer, props } = setup({ onChangeDpi });
-    expect(pill(renderer, "300").parent!.props["data-selected"]).toBe("300");
+    expect(pill(renderer, "300").props.accessibilityState.selected).toBe(true);
     act(() => pill(renderer, "200").props.onClick());
     act(() => pill(renderer, "600").props.onClick());
-    act(() => pill(renderer, "bw").props.onClick());
+    act(() => pill(renderer, "B&W").props.onClick());
     expect(onChangeDpi.mock.calls).toEqual([["200"], ["600"]]);
     expect(props.onChangeColor).toHaveBeenCalledWith("bw");
     expect(texts(renderer)).toContain("Colour mode");
@@ -172,8 +170,8 @@ describe("Scan panel", () => {
 
   it("forwards source and format choices", () => {
     const { renderer, props } = setup();
-    act(() => pill(renderer, "adf").props.onClick());
-    act(() => pill(renderer, "png").props.onClick());
+    act(() => pill(renderer, "Feeder").props.onClick());
+    act(() => pill(renderer, "PNG").props.onClick());
     expect(props.onSelectSource).toHaveBeenCalledWith("adf");
     expect(props.onChangeFormat).toHaveBeenCalledWith("png");
   });
