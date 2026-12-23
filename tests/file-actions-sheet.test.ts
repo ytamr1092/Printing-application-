@@ -35,7 +35,7 @@ import { FileActionsSheet } from "../components/home/file-actions-sheet";
 
 const colors = { primary: "#00f", border: "#ccc", surface: "#fff", foreground: "#000", muted: "#777" };
 
-function render(file: { uri: string; name: string; mimeType?: string } | null, handlers: Record<string, any> = {}) {
+function render(file: { uri: string; name: string; mimeType?: string } | null, handlers: Record<string, any> = {}, mode?: "actions" | "start") {
   let renderer!: ReturnType<typeof create>;
   act(() => {
     renderer = create(
@@ -46,6 +46,7 @@ function render(file: { uri: string; name: string; mimeType?: string } | null, h
         onClose: handlers.onClose ?? vi.fn(),
         onShare: handlers.onShare ?? vi.fn(),
         onUseIn: handlers.onUseIn ?? vi.fn(),
+        mode,
       }),
     );
   });
@@ -84,5 +85,17 @@ describe("FileActionsSheet", () => {
     expect(shown).toContain("Images to PDF");
     expect(shown).toContain("Print");
     expect(shown).not.toContain("Split PDF");
+  });
+
+  it("as the starting point asks what to do, with no share row", () => {
+    const shown = texts(render({ uri: "file:///a.pdf", name: "a.pdf", mimeType: "application/pdf" }, {}, "start"));
+    expect(shown).toContain("What do you want to do with this file?");
+    expect(shown).toContain("Split PDF");
+    expect(shown).not.toContain("Share file");
+  });
+
+  it("says so when the chosen file type has no tool", () => {
+    const shown = texts(render({ uri: "file:///a.docx", name: "a.docx", mimeType: "application/msword" }, {}, "start"));
+    expect(shown).toContain("not supported");
   });
 });
