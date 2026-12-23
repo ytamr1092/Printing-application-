@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildNativeCuts } from "../shared/pdf-native-cut";
+import { CutCancelled } from "../shared/pdf-cut-errors";
 
 function harness() {
   const calls: number[][][] = [];
@@ -36,5 +37,34 @@ describe("native cuts for very large PDFs", () => {
 
   it("fails clearly when the native engine is missing (older build)", async () => {
     await expect(buildNativeCuts({ bridge: {}, uri: "u", mode: "keep", ranges: [{ from: 1, to: 1 }], folder: "f/", stamp: 1, move: async () => {} })).rejects.toThrow("NATIVE_UNAVAILABLE");
+  });
+
+  it("reports how many files are done out of the total", async () => {
+    const { bridge, move } = harness();
+    const seen: [number, number][] = [];
+    await buildNativeCuts({ bridge, uri: "u", mode: "split", ranges: [{ from: 1, to: 2 }, { from: 3, to: 4 }], folder: "f/", stamp: 1, move, onProgress: (done, total) => seen.push([done, total]) });
+    expect(seen).toEqual([[0, 2], [1, 2], [2, 2]]);
+  });
+
+  it("stops between files when the person cancels, and removes what it wrote", async () => {
+    const { bridge, calls, move } = harness();
+    const removed: string[] = [];
+    let done = 0;
+    await expect(
+      buildNativeCuts({
+        bridge,
+        uri: "u",
+        mode: "split",
+        ranges: [{ from: 1, to: 2 }, { from: 3, to: 4 }, { from: 5, to: 6 }],
+        folder: "f/",
+        stamp: 1,
+        move,
+        isCancelled: () => done >= 1,
+        remove: async (uri: string) => void removed.push(uri),
+        onEach: () => done++,
+      }),
+    ).rejects.toBeInstanceOf(CutCancelled);
+    expect(calls).toHaveLength(1);
+    expect(removed).toEqual(["f/PrintPilot-Part1-p1-2-1.pdf"]);
   });
 });

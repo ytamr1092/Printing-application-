@@ -529,6 +529,8 @@ export const styles = StyleSheet.create({
   progressLabel: { fontSize: FONT_SIZE.body, fontWeight: "700" },
   progressPercent: { fontSize: FONT_SIZE.title, fontWeight: "800" },
   progressClose: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  progressCancel: { minHeight: 38, paddingHorizontal: 20, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  progressCancelText: { fontSize: FONT_SIZE.secondary, fontWeight: "800" },
   progressHint: { fontSize: FONT_SIZE.caption, lineHeight: LINE_HEIGHT.caption },
   previewFileButton: {
     minHeight: 40,

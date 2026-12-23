@@ -71,14 +71,19 @@ export function OperationProgressBanner({
   isArabic,
   dismissLabel,
   hint,
+  cancelLabel,
   onDismiss,
+  onCancel,
 }: {
   progress: OperationProgress;
   colors: ReturnType<typeof useColors>;
   isArabic: boolean;
   hint: string;
   dismissLabel: string;
+  cancelLabel?: string;
   onDismiss: () => void;
+  /** Present only while the running work can be stopped. */
+  onCancel?: () => void;
 }) {
   const failed = progress.deviceState === "failed" || progress.deviceState === "canceled";
   const waiting = progress.deviceState === "awaiting-confirmation";
@@ -94,7 +99,11 @@ export function OperationProgressBanner({
     dismissRef.current();
     return undefined;
   }, [autoClose]);
-  const percent = progress.complete ? 100 : Math.round((Math.max(0, progress.stage - 1) / 3) * 100) + 10;
+  const percent = progress.complete
+    ? 100
+    : typeof progress.percent === "number"
+      ? Math.max(0, Math.min(99, Math.round(progress.percent)))
+      : Math.round((Math.max(0, progress.stage - 1) / 3) * 100) + 10;
   return (
     // While working the dimmed backdrop blocks taps; once settled the card stays but lets taps through.
     <View
@@ -124,6 +133,17 @@ export function OperationProgressBanner({
         ) : (
           <Text style={[styles.progressHint, { color: colors.muted, textAlign: "center" }]}>{hint}</Text>
         )}
+        {!settled && onCancel ? (
+          <Pressable
+            onPress={onCancel}
+            accessibilityRole="button"
+            accessibilityLabel={cancelLabel ?? "Cancel"}
+            testID="progress-cancel"
+            style={[styles.progressCancel, { borderColor: colors.border }]}
+          >
+            <Text style={[styles.progressCancelText, { color: colors.error }]}>{cancelLabel ?? "Cancel"}</Text>
+          </Pressable>
+        ) : null}
         {settled ? (
           <Pressable onPress={onDismiss} accessibilityRole="button" accessibilityLabel={dismissLabel} style={[styles.progressClose, { borderColor: colors.border }]}>
             <Icon name="close" color={colors.muted} size={20} />
