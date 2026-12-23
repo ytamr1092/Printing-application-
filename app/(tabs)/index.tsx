@@ -133,7 +133,6 @@ export default function HomeScreen() {
   const [diagnosisReportText, setDiagnosisReportText] = useState("");
   const [scanResult, setScanResult] = useState<WorkflowResult | null>(null);
   const [actionFile, setActionFile] = useState<SheetFile | null>(null);
-  const [startFile, setStartFile] = useState<SheetFile | null>(null);
   const [scanName, setScanName] = useState("");
   // Pages just scanned, waiting for the person to review them before saving.
   const [scanPages, setScanPages] = useState<ScanPage[]>([]);
@@ -1164,23 +1163,6 @@ export default function HomeScreen() {
   };
 
   // Brings scanned images made by another app (e.g. the printer maker's) into the scan review window.
-  /** One front door: pick any PDF or image, then choose which tool to use on it. */
-  const startWithFile = async () => {
-    try {
-      const result = await DocumentPicker.getDocumentAsync({
-        type: ["application/pdf", "image/jpeg", "image/png"],
-        multiple: false,
-        copyToCacheDirectory: true,
-      });
-      if (result.canceled || !result.assets?.length) return;
-      const asset = result.assets[0];
-      if (rejectIfTooLarge(asset.size)) return;
-      setStartFile({ uri: asset.uri, name: asset.name, size: asset.size ?? undefined, mimeType: asset.mimeType ?? undefined });
-    } catch (error) {
-      showError(isArabic ? "تعذر اختيار الملف" : "Could not pick the file", technicalDetail(error));
-    }
-  };
-
   const importScanImages = async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({
@@ -3245,15 +3227,6 @@ export default function HomeScreen() {
         />
       ) : null}
       <FileActionsSheet
-        mode="start"
-        file={startFile}
-        isArabic={isArabic}
-        colors={colors}
-        onClose={() => setStartFile(null)}
-        onShare={() => undefined}
-        onUseIn={(target, file) => void openResultInTool(target, [file])}
-      />
-      <FileActionsSheet
         file={actionFile}
         isArabic={isArabic}
         colors={colors}
@@ -3524,7 +3497,6 @@ export default function HomeScreen() {
           visible={workspace === "home"}
           colors={colors}
           labels={{
-            startWithFile: isArabic ? "ابدأ بملف: اختر ملفًا ثم اختر ما تفعله به" : "Start with a file: pick it, then choose what to do",
             quick: t.quick,
             pdf: t.workspacePdf,
             pdfHint: t.workspacePdfHint,
@@ -3545,7 +3517,6 @@ export default function HomeScreen() {
           onOpenId={() => startTool("id")}
           onOpenResults={() => setWorkspace("results")}
           onOpenAi={() => setWorkspace("ai")}
-          onStartWithFile={() => void startWithFile()}
         />
 
         {workspace !== "home" && (
