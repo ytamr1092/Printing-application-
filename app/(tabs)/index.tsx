@@ -57,7 +57,7 @@ import {
   updateAppMessage,
   type FileStat,
 } from "@/shared/file-limits";
-import { displayedAspect, isValidCropRect, pagesToRanges, parsePageRanges, rangeProblem, type CropRect } from "@/shared/pdf-cut";
+import { displayedAspect, isValidCropRect, pagesToRanges, parsePageRanges, rangeLimitMessage, rangeProblem, type CropRect } from "@/shared/pdf-cut";
 import { generatePdfPageThumbnail } from "@/shared/pdf-thumbnail";
 import { PageGridEditor, type GridItem } from "@/components/page-grid-editor";
 import { ScanReviewScreen } from "@/components/home/scan-review-screen";
@@ -1950,9 +1950,10 @@ export default function HomeScreen() {
           setOperationProgress(null);
           showError(
             isArabic ? "نطاق الصفحات غير صالح" : "Invalid page range",
-            isArabic
+            (prepared.pageCount ? rangeLimitMessage(printPages, prepared.pageCount, isArabic) : null) ??
+            (isArabic
               ? "اكتب نطاقًا داخل عدد صفحات الملف، مثل 1-3, 5، وتأكد أن الفردية/الزوجية تحتوي صفحات."
-              : "Enter a range within the file's page count, such as 1-3, 5, and make sure odd/even leaves some pages.",
+              : "Enter a range within the file's page count, such as 1-3, 5, and make sure odd/even leaves some pages."),
           );
           return;
         }
@@ -2818,7 +2819,8 @@ export default function HomeScreen() {
           setOperationProgress(null);
           showError(
             isArabic ? "نطاق الصفحات غير صالح" : "Invalid page range",
-            isArabic ? `اكتب نطاقًا داخل ${pages.total} صفحة، مثل 1-3, 5.` : `Enter a range within ${pages.total} pages, such as 1-3, 5.`,
+            rangeLimitMessage(extractPages, pages.total, isArabic) ??
+              (isArabic ? `اكتب نطاقًا داخل ${pages.total} صفحة، مثل 1-3, 5.` : `Enter a range within ${pages.total} pages, such as 1-3, 5.`),
           );
           return;
         }

@@ -161,6 +161,15 @@ export function rangeProblem(input: string, pageCount: number): { kind: "beyond"
   return { kind: "invalid" };
 }
 
+/** The sentence that tells the person the file's page count when a range goes past it; null when the range is fine or just not a range. */
+export function rangeLimitMessage(input: string, pageCount: number, arabic: boolean): string | null {
+  const problem = rangeProblem(input, pageCount);
+  if (!problem || problem.kind !== "beyond") return null;
+  return arabic
+    ? `الحد الأقصى ${problem.pageCount} صفحة، والصفحة ${problem.page} غير موجودة.`
+    : `The file has ${problem.pageCount} pages, and page ${problem.page} does not exist.`;
+}
+
 /** "1, 2, 3 ..." — one single-page file per page. */
 export function eachPageRanges(pageCount: number): string {
   return Array.from({ length: Math.max(0, pageCount) }, (_, i) => String(i + 1)).join(", ");

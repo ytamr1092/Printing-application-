@@ -14,7 +14,7 @@ export type PrintPdfOptions = {
 
 export type PrintPdfResult =
   | { ok: true; bytes: Uint8Array }
-  | { ok: false; reason: "empty-selection" };
+  | { ok: false; reason: "empty-selection"; pageCount: number };
 
 function layoutOf(options: Pick<PrintPdfOptions, "perSheet" | "booklet">) {
   const perSheet = (PER_SHEET_OPTIONS.find((n) => String(n) === options.perSheet) ?? 1) as PerSheet;
@@ -49,7 +49,7 @@ export async function preparePrintPdf(
     options.pages.trim() !== "" || options.parity !== "all" || options.reverse || needsImposition(layout);
   if (picksPages) {
     const selected = selectPrintPages(document.getPageCount(), options.pages, options.parity, options.reverse);
-    if (!selected || !selected.length) return { ok: false, reason: "empty-selection" };
+    if (!selected || !selected.length) return { ok: false, reason: "empty-selection", pageCount: document.getPageCount() };
     if (needsImposition(layout)) {
       document = await imposePdf(lib, document, { pages: selected, ...layout });
     } else {

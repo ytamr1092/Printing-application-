@@ -149,3 +149,13 @@ describe("rangeProblem", () => {
     expect(rangeProblem("abc", 10)).toEqual({ kind: "invalid" });
   });
 });
+
+import { rangeLimitMessage } from "../shared/pdf-cut";
+describe("rangeLimitMessage", () => {
+  it("tells the page count only when a page is past the end", () => {
+    expect(rangeLimitMessage("1-9", 5, true)).toBe("الحد الأقصى 5 صفحة، والصفحة 9 غير موجودة.");
+    expect(rangeLimitMessage("7", 5, false)).toBe("The file has 5 pages, and page 7 does not exist.");
+    expect(rangeLimitMessage("1-3", 5, true)).toBeNull();
+    expect(rangeLimitMessage("abc", 5, true)).toBeNull();
+  });
+});
