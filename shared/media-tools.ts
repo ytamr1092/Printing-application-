@@ -9,6 +9,8 @@ export type MediaToolsBridge = {
     maxSide: number,
   ): Promise<{ uri: string; width: number; height: number; bytes: number }>;
   pdfPageCount(uri: string): Promise<number>;
+  /** Native page extraction for very large PDFs (absent on older builds). Ranges are 1-based [from, to]; returns a file:// URI. */
+  extractPdfPages?(uri: string, ranges: number[][]): Promise<string>;
   renderPdfPage(
     uri: string,
     pageIndex: number,

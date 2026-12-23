@@ -21,6 +21,8 @@ export type CutFile = {
   name: string;
   pages: number;
   sizes: { width: number; height: number; rotation: number }[];
+  /** A very large file handled by the native engine (no crop, no page sizes). */
+  large?: boolean;
 };
 export const INITIAL_CROP_RECT: CropRect = { x: 0.1, y: 0.1, w: 0.8, h: 0.8 };
 

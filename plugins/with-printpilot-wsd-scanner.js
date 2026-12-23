@@ -1,6 +1,6 @@
 const fs = require("fs");
 const path = require("path");
-const { withDangerousMod, withMainApplication } = require("expo/config-plugins");
+const { withAppBuildGradle, withDangerousMod, withMainApplication } = require("expo/config-plugins");
 
 const PACKAGE_NAME = "com.app.printpilotsmart";
 const SOURCE_FILES = [
@@ -10,6 +10,18 @@ const SOURCE_FILES = [
 ];
 
 module.exports = function withPrintPilotWsdScanner(config) {
+  // Streaming PDF engine used to cut very large PDFs without loading them into memory.
+  config = withAppBuildGradle(config, (modConfig) => {
+    const dependency = "implementation 'com.tom-roush:pdfbox-android:2.0.27.0'";
+    if (!modConfig.modResults.contents.includes("pdfbox-android")) {
+      modConfig.modResults.contents = modConfig.modResults.contents.replace(
+        /dependencies\s*\{/,
+        `dependencies {\n    ${dependency}`,
+      );
+    }
+    return modConfig;
+  });
+
   config = withMainApplication(config, (modConfig) => {
     if (modConfig.modResults.language !== "kt") {
       throw new Error("PrintPilot WSD scanner currently requires Kotlin MainApplication");

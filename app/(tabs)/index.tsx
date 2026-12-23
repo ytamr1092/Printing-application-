@@ -41,6 +41,7 @@ import { ScanFailure, diagnoseDevice, deviceFromRemembered, deviceRowFromLan, di
 import { scanFailureStatus, type WsdScanTaskUpdate } from "@/shared/wsd-scanner";
 import { fileBaseName, fileExtension, numberedFileName, sanitizeFileName } from "@/shared/file-name";
 import { type PreviewKind } from "@/shared/preview";
+import { buildNativeCuts } from "@/shared/pdf-native-cut";
 import { isTooLargeForPdfTools, tooLargeMessage } from "@/shared/file-limits";
 import { displayedAspect, isValidCropRect, pagesToRanges, parsePageRanges, rangeProblem, type CropRect } from "@/shared/pdf-cut";
 import { generatePdfPageThumbnail } from "@/shared/pdf-thumbnail";
@@ -56,7 +57,7 @@ import { base64ToBytes, bytesToBase64, type NumberFont } from "@/shared/pdf-enco
 import { type NumberPosition, type NumberVertical, type NumberWhich, type NumberNumerals, type Workspace, type PickedAsset, type DeviceTaskStatus, type OperationProgress, type CutFile, INITIAL_CROP_RECT } from "@/components/home/home-types";
 import { Icon, OperationProgressBanner, NetworkDeviceSelector } from "@/components/home/home-parts";
 import { styles } from "@/components/home/home-styles";
-import { workflowTransferTargets, type TransferTarget } from "@/shared/media-tools";
+import { getMediaToolsBridge, workflowTransferTargets, type TransferTarget } from "@/shared/media-tools";
 import { FileActionsSheet, type SheetFile } from "@/components/home/file-actions-sheet";
 import { MediaToolsScreen, type MediaTool } from "@/components/home/media-tools-screen";
 import { WorkspaceHeader } from "@/components/home/workspace-header";
@@ -2184,25 +2185,40 @@ export default function HomeScreen() {
   };
 
   const loadCutFile = async (asset: { uri: string; name: string; size?: number; mimeType?: string }) => {
-    if (rejectIfTooLarge(asset.size)) return;
-    updateProgress(t.progressReading, 1);
-    const sourceBase64 = await FileSystem.readAsStringAsync(asset.uri, {
-      encoding: FileSystem.EncodingType.Base64,
-    });
-    updateProgress(t.progressProcessing, 2);
-    const { PDFDocument } = await loadPdfLib();
-    const document = await PDFDocument.load(base64ToBytes(sourceBase64));
-    const sizes = document.getPages().map((page: any) => {
-      const box = page.getCropBox();
-      return {
-        width: box.width as number,
-        height: box.height as number,
-        rotation: page.getRotation().angle as number,
-      };
-    });
-    const pages = sizes.length;
+    let sizes: { width: number; height: number; rotation: number }[] = [];
+    let pages = 0;
+    let large = false;
+    if (isTooLargeForPdfTools(asset.size)) {
+      // Very large file: the native engine counts pages and later cuts it without loading it into memory.
+      const bridge = await getMediaToolsBridge();
+      if (!bridge?.extractPdfPages) {
+        rejectIfTooLarge(asset.size);
+        return;
+      }
+      updateProgress(t.progressReading, 1);
+      pages = await bridge.pdfPageCount(asset.uri);
+      large = true;
+      setCutMode((mode) => (mode === "crop" ? "keep" : mode));
+    } else {
+      updateProgress(t.progressReading, 1);
+      const sourceBase64 = await FileSystem.readAsStringAsync(asset.uri, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+      updateProgress(t.progressProcessing, 2);
+      const { PDFDocument } = await loadPdfLib();
+      const document = await PDFDocument.load(base64ToBytes(sourceBase64));
+      sizes = document.getPages().map((page: any) => {
+        const box = page.getCropBox();
+        return {
+          width: box.width as number,
+          height: box.height as number,
+          rotation: page.getRotation().angle as number,
+        };
+      });
+      pages = sizes.length;
+    }
     const half = Math.ceil(pages / 2);
-    setCutFile({ uri: asset.uri, name: asset.name, pages, sizes });
+    setCutFile({ uri: asset.uri, name: asset.name, pages, sizes, large });
     setCutRanges(pages > 1 ? `1-${half}, ${half + 1}-${pages}` : "1");
     setCropPageIndex(0);
     setCropRect(INITIAL_CROP_RECT);
@@ -2240,7 +2256,7 @@ export default function HomeScreen() {
   };
 
   useEffect(() => {
-    if (previewKind !== "cut" || cutMode !== "crop" || !cutFile) {
+    if (previewKind !== "cut" || cutMode !== "crop" || !cutFile || cutFile.large) {
       setCropPreview(null);
       return;
     }
@@ -2287,14 +2303,33 @@ export default function HomeScreen() {
       showError(t.cutBadArea, t.cutBadAreaHint);
       return;
     }
+    if (cutFile.large && cutMode === "crop") {
+      showError(t.cutFailed, isArabic ? "قص جزء من الصفحة غير متاح للملفات الكبيرة. استخدم أخذ صفحات أو التقسيم." : "Cropping is not available for very large files. Use Keep pages or Split.");
+      return;
+    }
     setProcessing(true);
     updateProgress(t.progressReading, 1);
     try {
+      let outputs: string[];
+      if (cutFile.large && ranges && cutMode !== "crop") {
+        const bridge = await getMediaToolsBridge();
+        updateProgress(t.progressProcessing, 2);
+        outputs = await buildNativeCuts({
+          bridge: bridge as NonNullable<typeof bridge>,
+          uri: cutFile.uri,
+          mode: cutMode,
+          ranges,
+          folder: FileSystem.documentDirectory ?? FileSystem.cacheDirectory ?? "",
+          stamp: Date.now(),
+          move: (from, to) => FileSystem.moveAsync({ from, to }),
+          onEach: () => updateProgress(t.progressSaving, 3),
+        });
+      } else {
       const sourceBase64 = await FileSystem.readAsStringAsync(cutFile.uri, {
         encoding: FileSystem.EncodingType.Base64,
       });
       updateProgress(t.progressProcessing, 2);
-      const outputs = await buildCutFiles({
+      outputs = await buildCutFiles({
         pdfLib: await loadPdfLib(),
         sourceBase64,
         request:
@@ -2306,6 +2341,7 @@ export default function HomeScreen() {
         writeBase64: (uri, base64) => FileSystem.writeAsStringAsync(uri, base64, { encoding: FileSystem.EncodingType.Base64 }),
         onSaving: () => updateProgress(t.progressSaving, 3),
       });
+      }
       const outputName = outputs[0].split("/").pop() ?? cutFile.name;
       recordToolResult("cut", `${t.cutSuccess}: ${outputName}`, [outputName], {
         title: t.cutSuccess,
