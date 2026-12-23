@@ -139,3 +139,13 @@ describe("pagesToRanges", () => {
     expect(pagesToRanges([0, -1, 2.5, 4])).toBe("4");
   });
 });
+
+describe("rangeProblem", () => {
+  it("says which page is past the end, or that the text is invalid", async () => {
+    const { rangeProblem } = await import("../shared/pdf-cut");
+    expect(rangeProblem("1-3", 10)).toBeNull();
+    expect(rangeProblem("1-3, 12", 10)).toEqual({ kind: "beyond", page: 12, pageCount: 10 });
+    expect(rangeProblem("١٥", 10)).toEqual({ kind: "beyond", page: 15, pageCount: 10 });
+    expect(rangeProblem("abc", 10)).toEqual({ kind: "invalid" });
+  });
+});

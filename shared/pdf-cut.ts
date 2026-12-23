@@ -150,6 +150,17 @@ export function parsePageRanges(input: string, pageCount: number): PageRange[] |
   return ranges;
 }
 
+/** Why a page-range text is not usable: a page past the end of the file, or text that is not a range at all. */
+export function rangeProblem(input: string, pageCount: number): { kind: "beyond"; page: number; pageCount: number } | { kind: "invalid" } | null {
+  if (parsePageRanges(input, pageCount)) return null;
+  const normalized = input.replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660));
+  for (const number of normalized.match(/\d+/g) ?? []) {
+    const page = Number(number);
+    if (page > pageCount && pageCount > 0) return { kind: "beyond", page, pageCount };
+  }
+  return { kind: "invalid" };
+}
+
 /** "1, 2, 3 ..." — one single-page file per page. */
 export function eachPageRanges(pageCount: number): string {
   return Array.from({ length: Math.max(0, pageCount) }, (_, i) => String(i + 1)).join(", ");
