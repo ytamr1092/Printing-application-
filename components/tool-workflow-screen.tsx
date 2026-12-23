@@ -610,6 +610,17 @@ export function ToolWorkflowScreen({
             {tr(isArabic, `تُحفظ كل صفحة كصورة عالية الدقة. اترك النطاق فارغًا لكل الصفحات${pageCount ? ` (${pageCount})` : ""}.`, `Each page is saved as a high-resolution image. Leave the range empty for all pages${pageCount ? ` (${pageCount})` : ""}.`)}
           </Text>
           {field("extractPages", tr(isArabic, "نطاق الصفحات (اختياري)", "Page range (optional)"), "1-3, 5")}
+          <Text style={[styles.fieldLabel, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>{tr(isArabic, "الصيغة", "Format")}</Text>
+          {pills("pageImageFormat", [
+            { value: "png", label: tr(isArabic, "PNG (أعلى جودة)", "PNG (best quality)") },
+            { value: "jpeg", label: tr(isArabic, "JPG (حجم أصغر)", "JPG (smaller)") },
+          ])}
+          <Text style={[styles.fieldLabel, { color: colors.muted, textAlign: isArabic ? "right" : "left" }]}>{tr(isArabic, "الدقة", "Resolution")}</Text>
+          {pills("pageImageSize", [
+            { value: "standard", label: tr(isArabic, "عادية", "Standard") },
+            { value: "high", label: tr(isArabic, "عالية", "High") },
+            { value: "max", label: tr(isArabic, "قصوى", "Maximum") },
+          ])}
           {pageCount && rangeLimitMessage(value("extractPages"), pageCount, isArabic) ? (
             <Text testID="pageimages-limit" style={[styles.helper, { color: colors.error, textAlign: isArabic ? "right" : "left" }]}>
               {rangeLimitMessage(value("extractPages"), pageCount, isArabic)}
