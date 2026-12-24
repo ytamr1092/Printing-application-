@@ -1,8 +1,6 @@
-import { Pressable, View } from "react-native";
-import { Text } from "@/components/app-text";
+import React from "react";
 import { Icon } from "@/components/home/home-parts";
-import { styles } from "@/components/home/home-styles";
-import { useColors } from "@/hooks/use-colors";
+import { BottomNav } from "@/design-system/components";
 
 export type MainDestination = "home" | "print" | "scan" | "pdf";
 
@@ -24,59 +22,17 @@ const destinations: {
   { id: "pdf", icon: "picture-as-pdf", label: { ar: "PDF", en: "PDF" } },
 ];
 
-export function HomeBottomNav({
-  active,
-  isArabic,
-  bottomInset,
-  onSelect,
-}: Props) {
-  const colors = useColors();
-
+export function HomeBottomNav({ active, isArabic, bottomInset, onSelect }: Props) {
   return (
-    <View
-      accessibilityRole="tablist"
-      style={[
-        styles.bottomNav,
-        {
-          backgroundColor: colors.surface,
-          borderColor: colors.border,
-          paddingBottom: Math.max(bottomInset, 8),
-        },
-      ]}
-    >
-      {destinations.map((destination) => {
-        const selected = active === destination.id;
-        const label = destination.label[isArabic ? "ar" : "en"];
-        return (
-          <Pressable
-            key={destination.id}
-            accessibilityRole="tab"
-            accessibilityLabel={label}
-            accessibilityState={{ selected }}
-            onPress={() => onSelect(destination.id)}
-            style={({ pressed }) => [
-              styles.bottomNavItem,
-              selected && { backgroundColor: colors.brandMint },
-              pressed && { opacity: 0.76 },
-            ]}
-          >
-            <Icon
-              name={destination.icon}
-              color={selected ? colors.brandInk : colors.muted}
-              size={20}
-            />
-            <Text
-              style={[
-                styles.bottomNavLabel,
-                { color: selected ? colors.brandInk : colors.muted },
-              ]}
-              numberOfLines={1}
-            >
-              {label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
+    <BottomNav
+      active={active}
+      bottomInset={bottomInset}
+      onSelect={onSelect}
+      items={destinations.map((destination) => ({
+        id: destination.id,
+        label: destination.label[isArabic ? "ar" : "en"],
+        icon: (color: string) => <Icon name={destination.icon} color={color} size={20} />,
+      }))}
+    />
   );
 }

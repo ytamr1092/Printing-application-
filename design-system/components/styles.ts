@@ -230,3 +230,54 @@ export function sectionHeaderRuleStyle(t: DesignTokens) {
   const r = t.component.sectionHeader.rule;
   return { height: r.height, width: r.width, borderRadius: r.radius, backgroundColor: r.color } as const;
 }
+
+export function bottomNavStyle(t: DesignTokens, bottomInset: number) {
+  return {
+    flexDirection: t.dir.row,
+    alignItems: "center",
+    gap: 3,
+    marginHorizontal: 10,
+    marginBottom: 5,
+    paddingTop: 6,
+    paddingHorizontal: 6,
+    paddingBottom: Math.max(bottomInset, 8),
+    borderWidth: 1,
+    borderRadius: 23,
+    backgroundColor: t.color.surface.base,
+    borderColor: t.color.border.default,
+    ...t.elevations.raised,
+  } as const;
+}
+
+export function bottomNavItemStyle(t: DesignTokens, selected: boolean, pressed: boolean) {
+  return {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 54,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 3,
+    borderRadius: 17,
+    paddingHorizontal: 3,
+    backgroundColor: selected ? t.color.nav.fill : "transparent",
+    opacity: pressed ? 0.76 : 1,
+  } as const;
+}
+
+export function bottomNavInk(t: DesignTokens, selected: boolean) {
+  return selected ? t.color.nav.ink : t.color.text.muted;
+}
+
+export function backButtonStyle(t: DesignTokens, pressed: boolean) {
+  return {
+    flexDirection: t.dir.row,
+    alignItems: "center",
+    gap: 5,
+    minHeight: t.touch.compact,
+    borderRadius: t.radii.control,
+    borderWidth: 1,
+    borderColor: t.color.border.default,
+    paddingHorizontal: 10,
+    opacity: pressed ? 0.85 : 1,
+  } as const;
+}
