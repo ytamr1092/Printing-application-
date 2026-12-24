@@ -223,3 +223,16 @@ describe("Tile, TileGrid and SectionHeader", () => {
     expect({ ...pressed, transform: [], opacity: 1 }).toEqual({ ...rest, transform: [], opacity: 1 });
   });
 });
+
+import { bottomNavInk, bottomNavItemStyle, bottomNavStyle } from "../design-system/components/styles";
+describe("bottom navigation styles", () => {
+  const t = createDesignTokens("charcoal", "dark", true);
+  it("fills only the selected tab and keeps a minimum bottom gap", () => {
+    expect(bottomNavItemStyle(t, true, false).backgroundColor).toBe(t.color.nav.fill);
+    expect(bottomNavItemStyle(t, false, false).backgroundColor).toBe("transparent");
+    expect(bottomNavInk(t, true)).toBe(t.color.nav.ink);
+    expect(bottomNavInk(t, false)).toBe(t.color.text.muted);
+    expect(bottomNavStyle(t, 0).paddingBottom).toBe(8);
+    expect(bottomNavStyle(t, 30).paddingBottom).toBe(30);
+  });
+});

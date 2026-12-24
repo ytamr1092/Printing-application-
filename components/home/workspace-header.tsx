@@ -1,8 +1,6 @@
-import { Pressable, View } from "react-native";
-import { Text } from "@/components/app-text";
-import { useColors } from "@/hooks/use-colors";
+import React from "react";
+import { ScreenHeader } from "@/design-system/components";
 import { Icon } from "./home-parts";
-import { styles } from "./home-styles";
 
 type WorkspaceHeaderProps = {
   title: string;
@@ -12,44 +10,14 @@ type WorkspaceHeaderProps = {
   onBack: () => void;
 };
 
-export function WorkspaceHeader({
-  title,
-  hint,
-  backLabel,
-  isArabic,
-  onBack,
-}: WorkspaceHeaderProps) {
-  const colors = useColors();
-
+export function WorkspaceHeader({ title, hint, backLabel, isArabic, onBack }: WorkspaceHeaderProps) {
   return (
-    <View
-      style={[
-        styles.workspaceHeader,
-        { flexDirection: "row" },
-      ]}
-    >
-      <Pressable
-        accessibilityRole="button"
-        onPress={onBack}
-        style={[styles.backButton, { borderColor: colors.border }]}
-      >
-        <Icon
-          name={isArabic ? "arrow-forward" : "arrow-back"}
-          color={colors.foreground}
-          size={19}
-        />
-        <Text style={[styles.backButtonText, { color: colors.foreground }]}>
-          {backLabel}
-        </Text>
-      </Pressable>
-      <View style={styles.workspaceHeading}>
-        <Text style={[styles.workspaceTitle, { color: colors.foreground }]}>
-          {title}
-        </Text>
-        <Text style={[styles.workspaceHint, { color: colors.muted }]}>
-          {hint}
-        </Text>
-      </View>
-    </View>
+    <ScreenHeader
+      title={title}
+      hint={hint}
+      backLabel={backLabel}
+      onBack={onBack}
+      backIcon={(color) => <Icon name={isArabic ? "arrow-forward" : "arrow-back"} color={color} size={19} />}
+    />
   );
 }

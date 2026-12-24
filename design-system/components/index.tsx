@@ -4,6 +4,10 @@ import { Text, TextInput } from "@/components/app-text";
 import { useContentLayout } from "@/hooks/use-content-layout";
 import { useDesignTokens } from "../use-design-tokens";
 import {
+  backButtonStyle,
+  bottomNavInk,
+  bottomNavItemStyle,
+  bottomNavStyle,
   buttonStyle,
   buttonTextStyle,
   cardStyle,
@@ -207,5 +211,79 @@ export function Tile({
         {hint}
       </Text>
     </Pressable>
+  );
+}
+
+export type NavItem<T extends string> = { id: T; label: string; icon: (color: string) => React.ReactNode };
+
+/** The bottom tab bar: one filled tab, the rest quiet. */
+export function BottomNav<T extends string>({
+  items,
+  active,
+  bottomInset,
+  onSelect,
+}: {
+  items: NavItem<T>[];
+  active: T;
+  bottomInset: number;
+  onSelect: (id: T) => void;
+}) {
+  const t = useDesignTokens();
+  return (
+    <View accessibilityRole="tablist" style={bottomNavStyle(t, bottomInset)}>
+      {items.map((item) => {
+        const selected = item.id === active;
+        const ink = bottomNavInk(t, selected);
+        return (
+          <Pressable
+            key={item.id}
+            accessibilityRole="tab"
+            accessibilityLabel={item.label}
+            accessibilityState={{ selected }}
+            onPress={() => onSelect(item.id)}
+            style={({ pressed }) => bottomNavItemStyle(t, selected, pressed)}
+          >
+            {item.icon(ink)}
+            <Text style={{ color: ink, fontFamily: t.fonts.strong, fontSize: 10 }} numberOfLines={1}>
+              {item.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** A tool screen's top: back button on one side, title and hint on the other. */
+export function ScreenHeader({
+  title,
+  hint,
+  backLabel,
+  backIcon,
+  onBack,
+}: {
+  title: string;
+  hint: string;
+  backLabel: string;
+  backIcon: (color: string) => React.ReactNode;
+  onBack: () => void;
+}) {
+  const t = useDesignTokens();
+  return (
+    <View style={{ flexDirection: t.dir.row, alignItems: "center", gap: 12, marginBottom: 6 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={backLabel}
+        onPress={onBack}
+        style={({ pressed }) => backButtonStyle(t, pressed)}
+      >
+        {backIcon(t.color.text.primary)}
+        <Text style={{ color: t.color.text.primary, fontFamily: t.fonts.strong, fontSize: t.type.body.fontSize }}>{backLabel}</Text>
+      </Pressable>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text style={{ color: t.color.text.primary, fontFamily: t.fonts.display, fontSize: 34, lineHeight: 48 }}>{title}</Text>
+        <Text style={{ color: t.color.text.muted, fontSize: t.type.caption.fontSize, lineHeight: t.type.caption.lineHeight + 4 }}>{hint}</Text>
+      </View>
+    </View>
   );
 }
