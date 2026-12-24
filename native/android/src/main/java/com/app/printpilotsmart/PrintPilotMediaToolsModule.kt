@@ -88,6 +88,7 @@ class PrintPilotMediaToolsModule(private val context: ReactApplicationContext) :
 
   /** format: "jpeg" or "png"; quality 1..100 (JPEG only); maxSide 0 keeps the original size. */
   private val TAG = "PrintPilotMedia"
+  private val MAX_FULL_DECODE_MEGAPIXELS = 150L
 
   /** "ClassName: message" so a failure says what kind of error it was, not just a blank text. */
   private fun describe(error: Throwable, fallback: String): String {
@@ -102,6 +103,11 @@ class PrintPilotMediaToolsModule(private val context: ReactApplicationContext) :
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         openInput(uri).use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IOException("This file is not a readable image")
+        // Refuse a full-size decode that cannot fit in memory instead of crashing the app.
+        val megapixels = bounds.outWidth.toLong() * bounds.outHeight / 1_000_000
+        if (maxSide <= 0 && megapixels > MAX_FULL_DECODE_MEGAPIXELS) {
+          throw IOException("Image is too large to convert at full size ($megapixels megapixels)")
+        }
         var sample = 1
         if (maxSide > 0) {
           while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
@@ -129,13 +135,18 @@ class PrintPilotMediaToolsModule(private val context: ReactApplicationContext) :
         val target = if (jpeg) flattenOnWhite(bitmap) else bitmap
         val out = File(context.cacheDir, "converted-${UUID.randomUUID()}.${if (jpeg) "jpg" else "png"}")
         try {
-          out.outputStream().use {
+          val written = out.outputStream().use {
             target.compress(
               if (jpeg) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG,
               quality.coerceIn(1, 100),
               it,
             )
           }
+          if (!written) throw IOException("The image could not be encoded")
+        } catch (error: Throwable) {
+          // A half-written file this call created is removed; nothing else is touched.
+          out.delete()
+          throw error
         } finally {
           if (target !== bitmap) target.recycle()
           bitmap.recycle()

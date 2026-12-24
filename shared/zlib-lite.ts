@@ -91,7 +91,7 @@ function fixedTables(): [Huffman, Huffman] {
 }
 
 /** Inflates a raw deflate stream. Never throws: a damaged or cut-off stream yields the bytes read so far. */
-export function inflateRaw(input: Uint8Array, start = 0, sizeHint = 0): Uint8Array {
+export function inflateRaw(input: Uint8Array, start = 0, sizeHint = 0, maxOutput = 0): Uint8Array {
   let out = new Uint8Array(Math.max(sizeHint, input.length * 4, 1024));
   let outPos = 0;
   let pos = start;
@@ -101,6 +101,7 @@ export function inflateRaw(input: Uint8Array, start = 0, sizeHint = 0): Uint8Arr
 
   const ensure = (extra: number) => {
     if (outPos + extra <= out.length) return;
+    if (maxOutput > 0 && outPos + extra > maxOutput) throw new Error("Compressed data expands past the allowed size");
     const grown = new Uint8Array(Math.max(out.length * 2, outPos + extra));
     grown.set(out.subarray(0, outPos));
     out = grown;
@@ -226,9 +227,9 @@ export function inflateRaw(input: Uint8Array, start = 0, sizeHint = 0): Uint8Arr
 }
 
 /** Inflates a zlib stream (2-byte header, deflate data, checksum). A missing or odd header is tolerated. */
-export function inflateZlib(input: Uint8Array, sizeHint = 0): Uint8Array {
+export function inflateZlib(input: Uint8Array, sizeHint = 0, maxOutput = 0): Uint8Array {
   const looksZlib = input.length >= 2 && (input[0] & 0x0f) === 8 && ((input[0] << 8) | input[1]) % 31 === 0;
-  return inflateRaw(input, looksZlib ? ((input[1] & 0x20) !== 0 ? 6 : 2) : 0, sizeHint);
+  return inflateRaw(input, looksZlib ? ((input[1] & 0x20) !== 0 ? 6 : 2) : 0, sizeHint, maxOutput);
 }
 
 // ---------------------------------------------------------------- deflate
