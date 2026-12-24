@@ -46,3 +46,17 @@ describe("zlib-lite", () => {
     expect(adler32(text)).toBe(0x091e01de);
   });
 });
+
+describe("inflate output cap", () => {
+  it("stops a small stream that expands far past the allowed size", () => {
+    const bomb = zlib.deflateSync(Buffer.alloc(5_000_000));
+    expect(bomb.length).toBeLessThan(10_000);
+    expect(() => inflateZlib(new Uint8Array(bomb), 0, 100_000)).toThrow(/allowed size/);
+  });
+
+  it("still inflates normally under the cap or with no cap", () => {
+    const data = zlib.deflateSync(Buffer.from("hello hello hello"));
+    expect(Buffer.from(inflateZlib(new Uint8Array(data), 0, 1000)).toString()).toBe("hello hello hello");
+    expect(Buffer.from(inflateZlib(new Uint8Array(data))).toString()).toBe("hello hello hello");
+  });
+});

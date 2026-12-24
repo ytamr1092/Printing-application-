@@ -30,6 +30,8 @@ export type EmbeddedImagesResult = {
 
 const MAX_PIXELS = 60_000_000;
 const MAX_DEPTH = 5;
+/** Largest inflated image stream we accept; a tiny stream that expands past this is a decompression bomb. */
+const MAX_INFLATED_BYTES = 300_000_000;
 
 type Lib = Record<string, any>;
 
@@ -112,7 +114,7 @@ export async function openPdfImages(lib: Lib, pdfBytes: Uint8Array): Promise<Ope
       const filter = names[i];
       if (filter === "DCTDecode" || filter === "DCT") return i === names.length - 1 ? { bytes, dct: true } : null;
       if (filter === "FlateDecode" || filter === "Fl") {
-        bytes = inflateZlib(bytes);
+        bytes = inflateZlib(bytes, 0, MAX_INFLATED_BYTES);
         const p = params[i];
         const predictor = numberOf(entry(p, "Predictor")) ?? 1;
         if (predictor > 1) {
@@ -233,7 +235,7 @@ export async function openPdfImages(lib: Lib, pdfBytes: Uint8Array): Promise<Ope
     // One inflate pass (cheap) proves the data is complete and every row has its filter byte; nothing is recompressed.
     let rows: Uint8Array;
     try {
-      rows = inflateZlib(raw, (rowBytes + 1) * height);
+      rows = inflateZlib(raw, (rowBytes + 1) * height, (rowBytes + 1) * height + 1024);
     } catch {
       return null;
     }
