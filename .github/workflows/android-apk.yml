@@ -3,6 +3,13 @@ name: Android APK
 on:
   push:
     branches: [main]
+    # A push that only touches these cannot change the APK, so it does not spend build minutes.
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "tests/**"
+      - ".github/dependabot.yml"
+      - ".github/workflows/ci.yml"
   workflow_dispatch:
 
 permissions:
