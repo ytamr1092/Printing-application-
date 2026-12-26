@@ -88,6 +88,19 @@ const config: ExpoConfig = {
         ],
         category: ["BROWSABLE", "DEFAULT"],
       },
+      {
+        // "Open with": the app is offered for PDF, JPG and PNG files opened from a file manager.
+        action: "VIEW",
+        category: ["DEFAULT"],
+        data: [
+          { scheme: "content", mimeType: "application/pdf" },
+          { scheme: "content", mimeType: "image/jpeg" },
+          { scheme: "content", mimeType: "image/png" },
+          { scheme: "file", mimeType: "application/pdf" },
+          { scheme: "file", mimeType: "image/jpeg" },
+          { scheme: "file", mimeType: "image/png" },
+        ],
+      },
     ],
   },
   web: {
