@@ -23,6 +23,7 @@ export const TOOL_INPUTS: Readonly<Record<TransferTarget, ToolInput>> = {
   pages: { accepts: ["pdf"], multiple: false },
   extract: { accepts: ["pdf"], multiple: false },
   pageimages: { accepts: ["pdf"], multiple: false },
+  compress: { accepts: ["pdf"], multiple: false },
 };
 
 export type ResultFile = { uri?: string; mimeType?: string };

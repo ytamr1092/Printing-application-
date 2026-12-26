@@ -46,14 +46,16 @@ type Props = {
   onShare: (result: WorkflowResult) => void;
   /** Opens another tool with these finished files already loaded. */
   onUseIn: (target: TransferTarget, files: Picked[]) => void;
+  /** Files already chosen (sent here from another tool). */
+  initialFiles?: Picked[];
 };
 
 
 const tr = (isArabic: boolean, ar: string, en: string) => (isArabic ? ar : en);
 
-export function MediaToolsScreen({ tool, isArabic, onClose, onSave, onShare, onUseIn }: Props) {
+export function MediaToolsScreen({ tool, isArabic, onClose, onSave, onShare, onUseIn, initialFiles }: Props) {
   const colors = useColors();
-  const [picked, setPicked] = useState<Picked[]>([]);
+  const [picked, setPicked] = useState<Picked[]>(initialFiles ?? []);
   const [format, setFormat] = useState<ImageOutputFormat>("jpeg");
   const [quality, setQuality] = useState("80");
   const [sizeLimit, setSizeLimit] = useState<string>("0");

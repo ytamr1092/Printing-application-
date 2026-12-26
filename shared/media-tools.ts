@@ -108,14 +108,14 @@ export async function getMediaToolsBridge(): Promise<MediaToolsBridge | null> {
   return (NativeModules.PrintPilotMediaTools as MediaToolsBridge | undefined) ?? null;
 }
 
-export type TransferTarget = "print" | "numbering" | "merge" | "images" | "cut" | "pages" | "extract" | "pageimages";
+export type TransferTarget = "print" | "numbering" | "merge" | "images" | "cut" | "pages" | "extract" | "pageimages" | "compress";
 
 /** Which in-app tools can take the result of the compress / convert tools (rules live in tool-registry). */
 export function transferTargets(tool: string, fileCount: number): TransferTarget[] {
   if (fileCount < 1) return [];
   const mimeType = tool === "compress" ? "application/pdf" : tool === "convert" ? "image/jpeg" : "";
   if (!mimeType) return [];
-  return toolsAccepting(Array.from({ length: fileCount }, () => ({ mimeType })), "");
+  return toolsAccepting(Array.from({ length: fileCount }, () => ({ mimeType })), tool);
 }
 
 export const TRANSFER_LABELS: Record<TransferTarget, [string, string]> = {
@@ -127,6 +127,7 @@ export const TRANSFER_LABELS: Record<TransferTarget, [string, string]> = {
   pages: ["ترتيب الصفحات", "Reorder pages"],
   extract: ["استخراج الصور المدمجة", "Extract embedded images"],
   pageimages: ["صفحات PDF كصور", "PDF pages to images"],
+  compress: ["ضغط PDF", "Compress PDF"],
 };
 
 /** Tools that can take a finished workflow result as input (never the tool that produced it). */

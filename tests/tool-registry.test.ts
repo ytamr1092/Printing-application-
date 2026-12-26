@@ -16,7 +16,7 @@ describe("tool registry", () => {
   });
 
   it("routes a single PDF to every PDF tool except the one that made it", () => {
-    expect(toolsAccepting([{ mimeType: "application/pdf" }])).toEqual(["print", "numbering", "merge", "cut", "pages", "extract", "pageimages"]);
+    expect(toolsAccepting([{ mimeType: "application/pdf" }])).toEqual(["print", "numbering", "merge", "cut", "pages", "extract", "pageimages", "compress"]);
     expect(toolsAccepting([{ mimeType: "application/pdf" }], "cut")).not.toContain("cut");
   });
 
@@ -30,5 +30,14 @@ describe("tool registry", () => {
     expect(toolsAccepting([{ uri: "a.pdf" }, { uri: "b.png" }])).toEqual([]);
     expect(toolsAccepting([{ uri: "notes.txt" }])).toEqual([]);
     expect(toolsAccepting([])).toEqual([]);
+  });
+});
+
+describe("compress as a destination", () => {
+  it("is offered for one PDF, never to itself, and not for several files or images", () => {
+    expect(toolsAccepting([{ mimeType: "application/pdf" }], "cut")).toContain("compress");
+    expect(toolsAccepting([{ mimeType: "application/pdf" }], "compress")).not.toContain("compress");
+    expect(toolsAccepting([{ mimeType: "application/pdf" }, { mimeType: "application/pdf" }])).toEqual(["merge"]);
+    expect(toolsAccepting([{ mimeType: "image/png" }])).not.toContain("compress");
   });
 });

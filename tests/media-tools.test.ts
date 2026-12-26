@@ -58,9 +58,9 @@ describe("transferTargets", () => {
 describe("workflowTransferTargets", () => {
   it("offers the other PDF tools for a single PDF result, but not the producing tool", () => {
     const pdf = { uri: "file:///a.pdf", mimeType: "application/pdf" };
-    expect(workflowTransferTargets("merge", pdf)).toEqual(["print", "numbering", "cut", "pages", "extract", "pageimages"]);
-    expect(workflowTransferTargets("numbering", pdf)).toEqual(["print", "merge", "cut", "pages", "extract", "pageimages"]);
-    expect(workflowTransferTargets("cut", { uri: "file:///a.pdf" })).toEqual(["print", "numbering", "merge", "pages", "extract", "pageimages"]);
+    expect(workflowTransferTargets("merge", pdf)).toEqual(["print", "numbering", "cut", "pages", "extract", "pageimages", "compress"]);
+    expect(workflowTransferTargets("numbering", pdf)).toEqual(["print", "merge", "cut", "pages", "extract", "pageimages", "compress"]);
+    expect(workflowTransferTargets("cut", { uri: "file:///a.pdf" })).toEqual(["print", "numbering", "merge", "pages", "extract", "pageimages", "compress"]);
   });
   it("offers images-to-PDF for extracted images", () => {
     expect(workflowTransferTargets("extract", { uri: "file:///1.png", uris: ["file:///1.png", "file:///2.png"], mimeType: "image/png" })).toEqual(["images"]);
@@ -68,7 +68,7 @@ describe("workflowTransferTargets", () => {
   });
   it("supports results that provide only a URI array", () => {
     expect(workflowTransferTargets("extract", { uris: ["file:///1.png", "file:///2.png"], mimeType: "image/png" })).toEqual(["images"]);
-    expect(workflowTransferTargets("merge", { uris: ["file:///result.pdf"], mimeType: "application/pdf" })).toEqual(["print", "numbering", "cut", "pages", "extract", "pageimages"]);
+    expect(workflowTransferTargets("merge", { uris: ["file:///result.pdf"], mimeType: "application/pdf" })).toEqual(["print", "numbering", "cut", "pages", "extract", "pageimages", "compress"]);
   });
   it("offers nothing without a file", () => {
     expect(workflowTransferTargets("merge", null)).toEqual([]);
