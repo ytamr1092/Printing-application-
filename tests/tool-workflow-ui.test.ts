@@ -8,6 +8,10 @@ import { movePage } from "../shared/pdf-pages";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
+vi.mock("@/components/pinch-zoom", () => ({
+  PinchZoom: ({ children }: { children: unknown }) => children,
+}));
+
 vi.mock("react-native", async () => {
   const reactModule = await import("react");
   const ReactApi = reactModule.default ?? reactModule;

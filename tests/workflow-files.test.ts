@@ -120,3 +120,15 @@ describe("edge auto-scroll", () => {
     expect(edgeScrollSpeed(10, 0, 100)).toBe(0);
   });
 });
+
+import { pinchedZoom } from "../shared/workflow-files";
+describe("pinchedZoom", () => {
+  it("scales from where the pinch began and stays within the zoom steps", () => {
+    expect(pinchedZoom(1, 1.5)).toBe(1.5);
+    expect(pinchedZoom(1.5, 0.5)).toBe(0.75);
+    expect(pinchedZoom(2, 10)).toBe(3);
+    expect(pinchedZoom(1, 0.01)).toBe(0.5);
+    expect(pinchedZoom(1, 0)).toBe(1);
+    expect(pinchedZoom(1, Number.NaN)).toBe(1);
+  });
+});

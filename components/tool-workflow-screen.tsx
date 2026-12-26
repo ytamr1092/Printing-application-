@@ -17,6 +17,7 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { CropEditor } from "@/components/crop-editor";
 import { TransferMenu } from "@/components/home/transfer-menu";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
+import { PinchZoom } from "@/components/pinch-zoom";
 import { PdfDocumentPreview } from "@/components/pdf-document-preview";
 import { useDragReorder } from "@/components/use-drag-reorder";
 import { useColors } from "@/hooks/use-colors";
@@ -1165,6 +1166,7 @@ export function ToolWorkflowScreen({
               {idPreviewFace("back", backUri, backRotation)}
             </View>
           ) : kind === "images" && files.length > 0 ? (
+            <PinchZoom zoom={zoom} onZoom={setZoom}>
             <ScrollView horizontal nestedScrollEnabled scrollEnabled={zoom > 1} showsHorizontalScrollIndicator={zoom > 1}>
               <ScrollView
                 nestedScrollEnabled
@@ -1188,8 +1190,10 @@ export function ToolWorkflowScreen({
                 })()}
               </ScrollView>
             </ScrollView>
+            </PinchZoom>
           ) : previewFile ? (
             previewFile.mimeType?.startsWith("image/") ? (
+              <PinchZoom zoom={zoom} onZoom={setZoom}>
               <ScrollView horizontal nestedScrollEnabled scrollEnabled={zoom > 1} showsHorizontalScrollIndicator={zoom > 1}>
                 <ScrollView nestedScrollEnabled scrollEnabled={zoom > 1} style={{ width: baseWidth * zoom }} contentContainerStyle={{ minHeight: frameHeight * zoom }}>
                   <Image resizeMethod="resize"
@@ -1200,6 +1204,7 @@ export function ToolWorkflowScreen({
                   />
                 </ScrollView>
               </ScrollView>
+              </PinchZoom>
             ) : (
               <PdfDocumentPreview key={previewOverrideUri ?? previewFile.uri} uri={previewOverrideUri ?? previewFile.uri} name={previewFile.name} isArabic={isArabic} style={styles.pdfPreview} unavailableLabel={tr(isArabic, "تعذرت المعاينة المضمنة لهذا الملف على هذا الجهاز.", "This file could not be previewed in the app on this device.")} />
             )
