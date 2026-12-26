@@ -88,6 +88,14 @@ export function rotateSelectedFiles<T extends RotatableWorkflowFile & { uri: str
 
 export const PREVIEW_ZOOM_STEPS = [0.5, 0.75, 1, 1.5, 2, 3] as const;
 
+/** The zoom a pinch gives: the level it started at times the pinch scale, kept within the available steps. */
+export function pinchedZoom(base: number, scale: number): number {
+  const low = PREVIEW_ZOOM_STEPS[0];
+  const high = PREVIEW_ZOOM_STEPS[PREVIEW_ZOOM_STEPS.length - 1];
+  if (!Number.isFinite(base) || !Number.isFinite(scale) || scale <= 0) return Math.min(Math.max(base || low, low), high);
+  return Math.round(Math.min(Math.max(base * scale, low), high) * 100) / 100;
+}
+
 /** Next zoom level in the given direction; stays within the available steps. */
 export function stepPreviewZoom(current: number, direction: -1 | 1): number {
   const steps = PREVIEW_ZOOM_STEPS;
