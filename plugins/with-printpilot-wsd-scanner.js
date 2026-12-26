@@ -7,6 +7,7 @@ const SOURCE_FILES = [
   "PrintPilotWsdScannerModule.kt",
   "PrintPilotWsdScannerPackage.kt",
   "PrintPilotMediaToolsModule.kt",
+  "PrintPilotDropModule.kt",
 ];
 
 module.exports = function withPrintPilotWsdScanner(config) {
