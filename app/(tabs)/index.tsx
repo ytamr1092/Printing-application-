@@ -259,6 +259,7 @@ export default function HomeScreen() {
   const [pageImageSizeKey, setPageImageSizeKey] = useState("high");
   const [extractFile, setExtractFile] = useState<PickedAsset | null>(null);
   const [mediaTool, setMediaTool] = useState<MediaTool | null>(null);
+  const [mediaInitialFiles, setMediaInitialFiles] = useState<{ uri: string; name: string; size?: number; mimeType?: string }[]>([]);
   const [tasks, setTasks] = useState<string[]>([]);
   const [historyReady, setHistoryReady] = useState(false);
   const [workspace, setWorkspace] = useState<Workspace>("home");
@@ -2935,8 +2936,12 @@ export default function HomeScreen() {
         numberingPages = (await PDFDocument.load(base64ToBytes(source))).getPageCount();
       }
       setMediaTool(null);
+      setMediaInitialFiles([]);
       closeTool();
-      if (target === "cut") {
+      if (target === "compress") {
+        setMediaInitialFiles([first]);
+        setMediaTool("compress");
+      } else if (target === "cut") {
         await loadCutFile(first);
       } else if (target === "pages") {
         await loadPageEditorPdf(first);
@@ -3284,6 +3289,8 @@ export default function HomeScreen() {
         />
       ) : mediaTool ? (
         <MediaToolsScreen
+          key={`${mediaTool}-${mediaInitialFiles[0]?.uri ?? ""}`}
+          initialFiles={mediaInitialFiles}
           tool={mediaTool}
           isArabic={isArabic}
           onClose={() => setMediaTool(null)}
