@@ -58,6 +58,7 @@ import {
   type FileStat,
 } from "@/shared/file-limits";
 import { displayedAspect, isValidCropRect, pagesToRanges, parsePageRanges, rangeLimitMessage, rangeProblem, type CropRect } from "@/shared/pdf-cut";
+import { incomingFileName, onIncomingFile, sniffIncomingKind } from "@/shared/incoming-file";
 import { pageImageSize } from "@/shared/pdf-page-images";
 import { generatePdfPageThumbnail } from "@/shared/pdf-thumbnail";
 import { PageGridEditor, type GridItem } from "@/components/page-grid-editor";
@@ -2073,6 +2074,35 @@ export default function HomeScreen() {
   };
 
   /** Stops a PDF that is too big for the in-app engine, with a clear message, before anything is read into memory. */
+  /** A file opened from a file manager: keep a private copy, work out what it is, then offer the tools that take it. */
+  const receiveIncomingFile = async (address: string) => {
+    try {
+      const copyName = `incoming-${Date.now()}`;
+      const copyUri = `${FileSystem.cacheDirectory}${copyName}`;
+      await FileSystem.copyAsync({ from: address, to: copyUri });
+      const head = await FileSystem.readAsStringAsync(copyUri, { encoding: FileSystem.EncodingType.Base64, position: 0, length: 12 });
+      const known = sniffIncomingKind(head);
+      if (!known) {
+        showError(
+          isArabic ? "ملف غير مدعوم" : "Unsupported file",
+          isArabic ? "يفتح التطبيق ملفات PDF وصور JPG وPNG فقط." : "The app opens PDF files and JPG or PNG images only.",
+        );
+        return;
+      }
+      const name = incomingFileName(address, known.ext);
+      const finalUri = `${FileSystem.cacheDirectory}${Date.now()}-${name}`;
+      await FileSystem.moveAsync({ from: copyUri, to: finalUri });
+      const size = await resolveCutSize(finalUri, undefined);
+      setWorkspace("home");
+      setActionFile({ uri: finalUri, name, size: size ?? undefined, mimeType: known.mimeType });
+    } catch (error) {
+      showError(isArabic ? "تعذر فتح الملف" : "Could not open the file", technicalDetail(error));
+    }
+  };
+  const receiveIncomingRef = useRef(receiveIncomingFile);
+  receiveIncomingRef.current = receiveIncomingFile;
+  useEffect(() => onIncomingFile((address) => void receiveIncomingRef.current(address)), []);
+
   const rejectIfTooLarge = (size: number | undefined) => {
     if (!isTooLargeForPdfTools(size)) return false;
     setOperationProgress(null);
