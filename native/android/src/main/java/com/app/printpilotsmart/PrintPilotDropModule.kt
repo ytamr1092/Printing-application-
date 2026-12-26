@@ -32,7 +32,7 @@ class PrintPilotDropModule(private val context: ReactApplicationContext) : React
 
   @ReactMethod
   fun start(promise: Promise) {
-    val activity = currentActivity
+    val activity = context.currentActivity
     if (activity == null) {
       promise.resolve(false)
       return
@@ -45,7 +45,7 @@ class PrintPilotDropModule(private val context: ReactApplicationContext) : React
 
   @ReactMethod
   fun stop() {
-    val activity = currentActivity ?: return
+    val activity = context.currentActivity ?: return
     activity.runOnUiThread { activity.window.decorView.setOnDragListener(null) }
   }
 
