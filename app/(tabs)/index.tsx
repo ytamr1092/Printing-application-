@@ -58,6 +58,8 @@ import {
   type FileStat,
 } from "@/shared/file-limits";
 import { displayedAspect, isValidCropRect, pagesToRanges, parsePageRanges, rangeLimitMessage, rangeProblem, type CropRect } from "@/shared/pdf-cut";
+import { startFileDrops, planDrop, type DroppedFile } from "@/shared/drop-files";
+import { toolsAccepting } from "@/shared/tool-registry";
 import { incomingFileName, onIncomingFile, sniffIncomingKind } from "@/shared/incoming-file";
 import { pageImageSize } from "@/shared/pdf-page-images";
 import { generatePdfPageThumbnail } from "@/shared/pdf-thumbnail";
@@ -134,6 +136,7 @@ export default function HomeScreen() {
   const [diagnosisReportText, setDiagnosisReportText] = useState("");
   const [scanResult, setScanResult] = useState<WorkflowResult | null>(null);
   const [actionFile, setActionFile] = useState<SheetFile | null>(null);
+  const [dropActive, setDropActive] = useState(false);
   const [scanName, setScanName] = useState("");
   // Pages just scanned, waiting for the person to review them before saving.
   const [scanPages, setScanPages] = useState<ScanPage[]>([]);
@@ -2103,6 +2106,83 @@ export default function HomeScreen() {
   receiveIncomingRef.current = receiveIncomingFile;
   useEffect(() => onIncomingFile((address) => void receiveIncomingRef.current(address)), []);
 
+  /** A file dragged from another app (floating file manager, gallery) and dropped on the app. */
+  const handleDroppedFiles = async (dropped: DroppedFile[]) => {
+    const plan = planDrop(dropped);
+    if (!plan.files.length || !plan.kind) {
+      showError(
+        isArabic ? "ملف غير مدعوم" : "Unsupported file",
+        plan.onlyVideos
+          ? isArabic ? "التطبيق ليس فيه أدوات للفيديو. اسحب ملف PDF أو صورة." : "The app has no video tools. Drop a PDF or an image."
+          : isArabic ? "اسحب ملف PDF أو صورة JPG أو PNG." : "Drop a PDF or a JPG or PNG image.",
+      );
+      return;
+    }
+    const files = plan.files.map((file) => ({
+      uri: file.uri,
+      name: file.name,
+      size: file.size,
+      mimeType: file.mimeType ?? (plan.kind === "pdf" ? "application/pdf" : "image/jpeg"),
+    }));
+    if (plan.skipped) {
+      Alert.alert(
+        isArabic ? "تم تخطي بعض الملفات" : "Some files were skipped",
+        isArabic ? `تم تجاهل ${plan.skipped} ملف لأنه ليس من نوع الملفات الأخرى المُسقطة أو غير مدعوم.` : `${plan.skipped} file(s) were ignored: a different type than the rest, or unsupported.`,
+      );
+    }
+    if (files.some((file) => rejectIfTooLarge(file.size))) return;
+    // A media tool that is open takes the dropped file in place of the one it was showing.
+    if (mediaTool) {
+      setMediaInitialFiles([files[0]]);
+      return;
+    }
+    // The merge and images tools keep what they already hold and add the dropped files.
+    if ((previewKind === "merge" && plan.kind === "pdf") || (previewKind === "images" && plan.kind === "image")) {
+      const kind = previewKind;
+      const known = new Set(pendingAssets.map((asset) => asset.uri));
+      const added = files.filter((file) => !known.has(file.uri)).map((file) => ({ ...file, ...(kind === "images" ? { rotation: 0 } : {}) }));
+      const assets = [...pendingAssets, ...added];
+      setPendingAssets(assets);
+      setSelectedFiles(assets.map((asset) => asset.name));
+      if (kind === "images" && !previewAsset) setPreviewAsset(assets[0]);
+      setToolResults((current) => ({ ...current, [kind]: undefined }));
+      return;
+    }
+    const accepted = toolsAccepting(files, "");
+    // Another tool that takes this file loads it; otherwise the "what to do with it" sheet opens.
+    if (previewKind && accepted.includes(previewKind as TransferTarget)) {
+      await openResultInTool(previewKind as TransferTarget, files);
+      return;
+    }
+    if (files.length > 1) {
+      await openResultInTool(plan.kind === "pdf" ? "merge" : "images", files);
+      return;
+    }
+    setWorkspace("home");
+    setActionFile(files[0]);
+  };
+  const handleDropRef = useRef(handleDroppedFiles);
+  handleDropRef.current = handleDroppedFiles;
+  useEffect(() => {
+    let stop: () => void = () => undefined;
+    let cancelled = false;
+    void startFileDrops((event) => {
+      if (event.state === "enter") setDropActive(true);
+      else if (event.state === "exit") setDropActive(false);
+      else if (event.state === "drop") {
+        setDropActive(false);
+        void handleDropRef.current(event.files ?? []);
+      }
+    }).then((stopFn) => {
+      if (cancelled) stopFn();
+      else stop = stopFn;
+    });
+    return () => {
+      cancelled = true;
+      stop();
+    };
+  }, []);
+
   const rejectIfTooLarge = (size: number | undefined) => {
     if (!isTooLargeForPdfTools(size)) return false;
     setOperationProgress(null);
@@ -3260,6 +3340,30 @@ export default function HomeScreen() {
           onCancel={cutRunning ? requestCutCancel : undefined}
           onDismiss={() => setOperationProgress(null)}
         />
+      ) : null}
+      {dropActive ? (
+        <View
+          pointerEvents="none"
+          testID="drop-overlay"
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            zIndex: 50,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: `${colors.primary}33`,
+            borderWidth: 3,
+            borderStyle: "dashed",
+            borderColor: colors.primary,
+          }}
+        >
+          <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: "900" }}>
+            {isArabic ? "أفلت الملف هنا" : "Drop the file here"}
+          </Text>
+        </View>
       ) : null}
       <FileActionsSheet
         file={actionFile}
