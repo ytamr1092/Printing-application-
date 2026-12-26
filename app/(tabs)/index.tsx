@@ -1572,18 +1572,29 @@ export default function HomeScreen() {
             thumbUri: pageThumbs[index + 1] ?? null,
             rotation: 0,
           }));
+  /** Page count without reading the whole file into JavaScript: the native renderer first, pdf-lib only as a fallback. */
+  const countPdfPages = async (uri: string): Promise<number> => {
+    try {
+      const bridge = await getMediaToolsBridge();
+      if (bridge) {
+        const total = await bridge.pdfPageCount(uri);
+        if (total > 0) return total;
+      }
+    } catch {
+      // Fall back to reading the document below.
+    }
+    const { PDFDocument } = await loadPdfLib();
+    const base64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
+    return (await PDFDocument.load(base64ToBytes(base64))).getPageCount();
+  };
+
   const openPageGrid = async () => {
     setGridSelected([]);
     if (previewKind === "print" || previewKind === "extract" || previewKind === "pageimages") {
       const file = previewKind === "print" ? printAsset : extractFile;
       if (!file) return;
       try {
-        const { PDFDocument } = await loadPdfLib();
-        const base64 = await FileSystem.readAsStringAsync(file.uri, {
-          encoding: FileSystem.EncodingType.Base64,
-        });
-        const document = await PDFDocument.load(base64ToBytes(base64));
-        setLoadedGridPdf({ uri: file.uri, pages: document.getPageCount() });
+        setLoadedGridPdf({ uri: file.uri, pages: await countPdfPages(file.uri) });
       } catch {
         showError(t.errorTitle, t.pickerCancelledHint);
         return;
@@ -3041,9 +3052,7 @@ export default function HomeScreen() {
       let numberingPages = 0;
       if (target === "numbering") {
         updateProgress(t.progressReading, 1);
-        const { PDFDocument } = await loadPdfLib();
-        const source = await FileSystem.readAsStringAsync(first.uri, { encoding: FileSystem.EncodingType.Base64 });
-        numberingPages = (await PDFDocument.load(base64ToBytes(source))).getPageCount();
+        numberingPages = await countPdfPages(first.uri);
       }
       setMediaTool(null);
       setMediaInitialFiles([]);
