@@ -26,7 +26,7 @@ export function incomingFileName(uri: string, ext: string, now = Date.now()): st
   } catch {
     last = "";
   }
-  const clean = last.split(":").pop()?.replace(/[\\/:*?"<>|]/g, "_").trim() ?? "";
+  const clean = last.split(/[\\/:]/).pop()?.replace(/[*?"<>|]/g, "_").trim() ?? "";
   if (clean && /\.(pdf|jpe?g|png)$/i.test(clean)) return clean;
   return `shared-${now}.${ext}`;
 }
