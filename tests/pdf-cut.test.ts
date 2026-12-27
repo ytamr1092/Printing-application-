@@ -3,6 +3,7 @@ import {
   clampRect,
   displayRectToPdfBox,
   displayedAspect,
+  previewRanges,
   eachPageRanges,
   isFullRect,
   isValidCropRect,
@@ -157,5 +158,20 @@ describe("rangeLimitMessage", () => {
     expect(rangeLimitMessage("7", 5, false)).toBe("The file has 5 pages, and page 7 does not exist.");
     expect(rangeLimitMessage("1-3", 5, true)).toBeNull();
     expect(rangeLimitMessage("abc", 5, true)).toBeNull();
+  });
+});
+
+describe("previewRanges", () => {
+  it("keeps everything when the selection is short", () => {
+    expect(previewRanges([{ from: 2, to: 4 }], 12)).toEqual([{ from: 2, to: 4 }]);
+  });
+  it("stops after the limit, in the order written", () => {
+    expect(previewRanges([{ from: 5, to: 10 }, { from: 1, to: 20 }], 8)).toEqual([
+      { from: 5, to: 10 },
+      { from: 1, to: 2 },
+    ]);
+  });
+  it("returns nothing for a zero limit", () => {
+    expect(previewRanges([{ from: 1, to: 3 }], 0)).toEqual([]);
   });
 });
