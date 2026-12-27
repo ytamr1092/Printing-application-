@@ -192,3 +192,17 @@ export function pagesToRanges(pages: number[]): string {
   }
   return parts.join(", ");
 }
+
+/** The first `limit` pages of the chosen ranges, in the order written, as ranges (for the live preview). */
+export function previewRanges(ranges: PageRange[], limit: number): PageRange[] {
+  const result: PageRange[] = [];
+  let left = limit;
+  for (const range of ranges) {
+    if (left <= 0) break;
+    const length = range.to - range.from + 1;
+    const take = Math.min(length, left);
+    result.push({ from: range.from, to: range.from + take - 1 });
+    left -= take;
+  }
+  return result;
+}

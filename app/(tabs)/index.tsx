@@ -57,7 +57,7 @@ import {
   updateAppMessage,
   type FileStat,
 } from "@/shared/file-limits";
-import { displayedAspect, isValidCropRect, pagesToRanges, parsePageRanges, rangeLimitMessage, rangeProblem, type CropRect } from "@/shared/pdf-cut";
+import { displayedAspect, isValidCropRect, pagesToRanges, parsePageRanges, previewRanges as cutPreviewRanges, rangeLimitMessage, rangeProblem, type CropRect } from "@/shared/pdf-cut";
 import { startFileDrops, planDrop, type DroppedFile } from "@/shared/drop-files";
 import { toolsAccepting } from "@/shared/tool-registry";
 import { incomingFileName, onIncomingFile, sniffIncomingKind } from "@/shared/incoming-file";
@@ -2804,6 +2804,59 @@ export default function HomeScreen() {
       mirror: numberMirror,
     });
 
+  // Live preview of the cut: the preview shows the pages that will be kept (the first ones), not the whole file.
+  const [cutPreviewUri, setCutPreviewUri] = useState<string | null>(null);
+  useEffect(() => {
+    const chosen = cutFile && cutMode !== "crop" ? parsePageRanges(cutRanges, cutFile.pages) : null;
+    if (previewKind !== "cut" || !cutFile || !chosen) {
+      setCutPreviewUri((previous) => {
+        if (previous) void FileSystem.deleteAsync(previous, { idempotent: true }).catch(() => undefined);
+        return null;
+      });
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      let uri: string | null = null;
+      try {
+        const pagesShown = cutPreviewRanges(chosen, 12);
+        if (cutFile.large) {
+          const bridge = await getMediaToolsBridge();
+          if (!bridge?.extractPdfPages) throw new Error("NATIVE_UNAVAILABLE");
+          uri = await bridge.extractPdfPages(cutFile.uri, pagesShown.map((range) => [range.from, range.to]));
+        } else {
+          const base64 = await FileSystem.readAsStringAsync(cutFile.uri, { encoding: FileSystem.EncodingType.Base64 });
+          const [file] = await buildCutFiles({
+            pdfLib: await loadPdfLib(),
+            sourceBase64: base64,
+            request: { mode: "keep", ranges: pagesShown },
+            folder: FileSystem.cacheDirectory ?? "",
+            stamp: Date.now(),
+            writeBase64: (target, data) => FileSystem.writeAsStringAsync(target, data, { encoding: FileSystem.EncodingType.Base64 }),
+          });
+          uri = file ?? null;
+        }
+        if (cancelled || !uri) {
+          if (uri) void FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
+          return;
+        }
+        const ready = uri;
+        setCutPreviewUri((previous) => {
+          if (previous) void FileSystem.deleteAsync(previous, { idempotent: true }).catch(() => undefined);
+          return ready;
+        });
+      } catch {
+        // Without a preview of the result the original file stays on screen.
+        if (!cancelled) setCutPreviewUri(null);
+      }
+    }, 600);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewKind, cutFile, cutMode, cutRanges]);
+
   // Live preview of the numbering: the real numbering is applied to (the first pages of) the chosen file
   // whenever a setting changes, and the result is what the preview shows.
   const [numberPreviewUri, setNumberPreviewUri] = useState<string | null>(null);
@@ -3479,7 +3532,7 @@ export default function HomeScreen() {
           isArabic={isArabic}
           files={workflowFiles}
           previewFile={selectedWorkflowFile}
-          previewOverrideUri={previewKind === "numbering" ? numberPreviewUri : null}
+          previewOverrideUri={previewKind === "numbering" ? numberPreviewUri : previewKind === "cut" ? cutPreviewUri : null}
           frontUri={idFrontUri}
           backUri={idBackUri}
           frontRotation={idFrontRotation}
