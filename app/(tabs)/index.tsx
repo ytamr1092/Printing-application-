@@ -2804,6 +2804,59 @@ export default function HomeScreen() {
       mirror: numberMirror,
     });
 
+  // Live preview of the print: the same preparation that is sent to the printer (numbering, page range,
+  // odd/even, reverse, several per sheet, booklet) is applied to the file and its first sheets are shown.
+  const [printPreviewUri, setPrintPreviewUri] = useState<string | null>(null);
+  useEffect(() => {
+    const isPdf = Boolean(printAsset?.mimeType?.includes("pdf")) || Boolean(printAsset?.name.toLowerCase().endsWith(".pdf"));
+    const prepare = { pages: printPages, parity: printParity, reverse: printReverse, perSheet: printPerSheet, booklet: printBooklet };
+    const wanted = previewKind === "print" && Boolean(printUri) && isPdf && (printNumbering || needsPrintPreparation(prepare));
+    if (!wanted || !printUri) {
+      setPrintPreviewUri((previous) => {
+        if (previous) void FileSystem.deleteAsync(previous, { idempotent: true }).catch(() => undefined);
+        return null;
+      });
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      let uri: string | null = null;
+      try {
+        // A file too big for the JavaScript engine keeps showing the original.
+        const size = await resolveFileSize(printAsset?.size, () => fileStat(printUri));
+        if (size === null || isTooLargeForPdfTools(size)) throw new Error("TOO_LARGE");
+        const lib = await loadPdfLib();
+        const base64 = await FileSystem.readAsStringAsync(printUri, { encoding: FileSystem.EncodingType.Base64 });
+        const prepared = await preparePrintPdf(lib, base64ToBytes(base64), {
+          ...prepare,
+          numbering: printNumbering ? (document) => applyNumbering(document, lib.StandardFonts, lib.rgb) : undefined,
+        });
+        if (!prepared.ok) throw new Error("EMPTY");
+        const document = await lib.PDFDocument.load(prepared.bytes);
+        for (let index = document.getPageCount() - 1; index >= 12; index -= 1) document.removePage(index);
+        uri = `${FileSystem.cacheDirectory}PrintPilot-Preview-${Date.now()}.pdf`;
+        await FileSystem.writeAsStringAsync(uri, bytesToBase64(await document.save()), { encoding: FileSystem.EncodingType.Base64 });
+        if (cancelled) {
+          void FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
+          return;
+        }
+        const ready = uri;
+        setPrintPreviewUri((previous) => {
+          if (previous) void FileSystem.deleteAsync(previous, { idempotent: true }).catch(() => undefined);
+          return ready;
+        });
+      } catch {
+        // No preview of the result (invalid range, very large file): the original stays on screen.
+        if (!cancelled) setPrintPreviewUri(null);
+      }
+    }, 700);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewKind, printUri, printAsset, printPages, printParity, printReverse, printPerSheet, printBooklet, printNumbering, numberFont, numberBold, numberFrom, numberTo, numberStart, numberMargin, numberSize, numberWhich, numberExclude, numberFormat, numberNumerals, numberColor, numberPosition, numberVertical, numberMirror]);
+
   // Live preview of the cut: the preview shows the pages that will be kept (the first ones), not the whole file.
   const [cutPreviewUri, setCutPreviewUri] = useState<string | null>(null);
   useEffect(() => {
@@ -3532,7 +3585,7 @@ export default function HomeScreen() {
           isArabic={isArabic}
           files={workflowFiles}
           previewFile={selectedWorkflowFile}
-          previewOverrideUri={previewKind === "numbering" ? numberPreviewUri : previewKind === "cut" ? cutPreviewUri : null}
+          previewOverrideUri={previewKind === "numbering" ? numberPreviewUri : previewKind === "cut" ? cutPreviewUri : previewKind === "print" ? printPreviewUri : null}
           frontUri={idFrontUri}
           backUri={idBackUri}
           frontRotation={idFrontRotation}
