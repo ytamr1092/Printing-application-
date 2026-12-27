@@ -199,6 +199,10 @@ const GridCell = memo(function GridCell({
  * thumbnails. Tap selects, press-and-hold then drag reorders, and the bottom
  * bar rotates, deletes or extracts the selected pages.
  */
+/** Cells mounted when the grid opens, and added per step afterwards. */
+const FIRST_CELLS = 24;
+const MORE_CELLS = 36;
+
 export function PageGridEditor({
   title,
   items,
@@ -224,6 +228,14 @@ export function PageGridEditor({
   const { width: windowWidth } = useWindowDimensions();
   const [measured, setMeasured] = useState(0);
   const [scrollY, setScrollY] = useState(0);
+  // Cells are mounted a screenful at a time: opening a long document shows the first pages at once
+  // and the app keeps answering touches while the rest are added in the background.
+  const [mounted, setMounted] = useState(() => Math.min(items.length, FIRST_CELLS));
+  useEffect(() => {
+    if (mounted >= items.length) return undefined;
+    const timer = setTimeout(() => setMounted((count) => Math.min(items.length, count + MORE_CELLS)), 30);
+    return () => clearTimeout(timer);
+  }, [mounted, items.length]);
   const scrollRef = useRef<ScrollView | null>(null);
   const viewportRef = useRef<View | null>(null);
   const scrollYRef = useRef(0);
@@ -334,7 +346,7 @@ export function PageGridEditor({
         onLayout={(event: { nativeEvent: { layout: { width: number } } }) => setMeasured(event.nativeEvent.layout.width)}
       >
         <View testID="page-grid" style={[styles.grid, { flexDirection: direction }]}>
-          {items.map((item, index) => (
+          {items.slice(0, Math.max(mounted, Math.min(items.length, FIRST_CELLS))).map((item, index) => (
             <GridCell
               key={item.key}
               item={item}

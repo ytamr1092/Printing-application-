@@ -785,6 +785,22 @@ describe("page grid window", () => {
     expect(renderer.root.findAllByType("img").some((node: ReactTestInstance) => node.props.source?.uri === "file:///thumb-a.png")).toBe(true);
   });
 
+  it("mounts a long document's pages a few at a time so opening does not freeze", () => {
+    vi.useFakeTimers();
+    try {
+      const many = Array.from({ length: 100 }, (_, i) => ({ key: String(i + 1), label: String(i + 1), thumbUri: null, rotation: 0 }));
+      const renderer = render(gridProps({ items: many }));
+      const count = () => new Set(renderer.root.findAll((node: ReactTestInstance) => typeof node.props.testID === "string" && node.props.testID.startsWith("grid-cell-")).map((node: ReactTestInstance) => node.props.testID)).size;
+      const first = count();
+      expect(first).toBeGreaterThan(0);
+      expect(first).toBeLessThan(100);
+      for (let i = 0; i < 10; i += 1) act(() => { vi.advanceTimersByTime(40); });
+      expect(count()).toBe(100);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("selects a page with a tap and offers select all / clear", () => {
     const props = gridProps();
     const renderer = render(props);
