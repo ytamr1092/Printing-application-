@@ -790,7 +790,7 @@ describe("page grid window", () => {
     try {
       const many = Array.from({ length: 100 }, (_, i) => ({ key: String(i + 1), label: String(i + 1), thumbUri: null, rotation: 0 }));
       const renderer = render(gridProps({ items: many }));
-      const count = () => renderer.root.findAll((node: ReactTestInstance) => typeof node.props.testID === "string" && node.props.testID.startsWith("grid-cell-")).length;
+      const count = () => new Set(renderer.root.findAll((node: ReactTestInstance) => typeof node.props.testID === "string" && node.props.testID.startsWith("grid-cell-")).map((node: ReactTestInstance) => node.props.testID)).size;
       const first = count();
       expect(first).toBeGreaterThan(0);
       expect(first).toBeLessThan(100);
