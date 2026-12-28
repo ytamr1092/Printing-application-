@@ -2804,6 +2804,58 @@ export default function HomeScreen() {
       mirror: numberMirror,
     });
 
+  // Live preview of the page editor: reordered, rotated and deleted pages are applied to (the first pages of)
+  // the file, so the preview shows the edited document.
+  const [pagesPreviewUri, setPagesPreviewUri] = useState<string | null>(null);
+  useEffect(() => {
+    const file = pageEditorFile;
+    const unchanged =
+      !file ||
+      (pageEdits.length === file.pages && pageEdits.every((edit, index) => edit.sourcePage === index + 1 && !edit.rotation));
+    if (previewKind !== "pages" || !file || unchanged || !pageEdits.length) {
+      setPagesPreviewUri((previous) => {
+        if (previous) void FileSystem.deleteAsync(previous, { idempotent: true }).catch(() => undefined);
+        return null;
+      });
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const size = await resolveFileSize(undefined, () => fileStat(file.uri));
+        if (size === null || isTooLargeForPdfTools(size)) throw new Error("TOO_LARGE");
+        const edits = pageEdits.slice(0, 12);
+        const { PDFDocument } = await loadPdfLib();
+        const base64 = await FileSystem.readAsStringAsync(file.uri, { encoding: FileSystem.EncodingType.Base64 });
+        const source = await PDFDocument.load(base64ToBytes(base64));
+        const output = await PDFDocument.create();
+        const copied = await output.copyPages(source, edits.map((edit) => edit.sourcePage - 1));
+        copied.forEach((page: any, index: number) => {
+          if (edits[index]?.rotation) page.setRotation({ angle: edits[index].rotation });
+          output.addPage(page);
+        });
+        const uri = `${FileSystem.cacheDirectory}PrintPilot-Preview-${Date.now()}.pdf`;
+        await FileSystem.writeAsStringAsync(uri, bytesToBase64(await output.save()), { encoding: FileSystem.EncodingType.Base64 });
+        if (cancelled) {
+          void FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
+          return;
+        }
+        setPagesPreviewUri((previous) => {
+          if (previous) void FileSystem.deleteAsync(previous, { idempotent: true }).catch(() => undefined);
+          return uri;
+        });
+      } catch {
+        // No preview of the result (very large file): the original stays on screen.
+        if (!cancelled) setPagesPreviewUri(null);
+      }
+    }, 600);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewKind, pageEditorFile, pageEdits]);
+
   // Live preview of the print: the same preparation that is sent to the printer (numbering, page range,
   // odd/even, reverse, several per sheet, booklet) is applied to the file and its first sheets are shown.
   const [printPreviewUri, setPrintPreviewUri] = useState<string | null>(null);
@@ -3585,7 +3637,7 @@ export default function HomeScreen() {
           isArabic={isArabic}
           files={workflowFiles}
           previewFile={selectedWorkflowFile}
-          previewOverrideUri={previewKind === "numbering" ? numberPreviewUri : previewKind === "cut" ? cutPreviewUri : previewKind === "print" ? printPreviewUri : null}
+          previewOverrideUri={previewKind === "numbering" ? numberPreviewUri : previewKind === "cut" ? cutPreviewUri : previewKind === "print" ? printPreviewUri : previewKind === "pages" ? pagesPreviewUri : null}
           frontUri={idFrontUri}
           backUri={idBackUri}
           frontRotation={idFrontRotation}
