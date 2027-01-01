@@ -37,6 +37,18 @@ export function planDrop(files: DroppedFile[]): DropPlan {
   };
 }
 
+export type DropRoute = "normal" | "cut" | "reject";
+
+/**
+ * Where dropped files go given the in-app engine's size limit. A single PDF above the limit can only be
+ * handled by the native engine, which the split tool uses; everything else above the limit is refused.
+ */
+export function routeDrop(files: { size?: number }[], kind: "pdf" | "image" | null, limit: number): DropRoute {
+  const tooLarge = files.some((file) => typeof file.size === "number" && file.size > limit);
+  if (!tooLarge) return "normal";
+  return kind === "pdf" && files.length === 1 ? "cut" : "reject";
+}
+
 type Bridge = { start: () => Promise<boolean>; stop: () => void };
 
 /** Starts listening; returns a function that stops. Does nothing where the native part is missing. */

@@ -47,6 +47,7 @@ import {
   estimatedOutputBytes,
   freeSpaceProblem,
   isTooLargeForPdfTools,
+  MAX_PDF_BYTES,
   MAX_SPLIT_FILES,
   nativeTooLargeMessage,
   pdfSizeVerdict,
@@ -58,7 +59,7 @@ import {
   type FileStat,
 } from "@/shared/file-limits";
 import { displayedAspect, isValidCropRect, pagesToRanges, parsePageRanges, previewRanges as cutPreviewRanges, rangeLimitMessage, rangeProblem, type CropRect } from "@/shared/pdf-cut";
-import { startFileDrops, planDrop, type DroppedFile } from "@/shared/drop-files";
+import { startFileDrops, planDrop, routeDrop, type DroppedFile } from "@/shared/drop-files";
 import { toolsAccepting } from "@/shared/tool-registry";
 import { incomingFileName, onIncomingFile, sniffIncomingKind } from "@/shared/incoming-file";
 import { pageImageSize } from "@/shared/pdf-page-images";
@@ -2141,7 +2142,23 @@ export default function HomeScreen() {
         isArabic ? `تم تجاهل ${plan.skipped} ملف لأنه ليس من نوع الملفات الأخرى المُسقطة أو غير مدعوم.` : `${plan.skipped} file(s) were ignored: a different type than the rest, or unsupported.`,
       );
     }
-    if (files.some((file) => rejectIfTooLarge(file.size))) return;
+    const route = routeDrop(files, plan.kind, MAX_PDF_BYTES);
+    if (route === "reject") {
+      files.some((file) => rejectIfTooLarge(file.size));
+      return;
+    }
+    if (route === "cut") {
+      // Only the native engine opens a PDF this large, and the split tool is the one that uses it.
+      Alert.alert(
+        isArabic ? "ملف كبير" : "Large file",
+        isArabic
+          ? "هذا الملف أكبر من حد المحرك المدمج، فتحناه في أداة القص والتقسيم لأنها الأداة التي تدعم الملفات الكبيرة."
+          : "This file is above the built-in engine's limit, so it was opened in the split tool, the one that supports large files.",
+      );
+      setWorkspace("home");
+      await openResultInTool("cut", files);
+      return;
+    }
     // A media tool that is open takes the dropped file in place of the one it was showing.
     if (mediaTool) {
       setMediaInitialFiles([files[0]]);
