@@ -2821,6 +2821,68 @@ export default function HomeScreen() {
       mirror: numberMirror,
     });
 
+  // Live preview of images to PDF and of merge: the PDF that will be made (first pages) instead of the inputs.
+  const [buildPreviewUri, setBuildPreviewUri] = useState<string | null>(null);
+  useEffect(() => {
+    const active = (previewKind === "images" || previewKind === "merge") && pendingAssets.length > 0;
+    if (!active) {
+      setBuildPreviewUri((previous) => {
+        if (previous) void FileSystem.deleteAsync(previous, { idempotent: true }).catch(() => undefined);
+        return null;
+      });
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const kind = previewKind;
+        // Only the first few inputs are built; a very big total keeps the inputs on screen instead.
+        const assets = pendingAssets.slice(0, kind === "images" ? 12 : 6);
+        let total = 0;
+        for (const asset of assets) total += (await resolveFileSize(asset.size, () => fileStat(asset.uri))) ?? 0;
+        if (total > 60 * 1024 * 1024) throw new Error("TOO_LARGE");
+        const lib = await loadPdfLib();
+        let bytes: Uint8Array | null = null;
+        if (kind === "images") {
+          const sources: { bytes: Uint8Array; rotation?: number }[] = [];
+          for (const asset of assets) {
+            const base64 = await FileSystem.readAsStringAsync(asset.uri, { encoding: FileSystem.EncodingType.Base64 });
+            sources.push({ bytes: base64ToBytes(base64), rotation: asset.rotation });
+          }
+          bytes = await buildImagesPdf(lib, sources, "contain");
+        } else if (assets.length >= 2) {
+          const merged = await mergePdfsToBase64({
+            pdfLib: lib,
+            count: assets.length,
+            readBase64: (index) => FileSystem.readAsStringAsync(assets[index].uri, { encoding: FileSystem.EncodingType.Base64 }),
+          });
+          bytes = base64ToBytes(merged.base64);
+        }
+        if (!bytes) throw new Error("NO_PREVIEW");
+        const document = await lib.PDFDocument.load(bytes);
+        for (let index = document.getPageCount() - 1; index >= 12; index -= 1) document.removePage(index);
+        const uri = `${FileSystem.cacheDirectory}PrintPilot-Preview-${Date.now()}.pdf`;
+        await FileSystem.writeAsStringAsync(uri, bytesToBase64(await document.save()), { encoding: FileSystem.EncodingType.Base64 });
+        if (cancelled) {
+          void FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
+          return;
+        }
+        setBuildPreviewUri((previous) => {
+          if (previous) void FileSystem.deleteAsync(previous, { idempotent: true }).catch(() => undefined);
+          return uri;
+        });
+      } catch {
+        // Unusual image formats or very large inputs: the inputs themselves stay on screen.
+        if (!cancelled) setBuildPreviewUri(null);
+      }
+    }, 700);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewKind, pendingAssets]);
+
   // Live preview of the page editor: reordered, rotated and deleted pages are applied to (the first pages of)
   // the file, so the preview shows the edited document.
   const [pagesPreviewUri, setPagesPreviewUri] = useState<string | null>(null);
@@ -3654,7 +3716,7 @@ export default function HomeScreen() {
           isArabic={isArabic}
           files={workflowFiles}
           previewFile={selectedWorkflowFile}
-          previewOverrideUri={previewKind === "numbering" ? numberPreviewUri : previewKind === "cut" ? cutPreviewUri : previewKind === "print" ? printPreviewUri : previewKind === "pages" ? pagesPreviewUri : null}
+          previewOverrideUri={previewKind === "numbering" ? numberPreviewUri : previewKind === "cut" ? cutPreviewUri : previewKind === "print" ? printPreviewUri : previewKind === "pages" ? pagesPreviewUri : previewKind === "merge" || previewKind === "images" ? buildPreviewUri : null}
           frontUri={idFrontUri}
           backUri={idBackUri}
           frontRotation={idFrontRotation}

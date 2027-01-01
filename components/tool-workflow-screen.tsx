@@ -438,7 +438,9 @@ export function ToolWorkflowScreen({
   const zoomPercent = `${Math.round(zoom * 100)}%`;
   const frameHeight = isWideLayout ? 620 : 490;
   const baseWidth = frameWidth || Math.min(width, 900);
-  const previewIsImage = kind === "images" ? files.length > 0 : Boolean(previewFile?.mimeType?.startsWith("image/"));
+  // With a built result (images to PDF) the preview is that PDF, not the separate pictures.
+  const showsResultPdf = kind === "images" && Boolean(previewOverrideUri);
+  const previewIsImage = showsResultPdf ? false : kind === "images" ? files.length > 0 : Boolean(previewFile?.mimeType?.startsWith("image/"));
   const shownIndex = Math.max(0, previewFile ? files.findIndex((file) => file.uri === previewFile.uri) : 0);
   const previewIndex = previewFile ? files.findIndex((file) => file.uri === previewFile.uri) : -1;
   const direction = "row";
@@ -1165,6 +1167,8 @@ export function ToolWorkflowScreen({
               {idPreviewFace("front", frontUri, frontRotation)}
               {idPreviewFace("back", backUri, backRotation)}
             </View>
+          ) : showsResultPdf && previewOverrideUri ? (
+            <PdfDocumentPreview key={previewOverrideUri} uri={previewOverrideUri} name={previewFile?.name ?? ""} isArabic={isArabic} style={styles.pdfPreview} unavailableLabel={tr(isArabic, "تعذرت المعاينة المضمنة لهذا الملف على هذا الجهاز.", "This file could not be previewed in the app on this device.")} />
           ) : kind === "images" && files.length > 0 ? (
             <PinchZoom zoom={zoom} onZoom={setZoom}>
             <ScrollView horizontal nestedScrollEnabled scrollEnabled={zoom > 1} showsHorizontalScrollIndicator={zoom > 1}>
