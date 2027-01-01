@@ -1167,9 +1167,7 @@ export function ToolWorkflowScreen({
               {idPreviewFace("front", frontUri, frontRotation)}
               {idPreviewFace("back", backUri, backRotation)}
             </View>
-          ) : showsResultPdf && previewOverrideUri ? (
-            <PdfDocumentPreview key={previewOverrideUri} uri={previewOverrideUri} name={previewFile?.name ?? ""} isArabic={isArabic} style={styles.pdfPreview} unavailableLabel={tr(isArabic, "تعذرت المعاينة المضمنة لهذا الملف على هذا الجهاز.", "This file could not be previewed in the app on this device.")} />
-          ) : kind === "images" && files.length > 0 ? (
+          ) : kind === "images" && files.length > 0 && !showsResultPdf ? (
             <PinchZoom zoom={zoom} onZoom={setZoom}>
             <ScrollView horizontal nestedScrollEnabled scrollEnabled={zoom > 1} showsHorizontalScrollIndicator={zoom > 1}>
               <ScrollView
@@ -1195,8 +1193,8 @@ export function ToolWorkflowScreen({
               </ScrollView>
             </ScrollView>
             </PinchZoom>
-          ) : previewFile ? (
-            previewFile.mimeType?.startsWith("image/") ? (
+          ) : previewFile || showsResultPdf ? (
+            previewFile?.mimeType?.startsWith("image/") && !showsResultPdf && previewFile ? (
               <PinchZoom zoom={zoom} onZoom={setZoom}>
               <ScrollView horizontal nestedScrollEnabled scrollEnabled={zoom > 1} showsHorizontalScrollIndicator={zoom > 1}>
                 <ScrollView nestedScrollEnabled scrollEnabled={zoom > 1} style={{ width: baseWidth * zoom }} contentContainerStyle={{ minHeight: frameHeight * zoom }}>
@@ -1210,7 +1208,7 @@ export function ToolWorkflowScreen({
               </ScrollView>
               </PinchZoom>
             ) : (
-              <PdfDocumentPreview key={previewOverrideUri ?? previewFile.uri} uri={previewOverrideUri ?? previewFile.uri} name={previewFile.name} isArabic={isArabic} style={styles.pdfPreview} unavailableLabel={tr(isArabic, "تعذرت المعاينة المضمنة لهذا الملف على هذا الجهاز.", "This file could not be previewed in the app on this device.")} />
+              <PdfDocumentPreview key={previewOverrideUri ?? previewFile?.uri} uri={previewOverrideUri ?? previewFile?.uri ?? ""} name={previewFile?.name ?? ""} isArabic={isArabic} style={styles.pdfPreview} unavailableLabel={tr(isArabic, "تعذرت المعاينة المضمنة لهذا الملف على هذا الجهاز.", "This file could not be previewed in the app on this device.")} />
             )
           ) : (
             <View style={styles.emptyFiles}>
