@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dropKindOf, planDrop } from "../shared/drop-files";
+import { dropKindOf, planDrop, routeDrop } from "../shared/drop-files";
 
 const f = (name: string, mimeType?: string) => ({ uri: `file:///${name}`, name, mimeType });
 
@@ -26,5 +26,21 @@ describe("planDrop", () => {
     expect(planDrop([f("v.mp4")])).toMatchObject({ kind: null, files: [], onlyVideos: true });
     expect(planDrop([f("n.txt")])).toMatchObject({ kind: null, onlyVideos: false, skipped: 1 });
     expect(planDrop([])).toMatchObject({ kind: null, onlyVideos: false });
+  });
+});
+
+describe("routeDrop", () => {
+  const LIMIT = 60 * 1024 * 1024;
+  it("lets files within the limit through", () => {
+    expect(routeDrop([{ size: 1000 }, {}], "pdf", LIMIT)).toBe("normal");
+  });
+  it("sends one large PDF to the split tool", () => {
+    expect(routeDrop([{ size: 200 * 1024 * 1024 }], "pdf", LIMIT)).toBe("cut");
+  });
+  it("refuses several files when one is too large", () => {
+    expect(routeDrop([{ size: 200 * 1024 * 1024 }, { size: 10 }], "pdf", LIMIT)).toBe("reject");
+  });
+  it("refuses a large image", () => {
+    expect(routeDrop([{ size: 200 * 1024 * 1024 }], "image", LIMIT)).toBe("reject");
   });
 });
