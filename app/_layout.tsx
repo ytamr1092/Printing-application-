@@ -4,10 +4,10 @@ import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "react-native-reanimated";
-import { I18nManager, KeyboardAvoidingView, Platform } from "react-native";
+import { I18nManager, Keyboard, KeyboardAvoidingView, Platform, View } from "react-native";
 import "@/lib/_core/nativewind-pressable";
 import { ThemeProvider } from "@/lib/theme-provider";
 import {
@@ -51,6 +51,21 @@ try {
 export const unstable_settings = {
   anchor: "(tabs)",
 };
+
+/** Leaves a little room between the focused field and the keyboard so the field is easy to see. */
+export const KEYBOARD_GAP = 20;
+function KeyboardGap({ children }: { children: ReactNode }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener("keyboardDidShow", () => setShown(true));
+    const hide = Keyboard.addListener("keyboardDidHide", () => setShown(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return <View style={{ flex: 1, paddingBottom: shown ? KEYBOARD_GAP : 0 }}>{children}</View>;
+}
 
 export default function RootLayout() {
   const { language } = useShellLanguage();
@@ -137,11 +152,13 @@ export default function RootLayout() {
           {/* Edge-to-edge Android no longer resizes the window for the keyboard, so lift the whole
               app by the keyboard's height; the focused field then stays above it everywhere. */}
           <KeyboardAvoidingView testID="app-keyboard-avoider" style={{ flex: 1 }} behavior="padding">
-            <Stack screenOptions={{ headerShown: false }}>
-              <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="oauth/callback" />
-              <Stack.Screen name="settings" />
-            </Stack>
+            <KeyboardGap>
+              <Stack screenOptions={{ headerShown: false }}>
+                <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="oauth/callback" />
+                <Stack.Screen name="settings" />
+              </Stack>
+            </KeyboardGap>
           </KeyboardAvoidingView>
           <StatusBar style="auto" />
           <AnimatedSplash />

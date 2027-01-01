@@ -37,4 +37,9 @@ describe("keyboard", () => {
     expect(src).toContain("KeyboardAvoidingView");
     expect(src).toContain('behavior="padding"');
   });
+  it("keeps a gap between the field and the keyboard while it is open", () => {
+    const src = readFileSync("app/_layout.tsx", "utf8");
+    expect(src).toContain("keyboardDidShow");
+    expect(src).toContain("paddingBottom: shown ? KEYBOARD_GAP : 0");
+  });
 });
